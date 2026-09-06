@@ -151,18 +151,18 @@ export default function CategoryHubClient({
   return (
     <div className="min-h-screen bg-[#F6F7F9] flex flex-col">
       {/* ── 상단 헤더 ────────────────────────────────────────── */}
-      <div className="bg-white border-b border-[#E5E7EB] px-6 py-4 sticky top-0 z-10">
+      <div className="bg-white border-b border-[#E5E7EB] px-4 py-3 sm:px-6 sm:py-4 sticky top-0 z-10">
         <div className="max-w-3xl mx-auto flex items-center justify-between">
           <Link
             href="/dashboard"
-            className="text-sm text-[#737983] hover:text-[#171A1F] transition-colors flex items-center gap-1"
+            className="text-sm text-[#737983] hover:text-[#171A1F] transition-colors flex items-center gap-1 min-h-[44px] px-2 -ml-2"
           >
             ← 대시보드
           </Link>
-          <span className="font-bold text-[#171A1F] text-base truncate max-w-[200px] text-center">
+          <span className="font-bold text-[#171A1F] text-base truncate max-w-[160px] sm:max-w-[200px] text-center">
             {brandName}
           </span>
-          <div className="w-20" />
+          <div className="w-12 sm:w-20" />
         </div>
       </div>
 
@@ -187,7 +187,7 @@ export default function CategoryHubClient({
             </p>
             <button
               onClick={() => setShowBanner(false)}
-              className="text-green-500 hover:text-green-700 text-lg leading-none flex-shrink-0"
+              className="text-green-500 hover:text-green-700 text-2xl leading-none flex-shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2"
               aria-label="닫기"
             >
               ×

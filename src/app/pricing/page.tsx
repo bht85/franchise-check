@@ -7,8 +7,8 @@ export default function PricingPage() {
     <div className="min-h-screen bg-[#F6F7F9]">
       <DashboardHeader />
       
-      <main className="max-w-4xl mx-auto px-4 md:px-6 py-16 md:py-24">
-        <div className="text-center mb-16">
+      <main className="max-w-4xl mx-auto px-4 md:px-6 py-8 sm:py-16 md:py-24">
+        <div className="text-center mb-8 sm:mb-16">
           <h1 className="text-3xl md:text-5xl font-bold text-[#171A1F] tracking-tight mb-4">
             가장 안전한 창업을 위한 완벽한 준비
           </h1>
@@ -19,7 +19,7 @@ export default function PricingPage() {
 
         <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
           {/* 무료 요금제 카드 */}
-          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-8 flex flex-col">
+          <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E5E7EB] p-5 sm:p-8 flex flex-col">
             <h3 className="text-xl font-bold text-[#171A1F] mb-2">첫 검증 무료</h3>
             <p className="text-sm text-[#737983] mb-6">최초 1회, 프랜차이즈 계약의 기본 요건을 안전하게 확인</p>
             <div className="text-4xl font-bold text-[#171A1F] mb-8">
@@ -40,7 +40,7 @@ export default function PricingPage() {
           </div>
 
           {/* 추가 검증권 */}
-          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-8 flex flex-col relative">
+          <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E5E7EB] p-5 sm:p-8 flex flex-col relative">
             <h3 className="text-xl font-bold text-[#171A1F] mb-2">추가 검증권</h3>
             <p className="text-sm text-[#737983] mb-6">비교하고 싶은 브랜드가 여러 개일 때, 단건으로 추가</p>
             <div className="text-4xl font-bold text-[#171A1F] mb-8">
@@ -60,7 +60,7 @@ export default function PricingPage() {
           </div>
 
           {/* 프리미엄 요금제 카드 */}
-          <div className="bg-[#171A1F] rounded-3xl border border-gray-800 p-8 flex flex-col relative overflow-hidden shadow-2xl md:transform md:-translate-y-4">
+          <div className="bg-[#171A1F] rounded-2xl sm:rounded-3xl border border-gray-800 p-5 sm:p-8 flex flex-col relative overflow-hidden shadow-2xl md:transform md:-translate-y-4">
             {/* 장식용 그라데이션 */}
             <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500 rounded-full mix-blend-screen filter blur-[80px] opacity-20 transform translate-x-1/2 -translate-y-1/2" />
             
@@ -95,10 +95,10 @@ export default function PricingPage() {
           </div>
         </div>
 
-        <div className="mt-20 text-center flex flex-col items-center justify-center">
+        <div className="mt-10 sm:mt-20 text-center flex flex-col items-center justify-center">
           <ShieldCheck size={48} className="text-[#E5E7EB] mb-4" />
-          <p className="text-sm text-[#737983]">
-            가맹검증은 예비 창업자의 안전한 계약을 돕는 독립적인 제3자 서비스입니다.<br/>
+          <p className="text-sm text-[#737983] break-keep">
+            가맹검증은 예비 창업자의 안전한 계약을 돕는 독립적인 제3자 서비스입니다.<br className="hidden sm:inline" />
             특정 프랜차이즈 본사로부터 어떠한 금전적 대가도 받지 않습니다.
           </p>
         </div>

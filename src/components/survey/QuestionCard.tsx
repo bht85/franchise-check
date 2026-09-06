@@ -112,10 +112,10 @@ export default function QuestionCard({
       />
 
       {/* 중앙: 질문 카드 */}
-      <div className="flex-1 flex items-start justify-center px-4 py-8 md:py-14">
-        <div className="w-full max-w-2xl bg-white rounded-3xl shadow-sm border border-[#E5E7EB] p-8 md:p-12">
+      <div className="flex-1 flex items-start justify-center px-3 py-4 sm:px-4 sm:py-8 md:py-14">
+        <div className="w-full max-w-2xl bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-[#E5E7EB] p-4 sm:p-8 md:p-12">
           {/* 질문 텍스트 */}
-          <h2 className="text-2xl md:text-3xl font-bold text-[#171A1F] leading-snug mb-8 mt-2 break-keep">
+          <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#171A1F] leading-snug mb-5 mt-1 sm:mb-8 sm:mt-2 break-keep">
             {question.question_text.split('\n').map((line, i) => (
               <span 
                 key={i} 
@@ -148,7 +148,7 @@ export default function QuestionCard({
               <div className="border-b-2 border-[#E5E7EB] focus-within:border-indigo-500 transition-colors pb-3">
                 <input
                   type="text"
-                  className="w-full text-xl font-semibold text-[#171A1F] bg-transparent border-0 outline-none placeholder:text-[#E5E7EB]"
+                  className="w-full text-lg sm:text-xl font-semibold text-[#171A1F] bg-transparent border-0 outline-none placeholder:text-[#E5E7EB]"
                   placeholder="금액, 비율 또는 내용을 자유롭게 적어주세요"
                   value={localValue}
                   onChange={(e) => handleValueChange(e.target.value)}
@@ -163,7 +163,7 @@ export default function QuestionCard({
 
           {/* 왜 중요한가요? (항상 표시) */}
           {question.description && (
-            <div className="mt-8 bg-indigo-50/50 border border-indigo-100 rounded-2xl p-5">
+            <div className="mt-5 sm:mt-8 bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 sm:rounded-2xl sm:p-5">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-600 mb-2">
                 <HelpCircle size={14} />
                 왜 확인해야 하나요?
@@ -197,12 +197,12 @@ export default function QuestionCard({
       </div>
 
       {/* 하단 네비게이션 */}
-      <div className="sticky bottom-0 bg-white border-t border-[#E5E7EB]">
-        <div className="max-w-2xl mx-auto px-6 py-4 flex gap-3 items-center">
+      <div className="sticky bottom-0 bg-white border-t border-[#E5E7EB] pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
+        <div className="max-w-2xl mx-auto px-4 py-3 sm:px-6 sm:py-4 flex gap-2.5 sm:gap-3 items-center">
           {hasPrevious && (
             <button
               onClick={onPrevious}
-              className="border-2 border-[#E5E7EB] text-[#737983] font-medium py-3.5 px-6 rounded-2xl hover:border-indigo-300 hover:text-indigo-600 transition-all"
+              className="border-2 border-[#E5E7EB] text-[#737983] font-medium py-3.5 px-4 sm:px-6 rounded-2xl hover:border-indigo-300 hover:text-indigo-600 transition-all"
             >
               이전
             </button>

@@ -40,7 +40,7 @@ export default async function DashboardPage() {
           {isAdmin && (
             <Link href="/admin" className="block mb-6 bg-[#111827] text-white rounded-2xl p-4 flex items-center justify-between hover:bg-[#1f2937] transition-colors shadow-sm">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center">
+                <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center shrink-0">
                   <span className="font-bold">A</span>
                 </div>
                 <div>
@@ -53,7 +53,7 @@ export default async function DashboardPage() {
           )}
 
           {typedSessions.length === 0 ? (
-            <div className="bg-white rounded-3xl border border-[#E5E7EB] p-16 text-center">
+            <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E5E7EB] p-6 sm:p-12 md:p-16 text-center">
               <div className="w-16 h-16 bg-[#F6F7F9] rounded-2xl flex items-center justify-center mx-auto mb-6">
                 <FileText className="text-[#737983]" size={32} />
               </div>
@@ -83,16 +83,16 @@ export default async function DashboardPage() {
                     }
                     className="block bg-white rounded-2xl border border-[#E5E7EB] p-6 hover:border-indigo-300 hover:shadow-sm transition-all group"
                   >
-                    <div className="flex justify-between items-start mb-4">
-                      <div>
-                        <h3 className="text-xl font-bold text-[#171A1F] group-hover:text-indigo-600 transition-colors">
+                    <div className="flex justify-between items-start gap-2 mb-4">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-lg sm:text-xl font-bold text-[#171A1F] group-hover:text-indigo-600 transition-colors truncate">
                           {session.brand.brand_name}
                         </h3>
                         <p className="text-sm text-[#737983] mt-0.5">{session.brand.hq_name}</p>
                       </div>
                       <span
                         className={cn(
-                          'text-xs font-semibold px-3 py-1 rounded-full border',
+                          'text-xs font-semibold px-3 py-1 rounded-full border shrink-0',
                           session.status === 'completed'
                             ? 'bg-green-50 text-green-700 border-green-200'
                             : 'bg-indigo-50 text-indigo-600 border-indigo-200'

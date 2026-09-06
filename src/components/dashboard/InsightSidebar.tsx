@@ -81,7 +81,7 @@ export default async function InsightSidebar() {
   const news = await getLatestNews()
 
   return (
-    <div className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-sm sticky top-24">
+    <div className="bg-white rounded-2xl p-4 sm:p-6 border border-[#E5E7EB] shadow-sm static md:sticky md:top-24">
       <div className="flex items-center gap-2 mb-4">
         <Newspaper className="text-indigo-600" size={20} />
         <h3 className="font-bold text-[#171A1F] text-lg">프랜차이즈 인사이트</h3>
@@ -102,7 +102,7 @@ export default async function InsightSidebar() {
         href="https://news.google.com/search?q=%ED%94%84%EB%9E%9C%EC%B0%A8%EC%9D%B4%EC%A6%88+%EC%B0%BD%EC%97%85&hl=ko&gl=KR&ceid=KR:ko" 
         target="_blank" 
         rel="noopener noreferrer"
-        className="mt-4 flex items-center justify-center gap-1.5 w-full py-2.5 bg-gray-50 text-sm font-medium text-[#737983] rounded-xl hover:bg-gray-100 transition-colors"
+        className="mt-4 flex items-center justify-center gap-1.5 w-full py-3 min-h-[44px] bg-gray-50 text-sm font-medium text-[#737983] rounded-xl hover:bg-gray-100 transition-colors"
       >
         더 많은 뉴스 보기 <ExternalLink size={14} />
       </a>

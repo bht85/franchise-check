@@ -19,19 +19,19 @@ export default function LandingPage() {
       </header>
 
       {/* 히어로 */}
-      <section className="max-w-5xl mx-auto px-6 pt-20 pb-20 text-center">
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-12 pb-14 sm:pt-20 sm:pb-20 text-center">
         <div className="inline-flex items-center gap-2 bg-[#F6F7F9] border border-[#E5E7EB] text-[#737983] rounded-full px-4 py-2 text-sm mb-10">
           <Shield size={14} />
           프랜차이즈 계약 전 체크업 서비스
         </div>
 
-        <h1 className="text-5xl md:text-6xl font-black text-[#171A1F] leading-tight mb-6 tracking-tight">
+        <h1 className="text-3xl sm:text-4xl md:text-6xl font-black text-[#171A1F] leading-tight mb-6 tracking-tight break-keep">
           계약하기 전에,
           <br />
           <span className="text-indigo-600">한 번만 더 확인하세요.</span>
         </h1>
 
-        <p className="text-xl text-[#737983] mb-10 max-w-xl mx-auto leading-relaxed">
+        <p className="text-base sm:text-lg md:text-xl text-[#737983] mb-8 sm:mb-10 max-w-xl mx-auto leading-relaxed">
           본사가 말한 것과 실제 확인한 것을 비교합니다.
           <br />
           미확인 항목과 의심 포인트를 정리해드립니다.
@@ -40,14 +40,14 @@ export default function LandingPage() {
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           <Link
             href="/session/new"
-            className="inline-flex items-center justify-center gap-2 bg-indigo-600 text-white px-8 py-4 rounded-2xl font-semibold text-lg hover:bg-indigo-700 transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-indigo-600 text-white px-6 py-3.5 sm:px-8 sm:py-4 rounded-2xl font-semibold text-base sm:text-lg hover:bg-indigo-700 transition-colors"
           >
             가맹계약 체크 시작하기
             <ArrowRight size={20} />
           </Link>
           <Link
             href="#how-it-works"
-            className="inline-flex items-center justify-center bg-[#F6F7F9] text-[#737983] px-8 py-4 rounded-2xl font-medium text-lg hover:bg-[#E5E7EB] transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center bg-[#F6F7F9] text-[#737983] px-6 py-3.5 sm:px-8 sm:py-4 rounded-2xl font-medium text-base sm:text-lg hover:bg-[#E5E7EB] transition-colors"
           >
             서비스 소개 보기
           </Link>
@@ -82,7 +82,7 @@ export default function LandingPage() {
                 desc: '미확인 항목과 불일치 내용을 바탕으로, 본사에 다시 확인해야 할 질문을 자동으로 만들어 줍니다.',
               },
             ].map((item, i) => (
-              <div key={i} className="bg-white rounded-2xl p-8 border border-[#E5E7EB]">
+              <div key={i} className="bg-white rounded-2xl p-5 sm:p-8 border border-[#E5E7EB]">
                 <div className="w-12 h-12 bg-indigo-50 rounded-2xl flex items-center justify-center mb-5">
                   {item.icon}
                 </div>
@@ -123,12 +123,12 @@ export default function LandingPage() {
               { step: 8, label: '문서 업로드', desc: '정보공개서, 계약서 PDF' },
               { step: 9, label: '최종 리포트', desc: '미확인 항목, 불일치, 본사 질문' },
             ].map((item, idx, arr) => (
-              <div key={item.step} className="flex gap-5 items-start">
-                <div className="flex flex-col items-center shrink-0">
+              <div key={item.step} className="flex gap-4 sm:gap-5 items-start">
+                <div className="flex flex-col items-center shrink-0 self-stretch">
                   <div className="w-8 h-8 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">
                     {item.step}
                   </div>
-                  {idx < arr.length - 1 && <div className="w-px h-10 bg-indigo-100 my-1" />}
+                  {idx < arr.length - 1 && <div className="w-px flex-1 bg-indigo-100 min-h-[24px] my-1" />}
                 </div>
                 <div className="pb-6">
                   <span className="font-semibold text-[#171A1F] text-sm">{item.label}</span>
@@ -151,7 +151,7 @@ export default function LandingPage() {
           </p>
           <Link
             href="/session/new"
-            className="inline-flex items-center justify-center gap-2 bg-indigo-600 text-white px-8 py-4 rounded-2xl font-semibold text-lg hover:bg-indigo-500 transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-indigo-600 text-white px-6 py-3.5 sm:px-8 sm:py-4 rounded-2xl font-semibold text-base sm:text-lg hover:bg-indigo-500 transition-colors"
           >
             지금 시작하기 — 무료
             <ArrowRight size={20} />

@@ -69,7 +69,7 @@ export default async function ReportPage({ params }: Props) {
   if (!report) {
     return (
       <div className="min-h-screen bg-[#F6F7F9] flex flex-col items-center justify-center px-4">
-        <div className="bg-white rounded-3xl p-12 border border-[#E5E7EB] text-center max-w-sm w-full">
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-6 sm:p-12 border border-[#E5E7EB] text-center max-w-sm w-full">
           {session.status === 'in_progress' && (
             <div className="inline-block mb-4 px-3 py-1 bg-amber-100 text-amber-800 text-sm font-bold rounded-full">
               ⚠️ 일부 항목 미확인 (중간 점검 리포트)
@@ -119,7 +119,7 @@ export default async function ReportPage({ params }: Props) {
 
       {/* ── Hero Section ── */}
       <div className="bg-white border-b border-[#E5E7EB]">
-        <div className="max-w-3xl mx-auto px-6 py-14 md:py-20 text-center">
+        <div className="max-w-3xl mx-auto px-6 py-10 sm:py-14 md:py-20 text-center">
           <p className="text-xs font-semibold text-[#737983] uppercase tracking-wider mb-4">
             가맹계약 준비 상태
           </p>
@@ -131,7 +131,7 @@ export default async function ReportPage({ params }: Props) {
           {reportData.brand?.brand_name && (
             <p className="text-sm text-[#737983] mb-3">{reportData.brand.brand_name}</p>
           )}
-          <div className="text-8xl md:text-9xl font-black text-[#171A1F] leading-none mb-5 tabular-nums">
+          <div className="text-6xl sm:text-8xl md:text-9xl font-black text-[#171A1F] leading-none mb-5 tabular-nums">
             {readinessScore}
           </div>
           <div
@@ -152,15 +152,15 @@ export default async function ReportPage({ params }: Props) {
       <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
 
         {/* ── 요약 3 카드 ── */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
           {[
             { count: criticalFlags.length, label: '즉시 확인', color: 'text-red-600', bg: 'bg-red-50 border-red-100' },
             { count: warningFlags.length, label: '추가 확인', color: 'text-amber-600', bg: 'bg-amber-50 border-amber-100' },
             { count: infoFlags.length, label: '참고 사항', color: 'text-blue-600', bg: 'bg-blue-50 border-blue-100' },
           ].map((item, i) => (
-            <div key={i} className={`${item.bg} border rounded-2xl p-4 md:p-5 text-center`}>
-              <div className={`text-3xl md:text-4xl font-black ${item.color} mb-1`}>{item.count}</div>
-              <div className="text-xs text-[#737983] font-medium">{item.label}</div>
+            <div key={i} className={`${item.bg} border rounded-2xl p-2.5 sm:p-4 md:p-5 text-center`}>
+              <div className={`text-2xl sm:text-3xl md:text-4xl font-black ${item.color} mb-1`}>{item.count}</div>
+              <div className="text-xs text-[#737983] font-medium break-keep">{item.label}</div>
             </div>
           ))}
         </div>
@@ -174,7 +174,7 @@ export default async function ReportPage({ params }: Props) {
             </div>
             <div className="bg-white rounded-2xl border border-red-100 overflow-hidden">
               {criticalFlags.map((flag: RiskFlag, i: number) => (
-                <div key={i} className="px-6 py-5 border-b border-[#E5E7EB] last:border-0 flex gap-4 items-start">
+                <div key={i} className="px-4 py-4 sm:px-6 sm:py-5 border-b border-[#E5E7EB] last:border-0 flex gap-4 items-start">
                   <span className="text-xs font-black text-red-200 text-lg leading-none mt-0.5 shrink-0 w-6 tabular-nums">
                     {String(i + 1).padStart(2, '0')}
                   </span>
@@ -200,7 +200,7 @@ export default async function ReportPage({ params }: Props) {
             </div>
             <div className="bg-white rounded-2xl border border-amber-100 overflow-hidden">
               {warningFlags.map((flag: RiskFlag, i: number) => (
-                <div key={i} className="px-6 py-5 border-b border-[#E5E7EB] last:border-0 flex gap-4 items-start">
+                <div key={i} className="px-4 py-4 sm:px-6 sm:py-5 border-b border-[#E5E7EB] last:border-0 flex gap-4 items-start">
                   <span className="text-xs font-black text-amber-200 text-lg leading-none mt-0.5 shrink-0 w-6 tabular-nums">
                     {String(i + 1).padStart(2, '0')}
                   </span>
@@ -226,7 +226,7 @@ export default async function ReportPage({ params }: Props) {
             </div>
             <div className="bg-white rounded-2xl border border-[#E5E7EB] overflow-hidden">
               {infoFlags.map((flag: RiskFlag, i: number) => (
-                <div key={i} className="px-6 py-4 border-b border-[#E5E7EB] last:border-0 flex gap-3 items-start">
+                <div key={i} className="px-4 py-3 sm:px-6 sm:py-4 border-b border-[#E5E7EB] last:border-0 flex gap-3 items-start">
                   {SEVERITY_ICON['info']}
                   <div>
                     <p className="font-medium text-[#171A1F] text-sm">{flag.title}</p>
@@ -245,7 +245,7 @@ export default async function ReportPage({ params }: Props) {
             <p className="text-xs text-[#737983] mb-4">AI가 자동 생성했습니다. 법적 판단이 아닌 참고용입니다.</p>
             <div className="space-y-3">
               {followups.slice(0, 7).map((q, i: number) => (
-                <div key={i} className="bg-white rounded-2xl p-6 border border-[#E5E7EB] relative overflow-hidden">
+                <div key={i} className="bg-white rounded-2xl p-4 sm:p-6 border border-[#E5E7EB] relative overflow-hidden">
                   <span className="absolute right-4 top-4 text-6xl font-black text-gray-100/60 leading-none tabular-nums select-none z-0 pointer-events-none">
                     {String(i + 1).padStart(2, '0')}
                   </span>
@@ -321,7 +321,7 @@ export default async function ReportPage({ params }: Props) {
         </div>
 
         {/* ── 액션 버튼 ── */}
-        <div className="flex gap-3 print:hidden">
+        <div className="flex flex-col sm:flex-row gap-3 print:hidden">
           <ShareButton shareUrl={shareUrl} />
           <Link
             href={`/session/${sessionId}`}

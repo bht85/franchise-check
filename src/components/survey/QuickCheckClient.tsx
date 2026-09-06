@@ -129,10 +129,10 @@ export default function QuickCheckClient({
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between sticky top-0 z-10">
-        <button onClick={handlePrevious} className="text-gray-500 font-medium text-sm hover:text-gray-900 transition-colors">
+        <button onClick={handlePrevious} className="text-gray-500 font-medium text-sm hover:text-gray-900 transition-colors min-h-[44px] px-2 -ml-2 flex items-center">
           {engine.getPrevious(currentQ.id) ? '← 이전' : '← 취소'}
         </button>
-        <span className="font-bold text-gray-900 truncate max-w-[200px]">{brandName} 빠른 진단</span>
+        <span className="font-bold text-gray-900 truncate max-w-[160px] sm:max-w-[200px]">{brandName} 빠른 진단</span>
         <div className="w-10"></div>
       </header>
 
@@ -152,7 +152,7 @@ export default function QuickCheckClient({
         </div>
       </div>
 
-      <main className="flex-1 w-full max-w-lg mx-auto p-4 flex flex-col">
+      <main className="flex-1 w-full max-w-lg mx-auto flex flex-col">
         <div className="flex-1 animate-in slide-in-from-right-4 fade-in duration-300" key={currentQ.id}>
           <QuestionCard
             question={currentQ}

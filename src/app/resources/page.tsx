@@ -41,7 +41,7 @@ export default function ResourcesPage() {
     <div className="min-h-screen bg-gray-50 max-w-lg mx-auto pb-20">
       {/* 헤더 */}
       <header className="bg-white border-b border-gray-100 px-4 py-4 sticky top-0 z-50 flex items-center gap-3">
-        <Link href="/dashboard" className="text-gray-500 hover:text-gray-900 transition-colors">
+        <Link href="/dashboard" className="text-gray-500 hover:text-gray-900 transition-colors p-2.5 -ml-2 rounded-xl hover:bg-gray-100 flex items-center justify-center min-w-[44px] min-h-[44px]">
           <ArrowLeft size={24} />
         </Link>
         <h1 className="text-xl font-bold text-gray-900">필수 실사 사이트 모음</h1>
@@ -67,8 +67,8 @@ export default function ResourcesPage() {
                   <div className={`shrink-0 w-12 h-12 rounded-xl flex items-center justify-center ${res.bgColor} ${res.color}`}>
                     <Icon size={24} />
                   </div>
-                  <div className="flex-1">
-                    <h3 className="font-bold text-gray-900 text-base mb-1 group-hover:text-blue-600 transition-colors pr-6">
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-bold text-gray-900 text-base mb-1 group-hover:text-blue-600 transition-colors break-keep">
                       {res.title}
                     </h3>
                     <p className="text-xs text-gray-500 leading-relaxed mb-3">

@@ -4,6 +4,8 @@ import OpenAI from 'openai'
 import { extractFromDocument } from '@/lib/document-parser/extractor'
 import type { DocumentType } from '@/types'
 
+export const maxDuration = 60; // Vercel Hobby plan max duration
+
 // POST /api/documents/analyze — PDF 분석
 export async function POST(req: NextRequest) {
   const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })

@@ -57,9 +57,9 @@ export default function NewSessionClient() {
   return (
     <div className="min-h-screen bg-[#F6F7F9] flex flex-col">
       {/* 상단 바 */}
-      <div className="bg-white border-b border-[#E5E7EB] px-6 py-4">
+      <div className="bg-white border-b border-[#E5E7EB] px-4 py-3 sm:px-6 sm:py-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
-          <button onClick={() => router.back()} className="text-sm text-[#737983] hover:text-[#171A1F] transition-colors">
+          <button onClick={() => router.back()} className="min-h-[44px] px-2 -ml-2 flex items-center text-sm text-[#737983] hover:text-[#171A1F] transition-colors">
             ← 뒤로
           </button>
           <span className="font-semibold text-[#171A1F]">가맹검증</span>
@@ -68,16 +68,16 @@ export default function NewSessionClient() {
       </div>
 
       {/* 메인 */}
-      <main className="flex-1 flex items-start justify-center px-4 py-12">
+      <main className="flex-1 flex items-start justify-center px-4 py-6 sm:py-12">
         <div className="w-full max-w-2xl">
-          <h1 className="text-3xl font-bold text-[#171A1F] mb-2">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#171A1F] mb-2 break-keep">
             어떤 프랜차이즈를 계약 검토 중이신가요?
           </h1>
-          <p className="text-[#737983] mb-10">
+          <p className="text-[#737983] mb-6 sm:mb-10">
             브랜드 이름과 본사 정보만 입력하면 바로 시작할 수 있습니다.
           </p>
 
-          <div className="space-y-8">
+          <div className="space-y-6 sm:space-y-8">
             {/* 브랜드명 */}
             <div>
               <label className={labelClass}>브랜드 이름 <span className="text-red-400">*</span></label>
@@ -127,7 +127,7 @@ export default function NewSessionClient() {
             </div>
 
             {/* 참고사항 박스 */}
-            <div className="bg-white rounded-2xl p-6 border border-[#E5E7EB]">
+            <div className="bg-white rounded-2xl p-4 sm:p-6 border border-[#E5E7EB]">
               <p className="text-sm font-semibold text-[#171A1F] mb-3">진단 진행 안내</p>
               <ul className="text-sm text-[#737983] space-y-3">
                 <li>

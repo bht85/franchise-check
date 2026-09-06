@@ -59,7 +59,7 @@ export default function ProfileClient({ initialPreferences, userId }: ProfileCli
                 const raw = e.target.value.replace(/[^0-9]/g, '')
                 handleChange('own_capital', raw ? String(Number(raw) * 10000) : '')
               }}
-              className="w-full text-right border-2 border-[#E5E7EB] rounded-xl px-4 py-3 pr-12 font-semibold text-[#171A1F] focus:border-indigo-500 focus:outline-none transition-colors"
+              className="w-full text-right border-2 border-[#E5E7EB] rounded-xl px-4 py-3 pr-14 font-semibold text-[#171A1F] focus:border-indigo-500 focus:outline-none transition-colors"
             />
             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 font-medium">만원</span>
           </div>
@@ -72,7 +72,7 @@ export default function ProfileClient({ initialPreferences, userId }: ProfileCli
           <select
             value={preferences.use_loan || ''}
             onChange={(e) => handleChange('use_loan', e.target.value)}
-            className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm focus:border-blue-500 focus:outline-none transition-colors bg-white"
+            className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-base sm:text-sm focus:border-blue-500 focus:outline-none transition-colors bg-white"
           >
             <option value="">선택 안함</option>
             <option value="true">대출 이용할 예정임</option>
@@ -94,7 +94,7 @@ export default function ProfileClient({ initialPreferences, userId }: ProfileCli
                 const raw = e.target.value.replace(/[^0-9]/g, '')
                 handleChange('monthly_loan_payment', raw ? String(Number(raw) * 10000) : '')
               }}
-              className="w-full text-right border-2 border-[#E5E7EB] rounded-xl px-4 py-3 pr-12 font-semibold text-[#171A1F] focus:border-indigo-500 focus:outline-none transition-colors disabled:bg-gray-100 disabled:text-gray-400"
+              className="w-full text-right border-2 border-[#E5E7EB] rounded-xl px-4 py-3 pr-14 font-semibold text-[#171A1F] focus:border-indigo-500 focus:outline-none transition-colors disabled:bg-gray-100 disabled:text-gray-400"
               disabled={preferences.use_loan === 'false'}
             />
             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 font-medium">만원</span>

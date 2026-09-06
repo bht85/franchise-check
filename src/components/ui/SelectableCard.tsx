@@ -16,14 +16,14 @@ export function SelectableCard({ option_text, selected, onClick }: SelectableCar
       onClick={onClick}
       className={cn(
         'w-full text-left flex items-center justify-between gap-4',
-        'border-2 rounded-2xl px-6 py-4 transition-all duration-150',
+        'border-2 rounded-2xl px-4 py-3.5 sm:px-6 sm:py-4 transition-all duration-150 active:scale-[0.99]',
         selected
           ? 'border-indigo-500 bg-indigo-50 shadow-sm'
           : 'border-[#E5E7EB] bg-white hover:border-indigo-300 hover:bg-gray-50'
       )}
     >
       <span className={cn(
-        'text-base font-medium leading-snug',
+        'text-base font-medium leading-snug break-keep flex-1',
         selected ? 'text-indigo-700' : 'text-[#171A1F]'
       )}>
         {option_text}

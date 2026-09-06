@@ -11,16 +11,16 @@ interface ProgressChapterProps {
 export function ProgressChapter({ current, total, percentage, stepLabel }: ProgressChapterProps) {
   return (
     <div className="sticky top-0 bg-white border-b border-[#E5E7EB] z-50">
-      <div className="max-w-2xl mx-auto px-6 py-3 flex items-center justify-between relative">
+      <div className="max-w-2xl mx-auto px-4 py-2.5 sm:px-6 sm:py-3 flex items-center justify-between relative">
         <Link 
           href="/dashboard"
-          className="text-[#737983] hover:text-[#171A1F] transition-colors p-1 -ml-1 rounded-md hover:bg-gray-100 flex items-center gap-1.5"
+          className="text-[#737983] hover:text-[#171A1F] transition-colors w-11 h-11 -ml-2 rounded-lg flex items-center justify-center hover:bg-gray-100"
           title="저장하고 대시보드로 나가기"
         >
           <X size={18} />
         </Link>
         
-        <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full absolute left-1/2 -translate-x-1/2">
+        <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full absolute left-1/2 -translate-x-1/2 max-w-[130px] sm:max-w-[200px] truncate">
           {stepLabel}
         </span>
         

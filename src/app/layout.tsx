@@ -28,7 +28,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ko" className={notoSansKR.variable}>
-      <body className="font-sans antialiased bg-gray-50 text-gray-900">
+      <body className="font-sans antialiased bg-gray-50 text-gray-900" suppressHydrationWarning>
         {children}
       </body>
     </html>

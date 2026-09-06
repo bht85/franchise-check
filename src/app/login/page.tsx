@@ -52,13 +52,18 @@ export default function LoginPage() {
       </div>
 
       {/* 오른쪽 폼 */}
-      <div className="flex-1 flex items-center justify-center p-8">
+      <div className="flex-1 flex items-center justify-center p-5 sm:p-8">
         <div className="w-full max-w-sm text-center">
-          <Link href="/" className="inline-block text-sm text-[#737983] hover:text-[#171A1F] transition-colors mb-12">
+          <Link href="/" className="inline-flex items-center min-h-[44px] text-sm text-[#737983] hover:text-[#171A1F] transition-colors mb-6 sm:mb-12">
             ← 메인 홈으로 돌아가기
           </Link>
           
-          <div className="mb-10">
+          <div className="flex md:hidden items-center justify-center gap-2 mb-6">
+            <img src="/logo.jpg" alt="FC Check 로고" className="w-8 h-8 rounded-lg object-cover" />
+            <span className="font-bold text-lg text-[#171A1F]">가맹검증</span>
+          </div>
+
+          <div className="mb-6 sm:mb-10">
             <h2 className="text-3xl font-black text-[#171A1F] mb-3">환영합니다!</h2>
             <p className="text-[#737983] text-sm leading-relaxed">
               복잡한 비밀번호 입력 없이,<br />평소 쓰시던 카카오톡으로 3초 만에 시작하세요.

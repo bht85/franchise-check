@@ -13,7 +13,7 @@ function LockedSection({ title, teaser }: { title: string, teaser: string }) {
     <section className="bg-white rounded-2xl p-5 shadow-sm relative overflow-hidden cursor-pointer hover:shadow-md transition-shadow group border border-transparent hover:border-blue-200">
       <h2 className="font-bold text-gray-900 mb-4">{title}</h2>
       
-      <div className="relative">
+      <div className="relative min-h-[190px] sm:min-h-[160px]">
         <div className="blur-sm opacity-40 select-none pointer-events-none transition-opacity group-hover:opacity-30">
           <div className="space-y-4">
             <div className="h-4 bg-gray-200 rounded w-3/4"></div>
@@ -27,7 +27,7 @@ function LockedSection({ title, teaser }: { title: string, teaser: string }) {
           <div className="bg-gray-900/5 backdrop-blur-md rounded-full p-4 mb-3 border border-gray-200/50 group-hover:scale-110 transition-transform duration-300">
             <Lock className="text-gray-700" size={24} />
           </div>
-          <p className="text-sm font-bold text-gray-900 mb-1">{teaser}</p>
+          <p className="text-sm font-bold text-gray-900 mb-1 break-keep">{teaser}</p>
           <p className="text-xs text-blue-600 font-semibold mt-1 group-hover:underline">클릭해서 프리미엄 잠금 해제하기</p>
         </div>
       </div>
@@ -64,11 +64,11 @@ export default function PremiumUpsell({ sessionId }: Props) {
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-opacity">
-          <div className="bg-gray-900 rounded-3xl w-full max-w-sm p-6 shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-200">
+          <div className="bg-gray-900 rounded-3xl w-full max-w-sm p-6 shadow-2xl relative overflow-y-auto max-h-[90dvh] animate-in zoom-in-95 duration-200">
             {/* 닫기 버튼 */}
             <button 
               onClick={() => setShowModal(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-white p-2 rounded-full hover:bg-gray-800 transition-colors z-20"
+              className="absolute top-4 right-4 text-gray-400 hover:text-white w-11 h-11 flex items-center justify-center rounded-full hover:bg-gray-800 transition-colors z-20"
             >
               <X size={20} />
             </button>

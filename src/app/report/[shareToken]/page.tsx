@@ -37,7 +37,7 @@ export default async function SharedReportPage({ params }: Props) {
   return (
     <div className="min-h-screen bg-gray-50 pb-16">
       {/* 공유 배너 */}
-      <div className="bg-blue-600 text-white text-center py-2 text-xs">
+      <div className="bg-blue-600 text-white text-center py-2 text-xs px-4 break-keep">
         이 리포트는 공유 링크로 공개된 문서입니다 — 가맹검증 서비스
       </div>
 
@@ -79,8 +79,8 @@ export default async function SharedReportPage({ params }: Props) {
         {/* 주요 확인사항 */}
         {uniqueFlags.slice(0, 3).map((flag, i) => (
           <div key={i} className="bg-white border border-red-200 rounded-xl p-4 shadow-sm">
-            <p className="text-sm font-semibold text-gray-900">{flag.title}</p>
-            <p className="text-xs text-gray-500 mt-1 leading-relaxed">{flag.description}</p>
+            <p className="text-sm font-semibold text-gray-900 break-keep">{flag.title}</p>
+            <p className="text-xs text-gray-500 mt-1 leading-relaxed break-keep">{flag.description}</p>
           </div>
         ))}
 

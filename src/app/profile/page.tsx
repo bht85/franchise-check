@@ -37,17 +37,17 @@ export default async function ProfilePage() {
         
         {/* 계정 프로필 영역 */}
         <div className="bg-white p-6 rounded-3xl border border-[#E5E7EB] mb-8 shadow-sm">
-          <div className="flex items-center gap-4 mb-6 pb-6 border-b border-[#E5E7EB]">
+          <div className="flex items-center gap-3 sm:gap-4 mb-6 pb-6 border-b border-[#E5E7EB]">
             {avatarUrl ? (
-              <img src={avatarUrl} alt="프로필" className="w-16 h-16 rounded-full object-cover border border-gray-100 shadow-sm shrink-0" />
+              <img src={avatarUrl} alt="프로필" className="w-12 h-12 sm:w-16 sm:h-16 rounded-full object-cover border border-gray-100 shadow-sm shrink-0" />
             ) : (
-              <div className="w-16 h-16 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 text-2xl font-bold shadow-sm shrink-0">
+              <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 text-2xl font-bold shadow-sm shrink-0">
                 {name.charAt(0)}
               </div>
             )}
-            <div className="flex flex-col justify-center">
+            <div className="flex flex-col justify-center min-w-0 flex-1">
               <div className="flex items-center gap-2 mb-1">
-                <h3 className="text-xl font-bold text-[#171A1F]">{name}</h3>
+                <h3 className="text-lg sm:text-xl font-bold text-[#171A1F]">{name}</h3>
                 {isKakao && (
                   <div className="flex items-center justify-center w-5 h-5 bg-[#FEE500] rounded-full text-[#371d1e] shadow-sm" title="카카오 연동 계정">
                     <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
@@ -56,7 +56,7 @@ export default async function ProfilePage() {
                   </div>
                 )}
               </div>
-              <p className="text-sm text-[#737983]">{user.email}</p>
+              <p className="text-sm text-[#737983] truncate">{user.email}</p>
             </div>
           </div>
 

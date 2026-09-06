@@ -110,7 +110,7 @@ export default function DocumentUploadClient({ sessionId, remainingCount = 5, ex
   return (
     <div className="min-h-screen bg-white max-w-lg mx-auto px-4 py-8">
       <div className="mb-5">
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center justify-between">
+        <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <span>문서 업로드</span>
           <span className="text-sm font-semibold bg-gray-100 text-gray-600 px-3 py-1 rounded-full">
             리포트 갱신 횟수: {remainingCount}/5
@@ -181,7 +181,7 @@ export default function DocumentUploadClient({ sessionId, remainingCount = 5, ex
               )}
             >
               <div className="flex items-center justify-between">
-                <div>
+                <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-gray-900">{doc.label}</span>
                     {doc.important && (
@@ -200,7 +200,7 @@ export default function DocumentUploadClient({ sessionId, remainingCount = 5, ex
                 </div>
                 <div className="shrink-0 ml-3">
                   {!uploaded && (
-                    <label className="flex items-center gap-1 text-xs font-medium text-blue-600 bg-blue-50 px-3 py-2 rounded-lg cursor-pointer hover:bg-blue-100">
+                    <label className="flex items-center gap-1 text-xs font-medium text-blue-600 bg-blue-50 px-3 py-2 rounded-lg cursor-pointer hover:bg-blue-100 min-h-[40px]">
                       <Upload size={14} />
                       업로드
                       <input
@@ -231,7 +231,7 @@ export default function DocumentUploadClient({ sessionId, remainingCount = 5, ex
       </div>
 
       {/* 분석 시작 */}
-      <div className="sticky bottom-4">
+      <div className="sticky bottom-4 pb-[env(safe-area-inset-bottom,0px)]">
         <button
           onClick={handleCalculate}
           disabled={isCalculating || uploads.some((u) => u.status === 'analyzing')}

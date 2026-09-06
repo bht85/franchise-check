@@ -43,26 +43,26 @@ export default function DashboardHeader({ sessionCount = 0, isPremium = false }:
 
   return (
     <>
-      <header className="bg-white border-b border-[#E5E7EB] px-6 py-4 sticky top-0 z-50">
+      <header className="bg-white border-b border-[#E5E7EB] px-3 py-3 sm:px-6 sm:py-4 sticky top-0 z-50">
         <div className="flex justify-between items-center max-w-3xl mx-auto">
-          <Link href="/dashboard" className="flex items-center gap-2">
+          <Link href="/dashboard" className="flex items-center gap-2 shrink-0">
             <img src="/logo.jpg" alt="FC Check 로고" className="w-8 h-8 rounded-lg object-cover" />
             <span className="text-xl font-bold text-gray-900 tracking-tight">
               가맹검증
             </span>
           </Link>
           
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <Link
               href="/session/new"
               onClick={handleNewSessionClick}
-              className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-white bg-indigo-600 px-4 py-2 rounded-xl hover:bg-indigo-700 transition-colors"
+              className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-white bg-indigo-600 px-2.5 py-2 sm:px-4 rounded-xl hover:bg-indigo-700 transition-colors"
             >
-              <Plus size={14} />새 검증
+              <Plus size={14} /><span className="hidden sm:inline">새 검증</span><span className="sm:hidden">검증</span>
             </Link>
             <Link
               href="/profile"
-              className="w-9 h-9 bg-[#F6F7F9] rounded-xl flex items-center justify-center text-[#737983] hover:text-indigo-600 hover:bg-indigo-50 transition-colors overflow-hidden"
+              className="w-9 h-9 bg-[#F6F7F9] rounded-xl flex items-center justify-center text-[#737983] hover:text-indigo-600 hover:bg-indigo-50 transition-colors overflow-hidden shrink-0"
               title="내 정보"
             >
               {avatarUrl ? (
@@ -73,7 +73,7 @@ export default function DashboardHeader({ sessionCount = 0, isPremium = false }:
             </Link>
             <button
               onClick={handleLogout}
-              className="w-9 h-9 bg-[#F6F7F9] rounded-xl flex items-center justify-center text-[#737983] hover:text-red-500 hover:bg-red-50 transition-colors"
+              className="w-9 h-9 bg-[#F6F7F9] rounded-xl flex items-center justify-center text-[#737983] hover:text-red-500 hover:bg-red-50 transition-colors shrink-0"
               title="로그아웃"
             >
               <LogOut size={18} />
@@ -85,7 +85,7 @@ export default function DashboardHeader({ sessionCount = 0, isPremium = false }:
       {/* 결제 팝업 모달 */}
       {showPaymentModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-6 max-w-sm w-full shadow-2xl animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
             <h3 className="text-xl font-bold text-[#171A1F] mb-2">새로운 검증 추가</h3>
             <p className="text-sm text-[#737983] mb-6 leading-relaxed">
               무료 검증은 1개까지만 제공됩니다. 새로운 프랜차이즈를 추가로 검증하시려면 <strong className="text-indigo-600">5,000원</strong>의 비용이 발생합니다.

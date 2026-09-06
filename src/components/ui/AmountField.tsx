@@ -16,11 +16,11 @@ export function AmountField({ value, onChange, placeholder = '0', unit = '만원
   const formatted = displayValue ? Number(displayValue).toLocaleString() : ''
 
   return (
-    <div className="flex items-baseline gap-4 border-b-2 border-[#E5E7EB] focus-within:border-indigo-500 transition-colors pb-3">
+    <div className="flex items-baseline gap-2 sm:gap-4 border-b-2 border-[#E5E7EB] focus-within:border-indigo-500 transition-colors pb-3">
       <input
         type="text"
         inputMode="numeric"
-        className="flex-1 text-3xl font-bold text-right text-[#171A1F] bg-transparent border-0 outline-none placeholder:text-[#E5E7EB]"
+        className="flex-1 min-w-0 text-2xl sm:text-3xl font-bold text-right text-[#171A1F] bg-transparent border-0 outline-none placeholder:text-[#E5E7EB]"
         placeholder={placeholder}
         value={formatted}
         onChange={(e) => {

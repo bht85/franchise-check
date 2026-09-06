@@ -7,7 +7,7 @@ export default function PremiumReportView({ brandName, sessionId, readinessScore
   return (
     <div className="w-full mb-8 relative print:mb-0">
       {/* ── 프리미엄 배너/헤더 ── */}
-      <div className="bg-gray-900 rounded-t-3xl p-8 relative overflow-hidden text-white border border-gray-800 print:rounded-none print:border-none print:bg-gray-900 print:!text-white print:break-after-avoid">
+      <div className="bg-gray-900 rounded-t-3xl p-5 sm:p-8 relative overflow-hidden text-white border border-gray-800 print:rounded-none print:border-none print:bg-gray-900 print:!text-white print:break-after-avoid">
         <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
           <Scale size={120} />
         </div>
@@ -26,7 +26,7 @@ export default function PremiumReportView({ brandName, sessionId, readinessScore
           총 142개 조항을 스캔하여 주의가 필요한 조항 및 본사 구두 설명과의 불일치 항목을 찾아냈습니다.
         </p>
 
-        <div className="flex gap-3 text-sm font-medium relative z-10">
+        <div className="flex flex-wrap gap-2 sm:gap-3 text-xs sm:text-sm font-medium relative z-10">
           <div className="bg-gray-800/80 rounded-lg px-3 py-2 flex items-center gap-2 border border-gray-700/50 print:bg-gray-800 print:!text-white">
             <FileText size={16} className="text-blue-400" /> 문서 2종 스캔 완료
           </div>
@@ -80,7 +80,7 @@ export default function PremiumReportView({ brandName, sessionId, readinessScore
           </div>
           
           <div className="p-5">
-            <div className="flex gap-4 mb-5">
+            <div className="flex flex-col sm:flex-row gap-4 mb-5">
               <div className="flex-1 bg-gray-50 rounded-xl p-4 border border-gray-200 relative print:bg-gray-50">
                 <p className="text-xs text-gray-500 font-bold mb-1">본사 안내 (설문 답변)</p>
                 <p className="text-gray-900 font-medium">"우리는 로열티가 전혀 없습니다."</p>
@@ -96,7 +96,7 @@ export default function PremiumReportView({ brandName, sessionId, readinessScore
               <p className="text-xs text-white/60 mb-2 font-bold flex items-center gap-2 print:!text-white">
                 <FileText size={14} /> 가맹계약서 원문 발췌 (14페이지)
               </p>
-              <p className="text-white/90 text-sm leading-relaxed font-mono print:!text-white">
+              <p className="text-white/90 text-sm leading-relaxed font-mono break-words print:!text-white">
                 제8조 (로열티 및 광고분담금)<br/>
                 ① 가맹점사업자는 본사 브랜드 사용 및 경영지원의 대가로 <span className="bg-red-500/30 text-red-200 px-1 rounded print:bg-red-500 print:!text-red-100">매월 총매출액의 3%</span>를 익월 10일까지 가맹본부에 납부하여야 한다.
               </p>
@@ -118,7 +118,7 @@ export default function PremiumReportView({ brandName, sessionId, readinessScore
               <p className="text-xs text-white/60 mb-2 font-bold flex items-center gap-2 print:!text-white">
                 <FileText size={14} /> 정보공개서 원문 발췌 (28페이지)
               </p>
-              <p className="text-white/90 text-sm leading-relaxed font-mono print:!text-white">
+              <p className="text-white/90 text-sm leading-relaxed font-mono break-words print:!text-white">
                 제14조 (중도해지 시 위약금)<br/>
                 가맹점의 귀책사유로 계약이 중도 해지될 경우, <span className="bg-amber-500/30 text-amber-200 px-1 rounded print:bg-amber-500 print:!text-amber-100">잔여 계약기간 동안 발생할 예상 로열티의 50%</span>를 위약금으로 지급한다.
               </p>
@@ -141,7 +141,7 @@ export default function PremiumReportView({ brandName, sessionId, readinessScore
             계약서에 도장을 찍기 전, 본사 담당자에게 아래 내용을 그대로 복사해서 카톡을 보내 증거를 남겨두세요.
           </p>
           
-          <div className="bg-white rounded-xl p-4 border border-blue-100 shadow-sm relative z-10 font-mono text-sm text-gray-700 whitespace-pre-wrap leading-relaxed print:shadow-none">
+          <div className="bg-white rounded-xl p-4 border border-blue-100 shadow-sm relative z-10 font-mono break-words text-sm text-gray-700 whitespace-pre-wrap leading-relaxed print:shadow-none">
             "대리님, 계약서 확인해 보았는데 궁금한 점이 있어서요.&#10;분명 상담 때는 로열티가 없다고 하셨는데, 가맹계약서 14페이지 제8조에는 '월 매출 3% 납부'라고 적혀있네요. 이 조항은 삭제된 수정 계약서로 다시 보내주실 수 있나요?&#10;구두 약속은 법적 효력이 없다고 해서 확실히 짚고 넘어가려고 합니다."
           </div>
         </div>

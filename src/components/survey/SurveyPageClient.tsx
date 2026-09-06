@@ -148,7 +148,7 @@ export default function SurveyPageClient({
   if (isReportLoading) {
     return (
       <div className="min-h-screen bg-[#F6F7F9] flex items-center justify-center px-4">
-        <div className="text-center bg-white rounded-3xl p-12 shadow-sm border border-[#E5E7EB] max-w-sm w-full">
+        <div className="text-center bg-white rounded-2xl sm:rounded-3xl p-6 sm:p-12 shadow-sm border border-[#E5E7EB] max-w-sm w-full">
           <div className="w-12 h-12 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-6" />
           <p className="text-xl font-bold text-[#171A1F] mb-2">리포트 생성 중</p>
           <p className="text-sm text-[#737983] leading-relaxed">입력하신 내용을 분석하고 있습니다...</p>
@@ -165,14 +165,14 @@ export default function SurveyPageClient({
           <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
             <Link
               href={`/session/${sessionId}`}
-              className="text-sm text-[#737983] hover:text-[#171A1F] transition-colors flex items-center gap-1 shrink-0"
+              className="text-sm text-[#737983] hover:text-[#171A1F] transition-colors flex items-center gap-1 shrink-0 min-h-[44px]"
             >
-              ← 카테고리 선택으로
+              <span>←</span><span className="hidden sm:inline"> 카테고리 선택으로</span><span className="sm:hidden"> 목록</span>
             </Link>
-            <span className="text-sm font-semibold text-[#171A1F] truncate text-center">
+            <span className="text-xs sm:text-sm font-semibold text-[#171A1F] truncate text-center min-w-0">
               {categoryInfo.icon} {categoryInfo.label} &rsaquo; 질문 {progress.current}/{progress.total}
             </span>
-            <div className="w-28 shrink-0" />
+            <div className="w-8 sm:w-28 shrink-0" />
           </div>
         </div>
       )}

@@ -74,10 +74,10 @@ export default function QuickResultTeaser({ questions, answers }: Props) {
   }
 
   return (
-    <div className={`bg-white rounded-3xl p-6 shadow-sm border ${theme.borderLight} mb-8 animate-in fade-in slide-in-from-bottom-4 duration-700`}>
+    <div className={`bg-white rounded-2xl p-4 sm:rounded-3xl sm:p-6 shadow-sm border ${theme.borderLight} mb-6 sm:mb-8 animate-in fade-in slide-in-from-bottom-4 duration-700`}>
       <div className="text-center mb-6">
-        <h2 className="text-xl font-bold text-gray-900 mb-2">
-          {theme.emoji} 현재 계약 준비도 <span className={`${theme.colorText} text-3xl font-black`}>{score}점</span>
+        <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-2 break-keep">
+          {theme.emoji} 현재 계약 준비도 <span className={`${theme.colorText} text-2xl sm:text-3xl font-black`}>{score}점</span>
         </h2>
         <p className="text-gray-600 text-sm">
           {theme.message}
@@ -87,7 +87,7 @@ export default function QuickResultTeaser({ questions, answers }: Props) {
       <div className={`${theme.bgLight} rounded-2xl p-4 flex gap-3 items-start mb-6`}>
         <AlertTriangle className={`${theme.iconColor} shrink-0 mt-0.5`} />
         <div>
-          <h3 className={`font-bold ${theme.titleText} text-sm mb-1`}>나머지 50개 항목에 리스크가 숨어있을 수 있습니다.</h3>
+          <h3 className={`font-bold ${theme.titleText} text-sm mb-1 break-keep`}>나머지 50개 항목에 리스크가 숨어있을 수 있습니다.</h3>
           <p className={`${theme.descText} text-xs leading-relaxed`}>
             {theme.subMessage}
           </p>
@@ -98,7 +98,7 @@ export default function QuickResultTeaser({ questions, answers }: Props) {
         <div className="animate-bounce mb-2">
           <ArrowDown className="text-indigo-400" size={20} />
         </div>
-        <p className="text-indigo-600 font-bold text-sm">아래 카테고리를 선택하여 정밀 점검을 진행하세요</p>
+        <p className="text-indigo-600 font-bold text-sm break-keep">아래 카테고리를 선택하여 정밀 점검을 진행하세요</p>
       </div>
     </div>
   )
