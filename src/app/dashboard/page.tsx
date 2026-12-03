@@ -63,12 +63,15 @@ export default async function DashboardPage() {
     .map((e) => e.trim().toLowerCase())
   const userEmail = user.email?.toLowerCase() || ''
   const isAdmin = adminEmails.includes(userEmail)
+  const avatarUrl = (user.user_metadata?.avatar_url || user.user_metadata?.picture || null) as string | null
 
   return (
     <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A]">
       <DashboardHeader
         sessionCount={typedSessions.length}
         isPremium={typedSessions.some((s) => s.is_premium)}
+        initialLoggedIn
+        initialAvatarUrl={avatarUrl}
       />
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">

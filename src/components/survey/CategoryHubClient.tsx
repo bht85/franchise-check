@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -14,7 +14,6 @@ import {
   SearchCheck,
   CheckCircle2,
   BarChart3,
-  Newspaper,
   X,
   Loader2,
 } from 'lucide-react'
@@ -56,12 +55,6 @@ function getScoreBadge(score: number) {
   }
 }
 
-export interface NewsItem {
-  title: string
-  link: string
-  date: string
-}
-
 interface Props {
   sessionId: string
   brandName: string
@@ -69,7 +62,7 @@ interface Props {
   initialQuestions: Question[]
   initialAnswers: QuestionAnswer[]
   justCompletedStep: number | null
-  latestNews?: NewsItem[]
+  newsSlot?: ReactNode
   showTeaser?: boolean
 }
 
@@ -80,7 +73,7 @@ export default function CategoryHubClient({
   initialQuestions,
   initialAnswers,
   justCompletedStep,
-  latestNews,
+  newsSlot,
   showTeaser,
 }: Props) {
   const router = useRouter()
@@ -241,11 +234,10 @@ export default function CategoryHubClient({
             const scoreBadge = cat.answeredCount > 0 ? getScoreBadge(cat.score) : null
 
             return (
-              <button
+              <Link
                 key={cat.step}
-                type="button"
-                onClick={() => router.push(`/session/${sessionId}/survey?step=${cat.step}`)}
-                className="cursor-pointer bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] p-5 text-left hover:border-[#059669]/50 dark:hover:border-emerald-500/40 hover:shadow-[0_12px_28px_-20px_rgba(15,28,46,0.22)] transition-all duration-200 active:scale-[0.98] flex flex-col group"
+                href={`/session/${sessionId}/survey?step=${cat.step}`}
+                className="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] p-5 text-left hover:border-[#059669]/50 dark:hover:border-emerald-500/40 hover:shadow-[0_12px_28px_-20px_rgba(15,28,46,0.22)] transition-all duration-200 active:scale-[0.98] flex flex-col group"
               >
                 <div className="flex justify-between items-start w-full mb-3.5">
                   <div className="w-10 h-10 rounded-xl bg-[#F1F4F8] dark:bg-[#182234] text-[#0F1C2E] dark:text-[#34D399] flex items-center justify-center group-hover:bg-[#0F1C2E] group-hover:text-white dark:group-hover:bg-[#059669] transition-colors">
@@ -283,7 +275,7 @@ export default function CategoryHubClient({
                     </span>
                   )}
                 </div>
-              </button>
+              </Link>
             )
           })}
         </div>
@@ -315,32 +307,8 @@ export default function CategoryHubClient({
           )}
         </div>
 
-        {/* 브랜드 최근 뉴스 */}
-        {latestNews && latestNews.length > 0 && (
-          <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] p-6 mb-8">
-            <div className="flex items-center gap-2 mb-4">
-              <Newspaper size={16} className="text-[#059669] dark:text-[#34D399]" />
-              <h2 className="text-sm font-bold text-[#0F1C2E] dark:text-white">{brandName} 최근 뉴스</h2>
-            </div>
-            <div className="divide-y divide-[#F1F4F8] dark:divide-[#1E293B]">
-              {latestNews.map((news, idx) => (
-                <a
-                  key={idx}
-                  href={news.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block py-3 first:pt-0 last:pb-0 group"
-                >
-                  <div className="text-sm font-medium text-[#0F1C2E] dark:text-[#F1F5F9] group-hover:text-[#059669] dark:group-hover:text-[#34D399] leading-snug line-clamp-2 transition-colors">
-                    {news.title}
-                  </div>
-                  <div className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1">{news.date}</div>
-                </a>
-              ))}
-            </div>
-            <p className="text-[11px] text-[#94A3B8] mt-4">Google News 검색 결과 기준</p>
-          </div>
-        )}
+        {/* 브랜드 최근 뉴스 (Suspense 스트리밍) */}
+        {newsSlot}
       </main>
     </div>
   )

@@ -10,6 +10,8 @@ import { cn } from '@/lib/utils'
 interface DashboardHeaderProps {
   sessionCount?: number
   isPremium?: boolean
+  initialLoggedIn?: boolean
+  initialAvatarUrl?: string | null
 }
 
 const NAV_ITEMS = [
@@ -18,15 +20,20 @@ const NAV_ITEMS = [
   { href: '/pricing', label: '요금제' },
 ] as const
 
-export default function DashboardHeader({ sessionCount = 0 }: DashboardHeaderProps) {
+export default function DashboardHeader({
+  sessionCount = 0,
+  initialLoggedIn,
+  initialAvatarUrl,
+}: DashboardHeaderProps) {
   const router = useRouter()
   const pathname = usePathname()
   const supabase = createSupabaseBrowserClient()
   const [showPaymentModal, setShowPaymentModal] = useState(false)
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(initialAvatarUrl ?? null)
+  const [isLoggedIn, setIsLoggedIn] = useState(initialLoggedIn ?? false)
 
   useEffect(() => {
+    if (initialLoggedIn !== undefined) return
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
         setIsLoggedIn(true)
@@ -34,7 +41,7 @@ export default function DashboardHeader({ sessionCount = 0 }: DashboardHeaderPro
         if (url) setAvatarUrl(url)
       }
     })
-  }, [supabase])
+  }, [supabase, initialLoggedIn])
 
   const handleLogout = async () => {
     await supabase.auth.signOut()

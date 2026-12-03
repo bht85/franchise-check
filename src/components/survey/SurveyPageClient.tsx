@@ -31,10 +31,17 @@ export default function SurveyPageClient({
   stepNumber,
 }: SurveyPageClientProps) {
   const router = useRouter()
-  const { answers, setCurrentQuestion, setAnswer, hydrateSession } = useSurveyStore()
+  const { answers: storeAnswers, sessionId: storeSessionId, setCurrentQuestion, setAnswer, hydrateSession } =
+    useSurveyStore()
 
-  const [isMounted, setIsMounted] = useState(false)
   const [isReportLoading, setIsReportLoading] = useState(false)
+
+  const activeAnswers = useMemo(() => {
+    if (storeSessionId === sessionId && Object.keys(storeAnswers).length > 0) {
+      return storeAnswers
+    }
+    return Object.fromEntries(initialAnswers.map((a) => [a.question_id, a]))
+  }, [storeSessionId, sessionId, storeAnswers, initialAnswers])
 
   useEffect(() => {
     const keyMap: Record<string, string> = {}
@@ -42,27 +49,26 @@ export default function SurveyPageClient({
       keyMap[q.id] = q.question_key
     }
     hydrateSession(sessionId, initialAnswers, keyMap)
-    setIsMounted(true)
   }, [sessionId, initialQuestions, initialAnswers, hydrateSession])
 
   const engine = useMemo(
     () =>
       new QuestionEngine({
         questions: initialQuestions,
-        answers,
+        answers: activeAnswers,
       }),
-    [initialQuestions, answers]
+    [initialQuestions, activeAnswers]
   )
 
   const [currentQuestion, setCurrentQ] = useState<Question | null>(() => {
+    const initialMap = Object.fromEntries(initialAnswers.map((a) => [a.question_id, a]))
     const queue = new QuestionEngine({
       questions: initialQuestions,
-      answers: Object.fromEntries(initialAnswers.map((a) => [a.question_id, a])),
+      answers: initialMap,
     }).buildQueue()
 
-    // 해당 카테고리에서 아직 확인하지 않은 첫 번째 문항 우선, 다 풀었으면 첫 문항
     const firstUnanswered = queue.find((q) => {
-      const a = initialAnswers.find((ans) => ans.question_id === q.id)
+      const a = initialMap[q.id]
       return !a || a.answer_state === 'not_checked'
     })
     return firstUnanswered ?? queue[0] ?? null
@@ -145,7 +151,7 @@ export default function SurveyPageClient({
 
   const categoryInfo = stepNumber != null ? CATEGORY_MAP[stepNumber] : null
 
-  if (!isMounted || !currentQuestion) {
+  if (!currentQuestion) {
     return (
       <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A] flex items-center justify-center">
         <div className="text-center">
@@ -172,7 +178,6 @@ export default function SurveyPageClient({
 
   return (
     <div className="flex flex-col min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A]">
-      {/* 단일 통합 카테고리 헤더 + 진행률 */}
       <header className="bg-white/95 dark:bg-[#0A0F1A]/95 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B] sticky top-0 z-30">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <Link
@@ -201,7 +206,7 @@ export default function SurveyPageClient({
       <QuestionCard
         key={currentQuestion.id}
         question={currentQuestion}
-        currentAnswer={answers[currentQuestion.id]}
+        currentAnswer={activeAnswers[currentQuestion.id]}
         onAnswer={handleAnswer}
         onNext={handleNext}
         onPrevious={handlePrevious}

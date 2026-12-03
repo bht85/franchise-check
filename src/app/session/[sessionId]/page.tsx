@@ -1,10 +1,12 @@
 export const dynamic = 'force-dynamic'
 
+import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { QuestionEngine } from '@/lib/question-engine'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getCachedActiveQuestions } from '@/lib/supabase/queries'
 import CategoryHubClient from '@/components/survey/CategoryHubClient'
+import BrandNewsSection from '@/components/survey/BrandNewsSection'
 import type { QuestionAnswer } from '@/types'
 
 interface Props {
@@ -13,50 +15,6 @@ interface Props {
 }
 
 const HUB_STEPS = new Set([1, 3, 4, 5, 6, 7])
-
-async function getLatestNews(brandName: string) {
-  if (!brandName) return []
-  try {
-    const res = await fetch(
-      `https://news.google.com/rss/search?q=${encodeURIComponent(brandName)}&hl=ko&gl=KR&ceid=KR:ko`,
-      {
-        next: { revalidate: 3600 },
-        signal: AbortSignal.timeout(2000),
-      }
-    )
-    if (!res.ok) return []
-    const text = await res.text()
-
-    const items: Array<{ title: string; link: string; date: string }> = []
-    const itemRegex =
-      /<item>[\s\S]*?<title>(.*?)<\/title>[\s\S]*?<link>(.*?)<\/link>[\s\S]*?<pubDate>(.*?)<\/pubDate>/g
-
-    let match
-    const seenWords = new Set<string>()
-
-    while ((match = itemRegex.exec(text)) !== null && items.length < 3) {
-      const title = match[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, '$1').replace(/ - .*$/, '')
-      const link = match[2]
-
-      const words = title.split(/\s+/).filter((w) => w.length > 1)
-      const overlap = words.filter((w) => seenWords.has(w)).length
-      if (words.length > 0 && overlap / words.length > 0.4) {
-        continue
-      }
-      words.forEach((w) => seenWords.add(w))
-
-      const d = new Date(match[3])
-      const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-        d.getDate()
-      ).padStart(2, '0')}`
-
-      items.push({ title, link, date: dateStr })
-    }
-    return items
-  } catch {
-    return []
-  }
-}
 
 export default async function SessionHubPage({ params, searchParams }: Props) {
   const supabase = await createSupabaseServerClient()
@@ -69,7 +27,6 @@ export default async function SessionHubPage({ params, searchParams }: Props) {
   if (!user) redirect('/login')
   const userId = user.id
 
-  // 세션, 마스터 질문(캐시), 기존 답변을 병렬 조회
   const [sessionResult, allQuestions, answersResult] = await Promise.all([
     supabase
       .from('brand_sessions')
@@ -110,18 +67,32 @@ export default async function SessionHubPage({ params, searchParams }: Props) {
   }
 
   const justCompletedStep = completed ? parseInt(completed, 10) : null
-  const latestNews = await getLatestNews(brand?.brand_name ?? '')
+  const brandName = brand?.brand_name ?? ''
 
   return (
     <CategoryHubClient
       sessionId={sessionId}
-      brandName={brand?.brand_name ?? ''}
+      brandName={brandName}
       hqName={brand?.hq_name ?? ''}
       initialQuestions={typedQuestions}
       initialAnswers={typedAnswers}
       justCompletedStep={Number.isNaN(justCompletedStep) ? null : justCompletedStep}
-      latestNews={latestNews}
       showTeaser={quick === 'done'}
+      newsSlot={
+        brandName ? (
+          <Suspense
+            fallback={
+              <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] p-6 mb-8 space-y-3 animate-pulse">
+                <div className="h-4 w-32 bg-[#E2E8F0] dark:bg-[#1E293B] rounded" />
+                <div className="h-10 bg-[#F1F4F8] dark:bg-[#182234] rounded-xl" />
+                <div className="h-10 bg-[#F1F4F8] dark:bg-[#182234] rounded-xl" />
+              </div>
+            }
+          >
+            <BrandNewsSection brandName={brandName} />
+          </Suspense>
+        ) : null
+      }
     />
   )
 }

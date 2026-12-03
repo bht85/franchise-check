@@ -1,81 +1,9 @@
-import { XMLParser } from 'fast-xml-parser'
 import { Newspaper, ExternalLink } from 'lucide-react'
 import NewsListClient from './NewsListClient'
-
-interface NewsItem {
-  title: string
-  link: string
-  pubDate: string
-  source: string
-}
-
-function getCleanTitle(title: string): string {
-  const lastDashIndex = title.lastIndexOf(' - ')
-  return lastDashIndex > -1 ? title.substring(0, lastDashIndex).trim() : title.trim()
-}
-
-function isDuplicate(title: string, existingTitles: string[]): boolean {
-  const cleanTitle = getCleanTitle(title)
-
-  for (const existing of existingTitles) {
-    const cleanExisting = getCleanTitle(existing)
-    if (cleanTitle === cleanExisting) return true
-
-    const words1 = cleanTitle.split(/\s+/).filter((w) => w.length > 1)
-    const words2 = cleanExisting.split(/\s+/).filter((w) => w.length > 1)
-
-    let matchCount = 0
-    for (const w of words1) {
-      if (words2.includes(w)) matchCount++
-    }
-
-    const minLength = Math.min(words1.length, words2.length)
-    if (minLength > 3 && matchCount / minLength >= 0.7) {
-      return true
-    }
-  }
-  return false
-}
-
-async function getLatestNews(): Promise<NewsItem[]> {
-  try {
-    const res = await fetch(
-      'https://news.google.com/rss/search?q=%ED%94%84%EB%9E%9C%EC%B0%A8%EC%9D%B4%EC%A6%88+%EC%B0%BD%EC%97%85&hl=ko&gl=KR&ceid=KR:ko',
-      { next: { revalidate: 3600 } }
-    )
-    if (!res.ok) return []
-    const xml = await res.text()
-
-    const parser = new XMLParser()
-    const jObj = parser.parse(xml)
-    const items = jObj?.rss?.channel?.item || []
-
-    const result: NewsItem[] = []
-    const existingTitles: string[] = []
-
-    for (const item of items) {
-      if (result.length >= 3) break
-
-      const title = item.title || ''
-      if (!isDuplicate(title, existingTitles)) {
-        existingTitles.push(title)
-        result.push({
-          title,
-          link: item.link,
-          pubDate: item.pubDate,
-          source: item.source || 'Google 뉴스',
-        })
-      }
-    }
-    return result
-  } catch (error) {
-    console.error('Failed to fetch news:', error)
-    return []
-  }
-}
+import { getCachedGoogleNews } from '@/lib/news'
 
 export default async function InsightSidebar() {
-  const news = await getLatestNews()
+  const news = await getCachedGoogleNews('프랜차이즈 창업')
 
   return (
     <div className="bg-white dark:bg-[#111827] rounded-2xl p-5 sm:p-6 border border-[#E2E8F0] dark:border-[#1E293B] static lg:sticky lg:top-24">

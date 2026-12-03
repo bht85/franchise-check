@@ -21,9 +21,25 @@ export default function QuickCheckClient({
   initialAnswers,
 }: Props) {
   const router = useRouter()
-  const { answers, setCurrentQuestion, setAnswer, hydrateSession } = useSurveyStore()
+  const { answers: storeAnswers, sessionId: storeSessionId, setCurrentQuestion, setAnswer, hydrateSession } =
+    useSurveyStore()
 
-  const [isMounted, setIsMounted] = useState(false)
+  // 초기 SSR/첫 렌더에서는 props 기반 답변을 바로 사용해 로딩 스피너 깜빡임 제거
+  const activeAnswers = useMemo(() => {
+    if (storeSessionId === sessionId && Object.keys(storeAnswers).length > 0) {
+      return storeAnswers
+    }
+    return Object.fromEntries(initialAnswers.map((a) => [a.question_id, a]))
+  }, [storeSessionId, sessionId, storeAnswers, initialAnswers])
+
+  const [currentQ, setCurrentQ] = useState<Question | null>(() => {
+    const initialMap = Object.fromEntries(initialAnswers.map((a) => [a.question_id, a]))
+    const queue = new QuestionEngine({ questions: initialQuestions, answers: initialMap }).buildQueue()
+    const firstUnanswered = queue.find(
+      (q) => !initialMap[q.id] || initialMap[q.id].answer_state === 'not_checked'
+    )
+    return firstUnanswered ?? queue[0] ?? null
+  })
 
   useEffect(() => {
     const keyMap: Record<string, string> = {}
@@ -31,33 +47,30 @@ export default function QuickCheckClient({
       keyMap[q.id] = q.question_key
     })
     hydrateSession(sessionId, initialAnswers, keyMap)
-    setIsMounted(true)
   }, [sessionId, initialAnswers, initialQuestions, hydrateSession])
 
   const engine = useMemo(() => {
-    return new QuestionEngine({ questions: initialQuestions, answers })
-  }, [initialQuestions, answers])
-
-  const activeQuestions = engine.buildQueue()
-  const [currentQ, setCurrentQ] = useState<Question | null>(null)
+    return new QuestionEngine({ questions: initialQuestions, answers: activeAnswers })
+  }, [initialQuestions, activeAnswers])
 
   useEffect(() => {
-    if (isMounted && activeQuestions.length > 0 && !currentQ) {
-      const firstUnanswered = activeQuestions.find(
-        (q) => !answers[q.id] || answers[q.id].answer_state === 'not_checked'
-      )
+    const queue = new QuestionEngine({
+      questions: initialQuestions,
+      answers: Object.fromEntries(initialAnswers.map((a) => [a.question_id, a])),
+    }).buildQueue()
 
-      if (!firstUnanswered) {
-        router.replace(`/session/${sessionId}?quick=done`)
-        return
-      }
-
-      setCurrentQ(firstUnanswered)
-      setCurrentQuestion(firstUnanswered.id)
-    } else if (isMounted && activeQuestions.length === 0) {
+    if (queue.length === 0) {
+      router.replace(`/session/${sessionId}?quick=done`)
+      return
+    }
+    const allAnswered = queue.every((q) => {
+      const a = initialAnswers.find((ans) => ans.question_id === q.id)
+      return a && a.answer_state !== 'not_checked'
+    })
+    if (allAnswered) {
       router.replace(`/session/${sessionId}?quick=done`)
     }
-  }, [isMounted, activeQuestions, answers, currentQ, setCurrentQuestion, router, sessionId])
+  }, [initialQuestions, initialAnswers, router, sessionId])
 
   const handleAnswer = useCallback(
     (value: unknown, state: AnswerState, sourceType?: SourceType) => {
@@ -65,7 +78,6 @@ export default function QuickCheckClient({
       const targetQ = currentQ
       const existing = useSurveyStore.getState().answers[targetQ.id]
 
-      // 낙관적 업데이트로 즉각 UI 반영 후 백그라운드 저장
       const optimistic: QuestionAnswer = {
         id: existing?.id ?? `optimistic-${targetQ.id}`,
         session_id: sessionId,
@@ -116,7 +128,7 @@ export default function QuickCheckClient({
     }
   }, [currentQ, engine, setCurrentQuestion, router])
 
-  if (!isMounted || !currentQ) {
+  if (!currentQ) {
     return (
       <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A] flex items-center justify-center">
         <div className="w-8 h-8 border-2 border-[#059669] border-t-transparent rounded-full animate-spin" />
@@ -128,7 +140,6 @@ export default function QuickCheckClient({
 
   return (
     <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A] flex flex-col">
-      {/* 단일 통합 헤더 + 진행 바 */}
       <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#0A0F1A]/95 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B]">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <button
@@ -157,7 +168,7 @@ export default function QuickCheckClient({
         <QuestionCard
           key={currentQ.id}
           question={currentQ}
-          currentAnswer={answers[currentQ.id]}
+          currentAnswer={activeAnswers[currentQ.id]}
           onAnswer={handleAnswer}
           onNext={handleNext}
           onPrevious={handlePrevious}
