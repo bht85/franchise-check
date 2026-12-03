@@ -37,7 +37,13 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl
   const isAuthRoute = pathname === '/login' || pathname === '/signup'
-  const isPublicRoute = pathname === '/' || pathname.startsWith('/report/') || isAuthRoute
+  const isPublicRoute =
+    pathname === '/' ||
+    pathname === '/pricing' ||
+    pathname === '/resources' ||
+    pathname.startsWith('/auth/') ||
+    pathname.startsWith('/report/') ||
+    isAuthRoute
 
   // 인증되지 않은 사용자가 보호된 라우트 접근 시
   if (!user && !isPublicRoute && !pathname.startsWith('/api/')) {

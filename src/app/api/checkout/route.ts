@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { getRequestBaseUrl } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,10 +33,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Session not found or permission denied' }, { status: 403 })
   }
 
-  const host = request.headers.get('x-forwarded-host') || request.headers.get('host')
-  const protocol = request.headers.get('x-forwarded-proto') || 'https'
-  const baseUrl = `${protocol}://${host}`
-  
+  const baseUrl = getRequestBaseUrl(request)
+
   // 결제 완료 후 문서 업로드 화면으로 이동
   return NextResponse.redirect(new URL(`/session/${sessionId}/upload`, baseUrl))
 }

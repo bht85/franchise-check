@@ -60,11 +60,15 @@ export async function POST(req: NextRequest) {
     let text = ''
 
     try {
-      // pdf-parse를 동적 import로 사용
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const pdfParse = require('pdf-parse')
-      const pdfData = await pdfParse(buffer)
-      text = pdfData.text as string
+      // pdf-parse v2는 PDFParse 클래스 기반으로 동작
+      const { PDFParse } = await import('pdf-parse')
+      const parser = new PDFParse({ data: buffer })
+      try {
+        const pdfData = await parser.getText()
+        text = pdfData.text
+      } finally {
+        await parser.destroy()
+      }
     } catch {
       // pdf-parse 실패 시 raw 텍스트 변환 시도
       text = buffer.toString('utf-8').replace(/[^\x20-\x7E\uAC00-\uD7A3\u3131-\u314E\u314F-\u3163]/g, ' ')
