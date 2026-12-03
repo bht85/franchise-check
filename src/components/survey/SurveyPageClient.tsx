@@ -136,10 +136,10 @@ export default function SurveyPageClient({
 
   if (!isMounted || !currentQuestion) {
     return (
-      <div className="min-h-screen bg-[#F6F7F9] flex items-center justify-center">
+      <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A] flex items-center justify-center">
         <div className="text-center">
-          <div className="w-10 h-10 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-sm text-[#737983]">질문을 불러오는 중입니다...</p>
+          <div className="w-9 h-9 border-2 border-[#059669] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-sm text-[#475569] dark:text-[#94A3B8]">질문을 불러오는 중입니다...</p>
         </div>
       </div>
     )
@@ -147,30 +147,30 @@ export default function SurveyPageClient({
 
   if (isReportLoading) {
     return (
-      <div className="min-h-screen bg-[#F6F7F9] flex items-center justify-center px-4">
-        <div className="text-center bg-white rounded-2xl sm:rounded-3xl p-6 sm:p-12 shadow-sm border border-[#E5E7EB] max-w-sm w-full">
-          <div className="w-12 h-12 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-6" />
-          <p className="text-xl font-bold text-[#171A1F] mb-2">리포트 생성 중</p>
-          <p className="text-sm text-[#737983] leading-relaxed">입력하신 내용을 분석하고 있습니다...</p>
+      <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A] flex items-center justify-center px-4">
+        <div className="text-center bg-white dark:bg-[#111827] rounded-2xl p-8 sm:p-10 shadow-sm border border-[#E2E8F0] dark:border-[#1E293B] max-w-sm w-full">
+          <div className="w-10 h-10 border-2 border-[#059669] border-t-transparent rounded-full animate-spin mx-auto mb-5" />
+          <p className="text-lg font-bold text-[#0F1C2E] dark:text-white mb-1.5">리포트 생성 중</p>
+          <p className="text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed">입력하신 내용을 분석하고 있습니다...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-[100dvh]">
       {/* 카테고리 모드 서브 헤더 */}
       {categoryInfo && (
-        <div className="bg-white border-b border-[#E5E7EB] px-4 py-3 sticky top-0 z-20">
+        <div className="bg-white/90 dark:bg-[#0A0F1A]/90 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B] px-4 py-2.5 sticky top-0 z-30">
           <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
             <Link
               href={`/session/${sessionId}`}
-              className="text-sm text-[#737983] hover:text-[#171A1F] transition-colors flex items-center gap-1 shrink-0 min-h-[44px]"
+              className="text-sm font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F1C2E] dark:hover:text-white transition-colors flex items-center gap-1 shrink-0 min-h-[40px]"
             >
-              <span>←</span><span className="hidden sm:inline"> 카테고리 선택으로</span><span className="sm:hidden"> 목록</span>
+              <span>←</span><span className="hidden sm:inline"> 카테고리 목록</span><span className="sm:hidden"> 목록</span>
             </Link>
-            <span className="text-xs sm:text-sm font-semibold text-[#171A1F] truncate text-center min-w-0">
-              {categoryInfo.icon} {categoryInfo.label} &rsaquo; 질문 {progress.current}/{progress.total}
+            <span className="text-xs sm:text-sm font-semibold text-[#0F1C2E] dark:text-white truncate text-center min-w-0 tabular-nums">
+              {categoryInfo.label} · {progress.current}/{progress.total}
             </span>
             <div className="w-8 sm:w-28 shrink-0" />
           </div>

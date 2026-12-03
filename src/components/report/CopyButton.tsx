@@ -14,11 +14,12 @@ export function CopyButton({ text }: { text: string }) {
 
   return (
     <button
+      type="button"
       onClick={handleCopy}
-      className="flex items-center gap-1.5 text-xs font-medium text-[#737983] hover:text-indigo-600 border border-[#E5E7EB] hover:border-indigo-300 px-3 py-2 relative before:absolute before:-inset-2 before:content-[''] active:bg-gray-100 rounded-full transition-all"
+      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] hover:text-[#059669] dark:hover:text-[#34D399] border border-[#E2E8F0] dark:border-[#334155] hover:border-[#059669]/50 px-3 py-1.5 rounded-full transition-all active:scale-[0.97] cursor-pointer"
     >
-      {copied ? <Check size={12} /> : <Copy size={12} />}
-      {copied ? '복사됨' : '복사'}
+      {copied ? <Check size={12} className="text-[#059669]" /> : <Copy size={12} />}
+      {copied ? '복사됨' : '질문 복사'}
     </button>
   )
 }

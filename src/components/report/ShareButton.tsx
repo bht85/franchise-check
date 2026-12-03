@@ -1,8 +1,11 @@
 'use client'
 
-import { Share2 } from 'lucide-react'
+import { useState } from 'react'
+import { Share2, Check } from 'lucide-react'
 
 export default function ShareButton({ shareUrl }: { shareUrl: string }) {
+  const [copied, setCopied] = useState(false)
+
   const handleShare = async () => {
     if (typeof navigator !== 'undefined') {
       if (navigator.share) {
@@ -12,17 +15,19 @@ export default function ShareButton({ shareUrl }: { shareUrl: string }) {
         } catch {}
       }
       await navigator.clipboard.writeText(shareUrl)
-      alert('링크가 복사되었습니다.')
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
     }
   }
 
   return (
     <button
+      type="button"
       onClick={handleShare}
-      className="flex-1 border-2 border-gray-200 text-gray-600 font-medium py-3.5 rounded-xl hover:border-gray-300 active:bg-gray-100 active:scale-[0.99] flex items-center justify-center gap-2 text-sm transition-all"
+      className="flex-1 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#334155] text-[#0F1C2E] dark:text-white font-semibold py-3.5 rounded-xl hover:bg-[#F1F4F8] dark:hover:bg-[#182234] active:scale-[0.98] flex items-center justify-center gap-2 text-sm transition-all cursor-pointer"
     >
-      <Share2 size={16} />
-      링크 공유
+      {copied ? <Check size={16} className="text-[#059669]" /> : <Share2 size={16} />}
+      {copied ? '공유 링크 복사됨' : '리포트 링크 공유'}
     </button>
   )
 }

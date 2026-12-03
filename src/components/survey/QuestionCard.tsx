@@ -19,7 +19,6 @@ interface QuestionCardProps {
   progress: { current: number; total: number; percentage: number; stepLabel: string }
 }
 
-// ── 관련 외부 링크 매핑 ────────────────────────────────
 const CONTEXTUAL_LINKS: Record<string, { title: string; url: string }> = {
   has_disclosure_doc: { title: '공정거래위원회 가맹사업정보제공시스템', url: 'https://franchise.ftc.go.kr/' },
   disclosure_avg_sales: { title: '공정위 가맹사업정보 (매출 조회)', url: 'https://franchise.ftc.go.kr/' },
@@ -29,8 +28,6 @@ const CONTEXTUAL_LINKS: Record<string, { title: string; url: string }> = {
   real_estate_register_checked: { title: '대법원 인터넷등기소 (등기부등본 열람)', url: 'http://www.iros.go.kr/' },
   commercial_area_analysis: { title: '소상공인시장진흥공단 상권정보', url: 'https://sg.sbiz.or.kr/' },
 }
-
-// ── 메인 QuestionCard ─────────────────────────────────
 
 export default function QuestionCard({
   question,
@@ -43,16 +40,13 @@ export default function QuestionCard({
   progress,
 }: QuestionCardProps) {
   const [localValue, setLocalValue] = useState<string>(
-    currentAnswer?.answer_value != null
-      ? String(currentAnswer.answer_value)
-      : ''
+    currentAnswer?.answer_value != null ? String(currentAnswer.answer_value) : ''
   )
   const [localState, setLocalState] = useState<AnswerState>(
     currentAnswer?.answer_state ?? 'not_checked'
   )
   const [hasInteracted, setHasInteracted] = useState(false)
 
-  // 다음으로 넘어가기 전 스킵 처리
   const handleNextClick = () => {
     if (!hasInteracted && currentAnswer === undefined) {
       onAnswer(null, 'not_checked')
@@ -60,7 +54,6 @@ export default function QuestionCard({
     onNext()
   }
 
-  // Enter 키로 다음 이동
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' && e.target instanceof HTMLInputElement === false) {
@@ -82,28 +75,21 @@ export default function QuestionCard({
     setLocalState(v ? 'confirmed' : 'not_checked')
   }
 
-  const handleStateChange = (s: AnswerState) => {
-    setHasInteracted(true)
-    setLocalState(s)
-    onAnswer(localValue || null, s)
-  }
-
   const handleSelectChange = (v: string) => {
     setLocalValue(v)
     setLocalState('confirmed')
     onAnswer(v, 'confirmed')
   }
 
-  const isAnswered = 
-    localState === 'confirmed' || 
-    localState === 'unknown' || 
-    hasInteracted || 
-    currentAnswer !== undefined || 
+  const isAnswered =
+    localState === 'confirmed' ||
+    localState === 'unknown' ||
+    hasInteracted ||
+    currentAnswer !== undefined ||
     (localValue && localValue.length > 0)
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F7F9]">
-      {/* 상단: 진행률 */}
+    <div className="min-h-[100dvh] flex flex-col bg-[#F7F8FA] dark:bg-[#0A0F1A]">
       <ProgressChapter
         current={progress.current}
         total={progress.total}
@@ -111,28 +97,25 @@ export default function QuestionCard({
         stepLabel={progress.stepLabel}
       />
 
-      {/* 중앙: 질문 카드 */}
-      <div className="flex-1 flex items-start justify-center px-3 py-4 sm:px-4 sm:py-8 md:py-14">
-        <div className="w-full max-w-2xl bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-[#E5E7EB] p-4 sm:p-8 md:p-12">
-          {/* 질문 텍스트 */}
-          <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#171A1F] leading-snug mb-5 mt-1 sm:mb-8 sm:mt-2 break-keep">
+      <div className="flex-1 flex items-start justify-center px-4 py-6 sm:py-10 md:py-14">
+        <div className="question-card-enter w-full max-w-2xl bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] p-5 sm:p-8 md:p-10 shadow-[0_12px_36px_-24px_rgba(15,28,46,0.16)]">
+          <h2 className="text-xl sm:text-2xl font-bold text-[#0F1C2E] dark:text-white leading-snug mb-6 sm:mb-8 break-keep">
             {question.question_text.split('\n').map((line, i) => (
-              <span 
-                key={i} 
-                className={i > 0 ? "block text-base font-medium text-red-500 mt-2" : ""}
+              <span
+                key={i}
+                className={i > 0 ? 'block text-sm sm:text-base font-medium text-rose-600 dark:text-rose-400 mt-2' : ''}
               >
                 {i === 0 ? `Q${progress.current}. ${line}` : line}
               </span>
             ))}
           </h2>
 
-          {/* 답변 입력 영역 */}
-          <div className="mb-6">
+          <div className="mb-5">
             {question.answer_type === 'amount' && (
               <AmountField value={localValue} onChange={handleValueChange} />
             )}
             {question.answer_type === 'select' && (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {question.options?.map((opt) => (
                   <SelectableCard
                     key={opt.option_key}
@@ -145,10 +128,10 @@ export default function QuestionCard({
               </div>
             )}
             {question.answer_type === 'text' && (
-              <div className="border-b-2 border-[#E5E7EB] focus-within:border-indigo-500 transition-colors pb-3">
+              <div className="border-b-2 border-[#CBD5E1] dark:border-[#334155] focus-within:border-[#059669] transition-colors pb-3">
                 <input
                   type="text"
-                  className="w-full text-lg sm:text-xl font-semibold text-[#171A1F] bg-transparent border-0 outline-none placeholder:text-[#E5E7EB]"
+                  className="w-full text-lg sm:text-xl font-semibold text-[#0F1C2E] dark:text-white bg-transparent border-0 outline-none placeholder:text-[#94A3B8]"
                   placeholder="금액, 비율 또는 내용을 자유롭게 적어주세요"
                   value={localValue}
                   onChange={(e) => handleValueChange(e.target.value)}
@@ -157,39 +140,39 @@ export default function QuestionCard({
             )}
           </div>
 
-          <p className="text-[13px] text-[#737983] mb-6 ml-1">
-            * 모르시거나 아직 확인 전이라면 비워두고 다음으로 넘어가셔도 됩니다.
+          <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mb-6">
+            모르시거나 아직 확인 전이라면 비워두고 다음으로 넘어가셔도 됩니다.
           </p>
 
-          {/* 왜 중요한가요? (항상 표시) */}
           {question.description && (
-            <div className="mt-5 sm:mt-8 bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 sm:rounded-2xl sm:p-5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-600 mb-2">
+            <div className="mt-6 bg-[#F7F8FA] dark:bg-[#182234] border border-[#E2E8F0] dark:border-[#293548] rounded-xl p-4 sm:p-5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#059669] dark:text-[#34D399] mb-1.5">
                 <HelpCircle size={14} />
                 왜 확인해야 하나요?
               </div>
-              <div className="text-sm text-[#737983] leading-relaxed">
+              <div className="text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed break-keep">
                 {question.description}
               </div>
             </div>
           )}
 
-          {/* 상황에 맞는 외부 링크 */}
           {CONTEXTUAL_LINKS[question.question_key] && (
-            <div className="mt-6 pt-6 border-t border-[#E5E7EB]">
+            <div className="mt-5 pt-5 border-t border-[#E2E8F0] dark:border-[#1E293B]">
               <a
                 href={CONTEXTUAL_LINKS[question.question_key].url}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="flex items-center justify-between bg-indigo-50 hover:bg-indigo-100 px-5 py-4 rounded-2xl transition-colors group"
+                className="flex items-center justify-between bg-[#ECFDF5]/80 dark:bg-emerald-950/40 hover:bg-[#D1FAE5]/80 dark:hover:bg-emerald-950/70 border border-[#A7F3D0] dark:border-emerald-900 px-4 py-3.5 rounded-xl transition-colors group"
               >
                 <div>
-                  <span className="text-xs font-semibold text-indigo-400 block mb-0.5">공식 확인처</span>
-                  <span className="text-sm font-semibold text-indigo-700 group-hover:text-indigo-800">
+                  <span className="text-[11px] font-semibold text-[#059669] dark:text-[#34D399] block mb-0.5">
+                    공식 확인처
+                  </span>
+                  <span className="text-sm font-semibold text-[#0F1C2E] dark:text-white">
                     {CONTEXTUAL_LINKS[question.question_key].title}
                   </span>
                 </div>
-                <ExternalLink size={16} className="text-indigo-400 shrink-0" />
+                <ExternalLink size={16} className="text-[#059669] dark:text-[#34D399] shrink-0" />
               </a>
             </div>
           )}
@@ -197,12 +180,12 @@ export default function QuestionCard({
       </div>
 
       {/* 하단 네비게이션 */}
-      <div className="sticky bottom-0 bg-white border-t border-[#E5E7EB] pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
+      <div className="sticky bottom-0 bg-white/95 dark:bg-[#0A0F1A]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
         <div className="max-w-2xl mx-auto px-4 py-3 sm:px-6 sm:py-4 flex gap-2.5 sm:gap-3 items-center">
           {hasPrevious && (
             <button
               onClick={onPrevious}
-              className="border-2 border-[#E5E7EB] text-[#737983] font-medium py-3.5 px-4 sm:px-6 rounded-2xl hover:border-indigo-300 hover:text-indigo-600 transition-all"
+              className="border border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1] font-semibold py-3.5 px-5 rounded-xl hover:bg-[#F1F4F8] dark:hover:bg-[#182234] transition-all active:scale-[0.98] cursor-pointer"
             >
               이전
             </button>
@@ -210,18 +193,16 @@ export default function QuestionCard({
           <button
             onClick={handleNextClick}
             className={cn(
-              'flex-1 font-semibold py-3.5 rounded-2xl transition-all text-base flex items-center justify-center gap-2',
+              'flex-1 font-semibold py-3.5 rounded-xl transition-all active:scale-[0.98] text-base flex items-center justify-center gap-2 cursor-pointer',
               isAnswered
-                ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-                : 'bg-[#E5E7EB] text-[#737983] hover:bg-gray-200'
+                ? 'bg-[#0F1C2E] dark:bg-[#059669] text-white hover:bg-[#1A2C47] dark:hover:bg-[#047857]'
+                : 'bg-[#E2E8F0] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1] hover:bg-[#CBD5E1] dark:hover:bg-[#334155]'
             )}
           >
             {hasNext ? '다음' : '완료'}
             <ArrowRight size={18} />
           </button>
-          <span className="hidden md:block text-xs text-[#737983] shrink-0">
-            Enter ↵
-          </span>
+          <span className="hidden md:block text-xs text-[#64748B] shrink-0">Enter</span>
         </div>
       </div>
     </div>

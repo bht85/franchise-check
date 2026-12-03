@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Upload, FileText, CheckCircle2, Loader2, X, Info } from 'lucide-react'
+import Link from 'next/link'
+import { Upload, CheckCircle2, Loader2, X, Info, ShieldCheck, ArrowLeft, ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { DOCUMENT_TYPE_LABELS } from '@/types'
 import type { DocumentType } from '@/types'
 
 interface Props {
@@ -14,11 +14,11 @@ interface Props {
 }
 
 const DOC_TYPES: { type: DocumentType; label: string; desc: string; important: boolean }[] = [
-  { type: 'disclosure_doc', label: '정보공개서', desc: '가장 중요한 문서입니다.', important: true },
-  { type: 'contract', label: '가맹계약서', desc: '계약 조건을 확인합니다.', important: true },
-  { type: 'sales_estimate', label: '예상매출액 산정서', desc: '매출 근거를 분석합니다.', important: true },
-  { type: 'quote', label: '인테리어 견적서', desc: '비용 불일치를 탐지합니다.', important: false },
-  { type: 'hq_material', label: '본사 제공 자료', desc: '기타 본사 문서', important: false },
+  { type: 'disclosure_doc', label: '정보공개서', desc: '가장 중요한 기본 실사 문서입니다.', important: true },
+  { type: 'contract', label: '가맹계약서', desc: '위약금, 로열티, 갱신 조건을 확인합니다.', important: true },
+  { type: 'sales_estimate', label: '예상매출액 산정서', desc: '매출 추정 근거를 대조합니다.', important: true },
+  { type: 'quote', label: '인테리어 견적서', desc: '초기 비용 불일치를 탐지합니다.', important: false },
+  { type: 'hq_material', label: '본사 제공 자료', desc: '기타 상담 자료나 제안서', important: false },
 ]
 
 interface UploadedDoc {
@@ -27,9 +27,14 @@ interface UploadedDoc {
   filename: string
   status: 'uploaded' | 'analyzing' | 'done' | 'error'
   extractionCount?: number
+  errorMessage?: string
 }
 
-export default function DocumentUploadClient({ sessionId, remainingCount = 5, expiryDate = '결제일로부터 7일' }: Props) {
+export default function DocumentUploadClient({
+  sessionId,
+  remainingCount = 5,
+  expiryDate = '결제일로부터 7일',
+}: Props) {
   const router = useRouter()
   const [uploads, setUploads] = useState<UploadedDoc[]>([])
   const [isCalculating, setIsCalculating] = useState(false)
@@ -47,7 +52,6 @@ export default function DocumentUploadClient({ sessionId, remainingCount = 5, ex
     ])
 
     try {
-      // 업로드
       const uploadRes = await fetch('/api/documents', {
         method: 'POST',
         body: formData,
@@ -59,13 +63,10 @@ export default function DocumentUploadClient({ sessionId, remainingCount = 5, ex
 
       setUploads((prev) =>
         prev.map((u) =>
-          u.documentId === tempId
-            ? { ...u, documentId, status: 'analyzing' }
-            : u
+          u.documentId === tempId ? { ...u, documentId, status: 'analyzing' } : u
         )
       )
 
-      // AI 분석
       const analyzeRes = await fetch('/api/documents/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -80,13 +81,22 @@ export default function DocumentUploadClient({ sessionId, remainingCount = 5, ex
                 ...u,
                 status: analyzeRes.ok ? 'done' : 'error',
                 extractionCount: analyzeData.extraction_count,
+                errorMessage: analyzeRes.ok ? undefined : analyzeData.error,
               }
             : u
         )
       )
-    } catch {
+    } catch (err) {
       setUploads((prev) =>
-        prev.map((u) => (u.documentId === tempId ? { ...u, status: 'error' } : u))
+        prev.map((u) =>
+          u.documentId === tempId
+            ? {
+                ...u,
+                status: 'error',
+                errorMessage: err instanceof Error ? err.message : '업로드 실패',
+              }
+            : u
+        )
       )
     }
   }
@@ -107,154 +117,189 @@ export default function DocumentUploadClient({ sessionId, remainingCount = 5, ex
     }
   }
 
-  return (
-    <div className="min-h-screen bg-white max-w-lg mx-auto px-4 py-8">
-      <div className="mb-5">
-        <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span>문서 업로드</span>
-          <span className="text-sm font-semibold bg-gray-100 text-gray-600 px-3 py-1 rounded-full">
-            리포트 갱신 횟수: {remainingCount}/5
-          </span>
-        </h1>
-        <p className="text-[#737983] mb-8 text-sm sm:text-base leading-relaxed max-w-lg mx-auto">
-          본사로부터 받은 문서를 업로드하시면, 설문으로 파악하기 힘든 주의 조항과 숨은 비용을 AI가 점검합니다.
-        </p>
+  const isBusy = isCalculating || uploads.some((u) => u.status === 'analyzing' || u.status === 'uploaded')
 
-        {/* ── 🛡️ 보안 신뢰성 뱃지 ── */}
-        <div className="mt-4 bg-green-50/50 border border-green-100 rounded-xl p-3 flex items-start gap-2">
-          <CheckCircle2 className="text-green-600 shrink-0 mt-0.5" size={16} />
+  return (
+    <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A]">
+      <header className="sticky top-0 z-30 h-16 bg-white/90 dark:bg-[#0A0F1A]/90 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B]">
+        <div className="max-w-2xl h-full mx-auto px-4 sm:px-6 flex items-center justify-between">
+          <Link
+            href={`/session/${sessionId}`}
+            className="text-sm font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F1C2E] dark:hover:text-white inline-flex items-center gap-1.5 min-h-[40px] -ml-1"
+          >
+            <ArrowLeft size={16} />
+            돌아가기
+          </Link>
+          <span className="font-bold text-sm text-[#0F1C2E] dark:text-white">문서 업로드</span>
+          <span className="text-xs font-semibold bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#047857] dark:text-[#34D399] px-2.5 py-1 rounded-full tabular-nums">
+            갱신 {remainingCount}/5
+          </span>
+        </div>
+      </header>
+
+      <main className="max-w-2xl mx-auto px-4 sm:px-6 py-8 pb-28">
+        <div className="mb-6">
+          <h1 className="text-2xl font-extrabold text-[#0F1C2E] dark:text-white tracking-tight mb-2">
+            서류 업로드 및 AI 정밀 스캔
+          </h1>
+          <p className="text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed break-keep">
+            본사로부터 받은 문서를 업로드하면, 설문만으로 파악하기 어려운 주의 조항과 숨은 비용을 자동으로 대조합니다.
+          </p>
+        </div>
+
+        {/* 보안 신뢰 배너 */}
+        <div className="mb-5 bg-[#ECFDF5]/80 dark:bg-emerald-950/35 border border-[#A7F3D0] dark:border-emerald-900 rounded-2xl p-4 flex items-start gap-3">
+          <ShieldCheck className="text-[#059669] dark:text-[#34D399] shrink-0 mt-0.5" size={18} />
           <div>
-            <p className="text-xs font-bold text-green-900 mb-0.5">철저한 기밀 유지 및 AI 학습 방지</p>
-            <p className="text-[11px] text-green-800 leading-tight">
-              업로드하신 계약서와 영업 정보는 암호화되어 전송되며, <strong>AI 모델 학습에 절대 사용되지 않습니다. (Zero Data Retention)</strong> 분석이 완료된 후 문서는 안전하게 즉시 파기됩니다.
+            <p className="text-xs font-bold text-[#065F46] dark:text-emerald-200 mb-1">
+              기밀 유지 및 AI 학습 방지 (Zero Data Retention)
+            </p>
+            <p className="text-xs text-[#047857] dark:text-emerald-300/90 leading-relaxed break-keep">
+              업로드한 계약서와 영업 정보는 비공개 저장소에 암호화되어 보관되며, AI 모델 학습에 절대 사용되지 않습니다.
             </p>
           </div>
         </div>
-      </div>
 
-      <div className="bg-gray-900 text-white rounded-xl p-4 mb-6 relative overflow-hidden shadow-sm">
-        <div className="relative z-10">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-sm font-semibold text-gray-200">리포트 갱신(재분석) 횟수</p>
-            <p className="text-lg font-black">{remainingCount} <span className="text-sm text-gray-400 font-medium">/ 5 회</span></p>
+        {/* 갱신 횟수 카드 */}
+        <div className="bg-[#0F1C2E] text-white rounded-2xl p-5 mb-5 border border-[#1E334E]">
+          <div className="flex items-center justify-between mb-2.5">
+            <p className="text-sm font-semibold text-slate-200">리포트 갱신(재분석) 횟수</p>
+            <p className="text-lg font-extrabold tabular-nums">
+              {remainingCount} <span className="text-xs text-slate-400 font-medium">/ 5회</span>
+            </p>
           </div>
-          {/* Progress bar */}
-          <div className="w-full bg-gray-800 rounded-full h-2 mb-3">
-            <div className="bg-blue-500 h-2 rounded-full" style={{ width: `${(remainingCount / 5) * 100}%` }}></div>
-          </div>
-          <div className="text-xs text-gray-400 leading-relaxed space-y-1">
-            <p>• 기한: <strong>{expiryDate}</strong>까지 사용 가능 (결제일 기준 7일)</p>
-            <p>• 본사 협상 후 <strong>수정된 계약서</strong>를 새로 받아 다시 점검해보세요!</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6 text-sm text-blue-900 leading-relaxed">
-        <p className="font-bold flex items-center gap-1.5 mb-2">
-          <Info size={16} className="text-blue-700" />
-          잠깐! 아직 서류를 못 받으셨나요?
-        </p>
-        <ul className="space-y-1.5 list-disc list-inside text-blue-800/90 ml-1">
-          <li><strong>정보공개서 & 계약서:</strong> 계약 체결 <strong className="text-blue-700 font-bold">14일 전</strong> 서면 제공이 법적 의무입니다.</li>
-          <li><strong>예상매출액 산정서:</strong> 중대형 프랜차이즈의 경우 서면 제공이 필수입니다.</li>
-        </ul>
-        <p className="mt-2 text-xs text-blue-600/80 bg-blue-100/50 p-2 rounded-lg">
-          "다들 일단 가계약금부터 낸다"는 본사의 말에 휘둘리지 마시고, 서류부터 당당하게 요구하여 꼼꼼히 확인하세요!
-        </p>
-      </div>
-
-      <div className="space-y-4 mb-8">
-        {DOC_TYPES.map((doc) => {
-          const uploaded = uploads.find((u) => u.docType === doc.type)
-          return (
+          <div className="w-full bg-white/10 rounded-full h-1.5 mb-3 overflow-hidden">
             <div
-              key={doc.type}
-              className={cn(
-                'border-2 rounded-xl p-4',
-                uploaded?.status === 'done'
-                  ? 'border-green-300 bg-green-50'
-                  : uploaded?.status === 'analyzing'
-                  ? 'border-blue-300 bg-blue-50'
-                  : uploaded?.status === 'error'
-                  ? 'border-red-300 bg-red-50'
-                  : 'border-gray-200 bg-white'
-              )}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-gray-900">{doc.label}</span>
-                    {doc.important && (
-                      <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">권장</span>
+              className="bg-[#34D399] h-1.5 rounded-full transition-all"
+              style={{ width: `${(remainingCount / 5) * 100}%` }}
+            />
+          </div>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            사용 기한: <strong className="text-white">{expiryDate}</strong> · 협상 후 수정된 계약서를 다시 올려 재점검할 수 있습니다.
+          </p>
+        </div>
+
+        {/* 법적 제공 권리 안내 */}
+        <div className="bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] rounded-2xl p-5 mb-6 text-sm">
+          <p className="font-bold text-[#0F1C2E] dark:text-white flex items-center gap-1.5 mb-2.5">
+            <Info size={16} className="text-[#059669] dark:text-[#34D399]" />
+            아직 서류를 받지 못하셨나요?
+          </p>
+          <ul className="space-y-1.5 text-xs sm:text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed">
+            <li>
+              <strong className="text-[#0F1C2E] dark:text-white">정보공개서 및 계약서:</strong> 계약 체결{' '}
+              <strong className="text-[#059669] dark:text-[#34D399]">14일 전</strong> 서면 제공이 법적 의무입니다.
+            </li>
+            <li>
+              <strong className="text-[#0F1C2E] dark:text-white">예상매출액 산정서:</strong> 중대형 가맹본부는 서면 제공이 필수입니다.
+            </li>
+          </ul>
+        </div>
+
+        {/* 업로드 슬롯 목록 */}
+        <div className="space-y-3 mb-8">
+          {DOC_TYPES.map((doc) => {
+            const uploaded = uploads.find((u) => u.docType === doc.type)
+            return (
+              <div
+                key={doc.type}
+                className={cn(
+                  'border rounded-2xl p-4 sm:p-5 transition-colors',
+                  uploaded?.status === 'done'
+                    ? 'border-[#A7F3D0] dark:border-emerald-900 bg-[#ECFDF5]/60 dark:bg-emerald-950/30'
+                    : uploaded?.status === 'analyzing' || uploaded?.status === 'uploaded'
+                    ? 'border-[#CBD5E1] dark:border-[#334155] bg-[#F1F4F8] dark:bg-[#182234]'
+                    : uploaded?.status === 'error'
+                    ? 'border-rose-300 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30'
+                    : 'border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827]'
+                )}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-[#0F1C2E] dark:text-white">{doc.label}</span>
+                      {doc.important && (
+                        <span className="text-[11px] font-semibold bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#047857] dark:text-[#34D399] px-2 py-0.5 rounded-full">
+                          권장
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5">{doc.desc}</p>
+                    {uploaded && (
+                      <p className="text-xs text-[#475569] dark:text-[#CBD5E1] mt-1.5 truncate">
+                        {uploaded.filename}
+                      </p>
+                    )}
+                    {uploaded?.status === 'done' && (
+                      <p className="text-xs font-semibold text-[#059669] dark:text-[#34D399] mt-1 tabular-nums">
+                        {uploaded.extractionCount ?? 0}개 항목 추출 완료
+                      </p>
+                    )}
+                    {uploaded?.status === 'error' && (
+                      <p className="text-xs text-rose-600 dark:text-rose-400 mt-1">
+                        {uploaded.errorMessage || '문서 분석에 실패했습니다. 텍스트 기반 PDF인지 확인해 주세요.'}
+                      </p>
                     )}
                   </div>
-                  <p className="text-xs text-gray-400 mt-0.5">{doc.desc}</p>
-                  {uploaded && (
-                    <p className="text-xs text-gray-500 mt-1 truncate max-w-48">{uploaded.filename}</p>
-                  )}
-                  {uploaded?.status === 'done' && (
-                    <p className="text-xs text-green-600 mt-1">
-                      {uploaded.extractionCount}개 항목 추출 완료
-                    </p>
-                  )}
-                </div>
-                <div className="shrink-0 ml-3">
-                  {!uploaded && (
-                    <label className="flex items-center gap-1 text-xs font-medium text-blue-600 bg-blue-50 px-3 py-2 rounded-lg cursor-pointer hover:bg-blue-100 min-h-[40px]">
-                      <Upload size={14} />
-                      업로드
-                      <input
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        className="hidden"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0]
-                          if (file) handleFileSelect(doc.type, file)
-                        }}
-                      />
-                    </label>
-                  )}
-                  {uploaded?.status === 'analyzing' && (
-                    <Loader2 className="animate-spin text-blue-500" size={20} />
-                  )}
-                  {uploaded?.status === 'done' && (
-                    <CheckCircle2 className="text-green-500" size={20} />
-                  )}
-                  {uploaded?.status === 'error' && (
-                    <X className="text-red-500" size={20} />
-                  )}
+
+                  <div className="shrink-0">
+                    {(!uploaded || uploaded.status === 'error') && (
+                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F1C2E] dark:text-white bg-[#F1F4F8] dark:bg-[#182234] hover:bg-[#E2E8F0] dark:hover:bg-[#23314A] px-3.5 py-2.5 rounded-xl cursor-pointer transition-colors min-h-[40px]">
+                        <Upload size={14} />
+                        {uploaded?.status === 'error' ? '다시 선택' : '업로드'}
+                        <input
+                          type="file"
+                          accept=".pdf,.jpg,.jpeg,.png"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0]
+                            if (file) handleFileSelect(doc.type, file)
+                          }}
+                        />
+                      </label>
+                    )}
+                    {(uploaded?.status === 'analyzing' || uploaded?.status === 'uploaded') && (
+                      <Loader2 className="animate-spin text-[#059669]" size={20} />
+                    )}
+                    {uploaded?.status === 'done' && (
+                      <CheckCircle2 className="text-[#059669] dark:text-[#34D399]" size={20} />
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          )
-        })}
-      </div>
+            )
+          })}
+        </div>
 
-      {/* 분석 시작 */}
-      <div className="sticky bottom-4 pb-[env(safe-area-inset-bottom,0px)]">
-        <button
-          onClick={handleCalculate}
-          disabled={isCalculating || uploads.some((u) => u.status === 'analyzing')}
-          className={cn(
-            'w-full font-semibold py-4 rounded-xl text-base transition-colors',
-            isCalculating || uploads.some((u) => u.status === 'analyzing')
-              ? 'bg-gray-100 text-gray-400'
-              : 'bg-blue-600 text-white hover:bg-blue-700'
-          )}
-        >
-          {isCalculating ? (
-            <span className="flex items-center justify-center gap-2">
-              <Loader2 className="animate-spin" size={18} />
-              분석 중...
-            </span>
-          ) : (
-            '최종 리포트 생성하기'
-          )}
-        </button>
-        <p className="text-center text-xs text-gray-400 mt-2">
-          업로드 문서가 없어도 설문 답변만으로 리포트를 생성할 수 있습니다.
-        </p>
-      </div>
+        {/* 하단 분석 시작 버튼 */}
+        <div className="sticky bottom-4 pb-[env(safe-area-inset-bottom,0px)]">
+          <button
+            onClick={handleCalculate}
+            disabled={isBusy}
+            className={cn(
+              'w-full font-semibold py-4 rounded-xl text-base transition-all flex items-center justify-center gap-2',
+              isBusy
+                ? 'bg-[#E2E8F0] dark:bg-[#1E293B] text-[#64748B] cursor-not-allowed'
+                : 'bg-[#0F1C2E] dark:bg-[#059669] text-white hover:bg-[#1A2C47] dark:hover:bg-[#047857] active:scale-[0.98] cursor-pointer shadow-sm'
+            )}
+          >
+            {isCalculating ? (
+              <>
+                <Loader2 className="animate-spin" size={18} />
+                리포트 생성 중...
+              </>
+            ) : (
+              <>
+                최종 리포트 생성하기
+                <ArrowRight size={17} />
+              </>
+            )}
+          </button>
+          <p className="text-center text-xs text-[#64748B] dark:text-[#94A3B8] mt-2">
+            업로드 문서가 없어도 설문 답변만으로 리포트를 생성할 수 있습니다.
+          </p>
+        </div>
+      </main>
     </div>
   )
 }

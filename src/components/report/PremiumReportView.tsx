@@ -40,22 +40,22 @@ export default function PremiumReportView({ brandName, sessionId, readinessScore
       <div className="bg-white rounded-b-3xl border-x border-b border-gray-200 p-6 sm:p-8 shadow-sm print:rounded-none print:border-none print:shadow-none">
         
         {/* ── AI 종합 요약 (Executive Summary) ── */}
-        <div className="mb-10 bg-indigo-50/50 rounded-2xl p-6 border border-indigo-100 print:bg-indigo-50 print:border-indigo-200 print:break-inside-avoid">
-          <h2 className="text-lg font-black text-indigo-900 mb-4 flex items-center gap-2">
-            <Sparkles className="text-indigo-600" size={20} />
+        <div className="mb-10 bg-[#ECFDF5]/70 dark:bg-emerald-950/30 rounded-2xl p-6 border border-[#A7F3D0] dark:border-emerald-900 print:bg-[#ECFDF5] print:border-[#A7F3D0] print:break-inside-avoid">
+          <h2 className="text-lg font-extrabold text-[#0F1C2E] dark:text-white mb-4 flex items-center gap-2">
+            <Sparkles className="text-[#059669] dark:text-[#34D399]" size={20} />
             AI 최종 종합 요약
           </h2>
-          <ul className="space-y-3 text-[15px] text-gray-700 leading-relaxed font-medium">
+          <ul className="space-y-3 text-[15px] text-[#334155] dark:text-[#CBD5E1] leading-relaxed font-medium">
             <li className="flex items-start gap-2">
-              <span className="text-indigo-500 mt-0.5">•</span>
-              <span>본사 상담 시 <strong>"로열티 없음"</strong>을 안내받았으나, 실제 계약서에는 <strong className="text-red-600 bg-red-50 px-1 rounded">매출의 3% 로열티</strong>가 은닉되어 있습니다. (가장 치명적인 리스크)</span>
+              <span className="text-[#059669] mt-0.5">•</span>
+              <span>본사 상담 시 <strong>&ldquo;로열티 없음&rdquo;</strong>을 안내받았으나, 실제 계약서에는 <strong className="text-rose-600 bg-rose-50 px-1 rounded">매출의 3% 로열티</strong>가 은닉되어 있습니다. (가장 치명적인 리스크)</span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-indigo-500 mt-0.5">•</span>
+              <span className="text-[#059669] mt-0.5">•</span>
               <span>중도해지 위약금이 <strong>잔여 로열티의 50%</strong>로 업계 평균 대비 과도하게 높게 설정되어 있습니다.</span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-indigo-500 mt-0.5">•</span>
+              <span className="text-[#059669] mt-0.5">•</span>
               <span>
                 현재 서류 검토 및 점검 상태를 종합한 <strong>계약 준비도는 {readinessScore}점</strong>으로, 
                 당장 계약에 서명하기엔 신중한 접근이 필요합니다. 발견된 주의 필요 조항에 대해 본사와의 명확한 기준 확인이 요구됩니다.

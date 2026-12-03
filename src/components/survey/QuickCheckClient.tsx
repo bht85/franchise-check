@@ -118,8 +118,8 @@ export default function QuickCheckClient({
 
   if (!isMounted || !currentQ) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-[#059669] border-t-transparent rounded-full animate-spin" />
       </div>
     )
   }
@@ -127,33 +127,37 @@ export default function QuickCheckClient({
   const progress = engine.getProgress(currentQ.id)
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between sticky top-0 z-10">
-        <button onClick={handlePrevious} className="text-gray-500 font-medium text-sm hover:text-gray-900 transition-colors min-h-[44px] px-2 -ml-2 flex items-center">
+    <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A] flex flex-col">
+      <header className="bg-white/90 dark:bg-[#0A0F1A]/90 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B] px-4 py-3 flex items-center justify-between sticky top-0 z-30">
+        <button onClick={handlePrevious} className="text-[#475569] dark:text-[#94A3B8] font-medium text-sm hover:text-[#0F1C2E] dark:hover:text-white transition-colors min-h-[40px] px-2 -ml-2 flex items-center cursor-pointer">
           {engine.getPrevious(currentQ.id) ? '← 이전' : '← 취소'}
         </button>
-        <span className="font-bold text-gray-900 truncate max-w-[160px] sm:max-w-[200px]">{brandName} 빠른 진단</span>
-        <div className="w-10"></div>
+        <span className="font-bold text-sm text-[#0F1C2E] dark:text-white truncate max-w-[180px] sm:max-w-[240px]">{brandName} 빠른 진단</span>
+        <div className="w-10" />
       </header>
 
-      <div className="bg-white px-4 py-3 border-b border-gray-100">
-        <div className="flex items-center justify-between text-xs font-bold text-gray-500 mb-2">
-          <span className="text-indigo-600 flex items-center gap-1">
-            <span className="bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded text-[10px]">QUICK CHECK</span>
-            {progress.current} / {progress.total}
-          </span>
-          <span>{progress.percentage}%</span>
-        </div>
-        <div className="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
-          <div 
-            className="bg-indigo-600 h-full transition-all duration-300 ease-out rounded-full" 
-            style={{ width: `${progress.percentage}%` }}
-          />
+      <div className="bg-white dark:bg-[#111827] px-4 py-3 border-b border-[#E2E8F0] dark:border-[#1E293B]">
+        <div className="max-w-2xl mx-auto">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] mb-2">
+            <span className="text-[#059669] dark:text-[#34D399] flex items-center gap-1.5 tabular-nums">
+              <span className="bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#047857] dark:text-[#34D399] border border-[#A7F3D0] dark:border-emerald-900 px-2 py-0.5 rounded-full text-[10px]">
+                QUICK CHECK
+              </span>
+              {progress.current} / {progress.total}
+            </span>
+            <span className="tabular-nums">{progress.percentage}%</span>
+          </div>
+          <div className="w-full bg-[#E2E8F0] dark:bg-[#1E293B] h-1.5 rounded-full overflow-hidden">
+            <div
+              className="bg-[#059669] h-full transition-all duration-300 ease-out rounded-full"
+              style={{ width: `${progress.percentage}%` }}
+            />
+          </div>
         </div>
       </div>
 
-      <main className="flex-1 w-full max-w-lg mx-auto flex flex-col">
-        <div className="flex-1 animate-in slide-in-from-right-4 fade-in duration-300" key={currentQ.id}>
+      <main className="flex-1 w-full flex flex-col">
+        <div className="flex-1" key={currentQ.id}>
           <QuestionCard
             question={currentQ}
             currentAnswer={answers[currentQ.id]}
