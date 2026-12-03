@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { ArrowLeft } from 'lucide-react'
 import { QuestionEngine } from '@/lib/question-engine'
 import { useSurveyStore, saveAnswer } from '@/store/surveyStore'
 import QuestionCard from '@/components/survey/QuestionCard'
@@ -177,16 +178,15 @@ export default function SurveyPageClient({
   }
 
   return (
-    <div className="flex flex-col min-h-[100dvh] bg-[#0B0C10]">
-      <header className="bg-[#0B0C10]/92 backdrop-blur-md border-b border-white/10 sticky top-0 z-30">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+    <div className="flex flex-col h-[100dvh] overflow-hidden bg-[#0B0C10]">
+      <header className="shrink-0 bg-[#0B0C10]/95 backdrop-blur-md border-b border-white/10 z-30">
+        <div className="max-w-2xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
           <Link
             href={`/session/${sessionId}`}
-            className="text-sm font-medium text-[#9CA3AF] hover:text-white transition-colors flex items-center gap-1 shrink-0 min-h-[40px]"
+            className="text-sm font-medium text-[#9CA3AF] hover:text-white transition-colors inline-flex items-center gap-1 shrink-0 min-h-[36px] -ml-1 px-1"
           >
-            <span>←</span>
-            <span className="hidden sm:inline">카테고리 목록</span>
-            <span className="sm:hidden">목록</span>
+            <ArrowLeft size={15} />
+            나가기
           </Link>
           <span className="text-xs sm:text-sm font-bold text-white truncate text-center min-w-0">
             {categoryInfo ? categoryInfo.label : progress.stepLabel}
@@ -203,18 +203,20 @@ export default function SurveyPageClient({
         </div>
       </header>
 
-      <QuestionCard
-        key={currentQuestion.id}
-        question={currentQuestion}
-        currentAnswer={activeAnswers[currentQuestion.id]}
-        onAnswer={handleAnswer}
-        onNext={handleNext}
-        onPrevious={handlePrevious}
-        hasPrevious={!!engine.getPrevious(currentQuestion.id)}
-        hasNext={!engine.isComplete(currentQuestion.id)}
-        progress={progress}
-        hideProgressHeader
-      />
+      <div className="flex-1 min-h-0 flex flex-col">
+        <QuestionCard
+          key={currentQuestion.id}
+          question={currentQuestion}
+          currentAnswer={activeAnswers[currentQuestion.id]}
+          onAnswer={handleAnswer}
+          onNext={handleNext}
+          onPrevious={handlePrevious}
+          hasPrevious={!!engine.getPrevious(currentQuestion.id)}
+          hasNext={!engine.isComplete(currentQuestion.id)}
+          progress={progress}
+          hideProgressHeader
+        />
+      </div>
     </div>
   )
 }

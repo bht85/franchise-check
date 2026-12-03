@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { ArrowLeft } from 'lucide-react'
 import { QuestionEngine } from '@/lib/question-engine'
 import { useSurveyStore, saveAnswer } from '@/store/surveyStore'
 import QuestionCard from '@/components/survey/QuestionCard'
@@ -139,20 +141,20 @@ export default function QuickCheckClient({
   const progress = engine.getProgress(currentQ.id)
 
   return (
-    <div className="min-h-[100dvh] bg-[#0B0C10] flex flex-col">
-      <header className="sticky top-0 z-30 bg-[#0B0C10]/92 backdrop-blur-md border-b border-white/10">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={handlePrevious}
-            className="text-[#9CA3AF] font-medium text-sm hover:text-white transition-colors min-h-[40px] px-2 -ml-2 flex items-center cursor-pointer"
+    <div className="h-[100dvh] overflow-hidden bg-[#0B0C10] flex flex-col">
+      <header className="shrink-0 z-30 bg-[#0B0C10]/95 backdrop-blur-md border-b border-white/10">
+        <div className="max-w-2xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+          <Link
+            href={`/session/${sessionId}`}
+            className="text-[#9CA3AF] font-medium text-sm hover:text-white transition-colors min-h-[36px] px-1.5 -ml-1.5 inline-flex items-center gap-1 shrink-0"
           >
-            {engine.getPrevious(currentQ.id) ? '← 이전' : '← 대시보드'}
-          </button>
-          <span className="font-bold text-sm text-white truncate max-w-[180px] sm:max-w-[240px]">
+            <ArrowLeft size={15} />
+            나가기
+          </Link>
+          <span className="font-bold text-sm text-white truncate max-w-[180px] sm:max-w-[260px]">
             {brandName} 빠른 진단
           </span>
-          <span className="text-xs font-bold text-[#F59E0B] tabular-nums">
+          <span className="text-xs font-bold text-[#F59E0B] tabular-nums shrink-0">
             {String(progress.current).padStart(2, '0')} / {String(progress.total).padStart(2, '0')}
           </span>
         </div>
@@ -164,7 +166,7 @@ export default function QuickCheckClient({
         </div>
       </header>
 
-      <main className="flex-1 w-full flex flex-col">
+      <main className="flex-1 min-h-0 w-full flex flex-col">
         <QuestionCard
           key={currentQ.id}
           question={currentQ}

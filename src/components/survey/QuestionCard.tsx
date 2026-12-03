@@ -5,7 +5,7 @@ import Image from 'next/image'
 import type { Question, QuestionAnswer, AnswerState, SourceType } from '@/types'
 import { cn } from '@/lib/utils'
 import { getQuestionVisual } from '@/lib/question-visuals'
-import { ExternalLink, ArrowRight } from 'lucide-react'
+import { ExternalLink, ArrowRight, ChevronDown } from 'lucide-react'
 import { SelectableCard } from '@/components/ui/SelectableCard'
 import { AmountField } from '@/components/ui/AmountField'
 import { ProgressChapter } from '@/components/ui/ProgressChapter'
@@ -67,7 +67,9 @@ export default function QuestionCard({
     currentAnswer?.answer_state ?? 'not_checked'
   )
   const [hasInteracted, setHasInteracted] = useState(false)
+  const [showWhy, setShowWhy] = useState(false)
 
+  const scrollAreaRef = useRef<HTMLDivElement | null>(null)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingSaveRef = useRef<{ value: unknown; state: AnswerState } | null>(null)
   const onAnswerRef = useRef(onAnswer)
@@ -157,7 +159,12 @@ export default function QuestionCard({
   const lines = question.question_text.split('\n')
 
   return (
-    <div className={cn('flex flex-col bg-[#0B0C10]', hideProgressHeader ? 'flex-1' : 'min-h-[100dvh]')}>
+    <div
+      className={cn(
+        'flex flex-col bg-[#0B0C10]',
+        hideProgressHeader ? 'flex-1 min-h-0' : 'h-[100dvh] overflow-hidden'
+      )}
+    >
       {!hideProgressHeader && (
         <ProgressChapter
           current={progress.current}
@@ -167,10 +174,13 @@ export default function QuestionCard({
         />
       )}
 
-      <div className="flex-1 flex items-start justify-center px-4 py-5 sm:py-8 md:py-10">
-        {/* 벤치마크 카드뉴스 스타일 풀블리드 배경 카드 */}
+      <div
+        ref={scrollAreaRef}
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex items-start justify-center px-3.5 py-3 sm:px-4 sm:py-6 md:py-8"
+      >
+        {/* 카드뉴스 스타일 풀블리드 배경 카드 */}
         <div className="question-card-enter relative w-full max-w-2xl rounded-2xl border border-white/10 bg-[#111319] overflow-hidden shadow-[0_30px_70px_-25px_rgba(0,0,0,0.85)]">
-          {/* 하단/배경으로 은은히 비치는 에디토리얼 사진 + 다크 스크림 */}
+          {/* 배경 에디토리얼 사진 + 다크 스크림 */}
           <div className="absolute inset-0 pointer-events-none select-none">
             <Image
               src={visual.image}
@@ -184,35 +194,35 @@ export default function QuestionCard({
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(13,15,20,0.94) 0%, rgba(13,15,20,0.88) 48%, rgba(13,15,20,0.72) 100%)',
+                  'linear-gradient(180deg, rgba(13,15,20,0.95) 0%, rgba(13,15,20,0.88) 48%, rgba(13,15,20,0.74) 100%)',
               }}
             />
           </div>
 
-          <div className="relative z-10 p-6 sm:p-8 md:p-10">
-            {/* 카드뉴스형 대형 인덱스 번호 + 카테고리 라벨 */}
-            <div className="mb-6">
-              <div className="flex items-baseline">
-                <span className="text-3xl sm:text-4xl font-black text-[#F59E0B] tabular-nums tracking-tight leading-none">
+          <div className="relative z-10 p-4 sm:p-8">
+            {/* 카드뉴스형 인덱스 번호 + 카테고리 라벨 (한 줄 컴팩트) */}
+            <div className="flex items-baseline justify-between gap-2 mb-2.5 sm:mb-5">
+              <div className="flex items-baseline shrink-0">
+                <span className="text-2xl sm:text-3xl font-black text-[#F59E0B] tabular-nums tracking-tight leading-none">
                   {String(progress.current).padStart(2, '0')}
                 </span>
-                <span className="text-xs font-medium text-[#717784] tabular-nums ml-1.5">
+                <span className="text-xs font-medium text-[#717784] tabular-nums ml-1">
                   / {String(progress.total).padStart(2, '0')}
                 </span>
               </div>
-              <p className="text-xs font-medium text-[#9CA3AF] mt-1.5">
+              <p className="text-[11px] sm:text-xs font-medium text-[#9CA3AF] truncate">
                 {progress.stepLabel} · {visual.focusLabel}
               </p>
             </div>
 
             {/* 키워드 강조 헤드라인 */}
-            <h2 className="text-2xl sm:text-[28px] font-extrabold text-white leading-[1.32] tracking-tight mb-6 break-keep">
+            <h2 className="text-lg sm:text-[26px] font-extrabold text-white leading-[1.35] tracking-tight mb-3.5 sm:mb-5 break-keep">
               {lines.map((line, i) => (
                 <span
                   key={i}
                   className={
                     i > 0
-                      ? 'block text-sm sm:text-base font-medium text-[#9CA3AF] mt-2.5 leading-relaxed'
+                      ? 'block text-xs sm:text-base font-medium text-[#9CA3AF] mt-1.5 sm:mt-2 leading-relaxed'
                       : ''
                   }
                 >
@@ -222,12 +232,12 @@ export default function QuestionCard({
             </h2>
 
             {/* 입력 / 선택 영역 */}
-            <div className="mb-4">
+            <div className="mb-3">
               {question.answer_type === 'amount' && (
                 <AmountField value={localValue} onChange={handleValueChange} />
               )}
               {question.answer_type === 'select' && (
-                <div className="space-y-2.5">
+                <div className="space-y-2 sm:space-y-2.5">
                   {question.options?.map((opt) => (
                     <SelectableCard
                       key={opt.option_key}
@@ -240,10 +250,10 @@ export default function QuestionCard({
                 </div>
               )}
               {question.answer_type === 'text' && (
-                <div className="bg-[#161820]/85 backdrop-blur-sm border border-white/12 focus-within:border-[#F59E0B] focus-within:ring-1 focus-within:ring-[#F59E0B]/30 rounded-xl px-4 py-3.5 sm:px-5 sm:py-4 transition-all">
+                <div className="bg-[#161820]/85 backdrop-blur-sm border border-white/12 focus-within:border-[#F59E0B] focus-within:ring-1 focus-within:ring-[#F59E0B]/30 rounded-xl px-4 py-3 sm:px-5 sm:py-4 transition-all">
                   <input
                     type="text"
-                    className="w-full text-lg sm:text-xl font-semibold text-white bg-transparent border-0 outline-none placeholder:text-white/30"
+                    className="w-full text-base sm:text-xl font-semibold text-white bg-transparent border-0 outline-none placeholder:text-white/30"
                     placeholder="금액, 비율 또는 내용을 자유롭게 적어주세요"
                     value={localValue}
                     onChange={(e) => handleValueChange(e.target.value)}
@@ -252,58 +262,72 @@ export default function QuestionCard({
               )}
             </div>
 
-            <p className="text-xs text-[#8E95A2] mb-7">
-              아직 확인하지 못했다면 비워두고 다음으로 넘기시면 미확인 목록에 자동 정리됩니다.
+            <p className="text-[11px] sm:text-xs text-[#8E95A2] mb-3.5 sm:mb-5">
+              모르시면 비워두고 다음으로 넘기시면 미확인 목록에 자동 정리됩니다.
             </p>
 
-            {/* 다미앤 03/04 스타일 구조화 안내 카드 */}
-            <div className="bg-[#14161D]/88 backdrop-blur-md border border-white/10 rounded-xl divide-y divide-white/8">
-              <div className="p-4">
+            {/* 핵심 안내 + 접이식 상세 설명 */}
+            <div className="bg-[#14161D]/88 backdrop-blur-md border border-white/10 rounded-xl overflow-hidden">
+              <div className="p-3 sm:p-4">
                 <div className="border-l-2 border-[#F59E0B] pl-3">
-                  <p className="text-xs font-bold text-[#F59E0B] mb-1">이 답변이 결정하는 것</p>
-                  <p className="text-sm text-[#F1F5F9] leading-relaxed break-keep">
+                  <p className="text-[11px] font-bold text-[#F59E0B] mb-0.5">이 답변이 결정하는 것</p>
+                  <p className="text-xs sm:text-sm text-[#F1F5F9] leading-relaxed break-keep">
                     {visual.meaningHint}
                   </p>
                 </div>
               </div>
 
-              {question.description && (
-                <div className="p-4">
-                  <div className="border-l-2 border-white/25 pl-3">
-                    <p className="text-xs font-bold text-[#9CA3AF] mb-1">왜 확인해야 하나요</p>
-                    <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed break-keep">
-                      {question.description}
-                    </p>
-                  </div>
+              {(question.description || CONTEXTUAL_LINKS[question.question_key]) && (
+                <div className="border-t border-white/8">
+                  <button
+                    type="button"
+                    onClick={() => setShowWhy((prev) => !prev)}
+                    className="w-full px-3 py-2.5 sm:px-4 flex items-center justify-between text-xs font-semibold text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
+                  >
+                    <span>왜 확인해야 하나요?</span>
+                    <ChevronDown
+                      size={15}
+                      className={cn(
+                        'text-[#F59E0B] transition-transform duration-200',
+                        showWhy && 'rotate-180'
+                      )}
+                    />
+                  </button>
+
+                  {showWhy && (
+                    <div className="px-3 pb-3 sm:px-4 sm:pb-4 space-y-3 border-t border-white/5 pt-2.5">
+                      {question.description && (
+                        <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed break-keep border-l-2 border-white/25 pl-3">
+                          {question.description}
+                        </p>
+                      )}
+                      {CONTEXTUAL_LINKS[question.question_key] && (
+                        <a
+                          href={CONTEXTUAL_LINKS[question.question_key].url}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="flex items-center justify-between bg-[#0B0C10]/70 hover:bg-[#1B1E28] border border-white/12 hover:border-[#F59E0B]/45 px-3.5 py-2.5 rounded-lg transition-all"
+                        >
+                          <div>
+                            <span className="text-[10px] font-semibold text-[#F59E0B] block">
+                              공식 확인처 바로가기
+                            </span>
+                            <span className="text-xs font-semibold text-white">
+                              {CONTEXTUAL_LINKS[question.question_key].title}
+                            </span>
+                          </div>
+                          <ExternalLink size={14} className="text-[#F59E0B] shrink-0" />
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
 
-            {/* 공식 기관 바로가기 */}
-            {CONTEXTUAL_LINKS[question.question_key] && (
-              <div className="mt-4">
-                <a
-                  href={CONTEXTUAL_LINKS[question.question_key].url}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="flex items-center justify-between bg-[#14161D]/90 hover:bg-[#1B1E28] border border-white/12 hover:border-[#F59E0B]/45 px-4 py-3.5 rounded-xl transition-all group"
-                >
-                  <div>
-                    <span className="text-[11px] font-semibold text-[#F59E0B] block mb-0.5">
-                      공식 확인처 바로가기
-                    </span>
-                    <span className="text-sm font-semibold text-white">
-                      {CONTEXTUAL_LINKS[question.question_key].title}
-                    </span>
-                  </div>
-                  <ExternalLink size={16} className="text-[#F59E0B] shrink-0" />
-                </a>
-              </div>
-            )}
-
             {/* 하단 슬라이드 페이지네이션 인디케이터 */}
             {progress.total <= 18 && (
-              <div className="flex items-center justify-center gap-1.5 mt-7 pt-2" aria-hidden="true">
+              <div className="flex items-center justify-center gap-1.5 mt-3.5 sm:mt-5" aria-hidden="true">
                 {Array.from({ length: progress.total }).map((_, idx) => {
                   const isCurrent = idx + 1 === progress.current
                   return (
@@ -322,14 +346,14 @@ export default function QuestionCard({
         </div>
       </div>
 
-      {/* 하단 액션 바 */}
-      <div className="sticky bottom-0 bg-[#0B0C10]/95 backdrop-blur-md border-t border-white/10 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
-        <div className="max-w-2xl mx-auto px-4 py-3 sm:px-6 sm:py-4 flex gap-2.5 sm:gap-3 items-center">
+      {/* 하단 고정 액션 바 */}
+      <div className="shrink-0 bg-[#0B0C10]/95 backdrop-blur-md border-t border-white/10 pb-[calc(0.6rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
+        <div className="max-w-2xl mx-auto px-4 py-2.5 sm:px-6 sm:py-3.5 flex gap-2.5 sm:gap-3 items-center">
           {hasPrevious && (
             <button
               type="button"
               onClick={handlePrevClick}
-              className="border border-white/15 text-[#CBD5E1] font-semibold py-3.5 px-5 rounded-xl hover:bg-white/5 transition-all active:scale-[0.98] cursor-pointer"
+              className="border border-white/15 text-[#CBD5E1] font-semibold py-3 px-4 sm:py-3.5 sm:px-5 rounded-xl hover:bg-white/5 transition-all active:scale-[0.98] cursor-pointer text-sm sm:text-base"
             >
               이전
             </button>
@@ -338,14 +362,14 @@ export default function QuestionCard({
             type="button"
             onClick={handleNextClick}
             className={cn(
-              'flex-1 font-bold py-3.5 rounded-xl transition-all active:scale-[0.98] text-base flex items-center justify-center gap-2 cursor-pointer',
+              'flex-1 font-bold py-3 sm:py-3.5 rounded-xl transition-all active:scale-[0.98] text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer',
               isAnswered
                 ? 'bg-[#F59E0B] text-[#0B0C10] hover:bg-[#FBBF24]'
                 : 'bg-[#1D202A] text-[#CBD5E1] border border-white/10 hover:bg-[#252936]'
             )}
           >
             {hasNext ? '다음' : '완료'}
-            <ArrowRight size={18} />
+            <ArrowRight size={17} />
           </button>
           <span className="hidden md:block text-xs text-[#717784] shrink-0">Enter</span>
         </div>
