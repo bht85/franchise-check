@@ -5,7 +5,7 @@ import Image from 'next/image'
 import type { Question, QuestionAnswer, AnswerState, SourceType } from '@/types'
 import { cn } from '@/lib/utils'
 import { getQuestionVisual } from '@/lib/question-visuals'
-import { ExternalLink, ArrowRight, ChevronDown } from 'lucide-react'
+import { ExternalLink, ArrowRight, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { SelectableCard } from '@/components/ui/SelectableCard'
 import { AmountField } from '@/components/ui/AmountField'
 import { ProgressChapter } from '@/components/ui/ProgressChapter'
@@ -19,6 +19,7 @@ interface QuestionCardProps {
   hasPrevious: boolean
   hasNext: boolean
   progress: { current: number; total: number; percentage: number; stepLabel: string }
+  slideDirection?: 'next' | 'prev'
   hideProgressHeader?: boolean
 }
 
@@ -58,6 +59,7 @@ export default function QuestionCard({
   hasPrevious,
   hasNext,
   progress,
+  slideDirection = 'next',
   hideProgressHeader = false,
 }: QuestionCardProps) {
   const [localValue, setLocalValue] = useState<string>(
@@ -68,9 +70,18 @@ export default function QuestionCard({
   )
   const [hasInteracted, setHasInteracted] = useState(false)
   const [showWhy, setShowWhy] = useState(false)
+  const [dragX, setDragX] = useState(0)
+  const [isDragging, setIsDragging] = useState(false)
 
   const scrollAreaRef = useRef<HTMLDivElement | null>(null)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const autoAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const touchStartRef = useRef<{ x: number; y: number; locked: 'h' | 'v' | null; blocked: boolean }>({
+    x: 0,
+    y: 0,
+    locked: null,
+    blocked: false,
+  })
   const pendingSaveRef = useRef<{ value: unknown; state: AnswerState } | null>(null)
   const onAnswerRef = useRef(onAnswer)
   useEffect(() => {
@@ -91,11 +102,19 @@ export default function QuestionCard({
 
   useEffect(() => {
     return () => {
+      if (autoAdvanceTimerRef.current) {
+        clearTimeout(autoAdvanceTimerRef.current)
+        autoAdvanceTimerRef.current = null
+      }
       flushPendingSave()
     }
   }, [flushPendingSave])
 
   const handleNextClick = useCallback(() => {
+    if (autoAdvanceTimerRef.current) {
+      clearTimeout(autoAdvanceTimerRef.current)
+      autoAdvanceTimerRef.current = null
+    }
     flushPendingSave()
     if (!hasInteracted && currentAnswer === undefined) {
       onAnswer(null, 'not_checked')
@@ -104,6 +123,10 @@ export default function QuestionCard({
   }, [flushPendingSave, hasInteracted, currentAnswer, onAnswer, onNext])
 
   const handlePrevClick = useCallback(() => {
+    if (autoAdvanceTimerRef.current) {
+      clearTimeout(autoAdvanceTimerRef.current)
+      autoAdvanceTimerRef.current = null
+    }
     flushPendingSave()
     onPrevious()
   }, [flushPendingSave, onPrevious])
@@ -146,6 +169,85 @@ export default function QuestionCard({
     setLocalValue(v)
     setLocalState('confirmed')
     onAnswer(v, 'confirmed')
+
+    if (hasNext) {
+      if (autoAdvanceTimerRef.current) {
+        clearTimeout(autoAdvanceTimerRef.current)
+      }
+      autoAdvanceTimerRef.current = setTimeout(() => {
+        autoAdvanceTimerRef.current = null
+        onNext()
+      }, 280)
+    }
+  }
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) return
+    const target = e.target as HTMLElement | null
+    const tag = target?.tagName
+    const blocked = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+    touchStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      locked: null,
+      blocked,
+    }
+  }
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current
+    if (start.blocked || e.touches.length !== 1) return
+
+    const dx = e.touches[0].clientX - start.x
+    const dy = e.touches[0].clientY - start.y
+
+    if (!start.locked) {
+      if (Math.abs(dx) > 12 || Math.abs(dy) > 12) {
+        if (Math.abs(dx) > Math.abs(dy) * 1.2) {
+          start.locked = 'h'
+          setIsDragging(true)
+        } else {
+          start.locked = 'v'
+          return
+        }
+      } else {
+        return
+      }
+    }
+
+    if (start.locked === 'h') {
+      const resistance =
+        (dx > 0 && !hasPrevious) || (dx < 0 && !hasNext) ? 0.22 : 0.72
+      const clamped = Math.max(-88, Math.min(88, dx * resistance))
+      setDragX(clamped)
+    }
+  }
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current
+    if (start.locked !== 'h') {
+      setDragX(0)
+      setIsDragging(false)
+      return
+    }
+
+    const endX = e.changedTouches[0]?.clientX ?? start.x
+    const dx = endX - start.x
+    setDragX(0)
+    setIsDragging(false)
+
+    const SWIPE_THRESHOLD = 55
+    if (dx <= -SWIPE_THRESHOLD && hasNext) {
+      handleNextClick()
+    } else if (dx >= SWIPE_THRESHOLD && hasPrevious) {
+      handlePrevClick()
+    }
+  }
+
+  const handleTouchCancel = () => {
+    setDragX(0)
+    setIsDragging(false)
+    touchStartRef.current.locked = null
   }
 
   const isAnswered =
@@ -176,10 +278,48 @@ export default function QuestionCard({
 
       <div
         ref={scrollAreaRef}
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex items-start justify-center px-3.5 py-3 sm:px-4 sm:py-6 md:py-8"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain flex items-start justify-center px-3.5 py-3 sm:px-6 sm:py-6 md:py-8"
       >
-        {/* 카드뉴스 스타일 풀블리드 배경 카드 */}
-        <div className="question-card-enter relative w-full max-w-2xl rounded-2xl border border-white/10 bg-[#111319] overflow-hidden shadow-[0_30px_70px_-25px_rgba(0,0,0,0.85)]">
+        <div className="relative w-full max-w-2xl">
+          {/* 데스크톱/태블릿 카드뉴스 스타일 좌우 화살표 */}
+          {hasPrevious && (
+            <button
+              type="button"
+              onClick={handlePrevClick}
+              aria-label="이전 질문"
+              className="hidden sm:flex absolute -left-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-[#1C1F2A]/90 border border-white/15 text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B] items-center justify-center shadow-lg transition-all cursor-pointer"
+            >
+              <ChevronLeft size={18} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleNextClick}
+            aria-label={hasNext ? '다음 질문' : '완료'}
+            className="hidden sm:flex absolute -right-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-[#1C1F2A]/90 border border-white/15 text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B] items-center justify-center shadow-lg transition-all cursor-pointer"
+          >
+            <ChevronRight size={18} />
+          </button>
+
+          {/* 카드뉴스 스타일 풀블리드 배경 카드 (좌우 스와이프 지원) */}
+          <div
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchCancel}
+            style={
+              dragX !== 0
+                ? {
+                    transform: `translateX(${dragX}px)`,
+                    transition: isDragging ? 'none' : 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
+                  }
+                : undefined
+            }
+            className={cn(
+              slideDirection === 'prev' ? 'question-slide-prev' : 'question-slide-next',
+              'relative w-full rounded-2xl border border-white/10 bg-[#111319] overflow-hidden shadow-[0_30px_70px_-25px_rgba(0,0,0,0.85)]'
+            )}
+          >
           {/* 배경 에디토리얼 사진 + 다크 스크림 */}
           <div className="absolute inset-0 pointer-events-none select-none">
             <Image
@@ -342,6 +482,11 @@ export default function QuestionCard({
                 })}
               </div>
             )}
+
+            <p className="sm:hidden text-center text-[11px] text-[#717784] mt-2.5 select-none">
+              카드를 좌우로 밀어 넘길 수 있어요
+            </p>
+          </div>
           </div>
         </div>
       </div>

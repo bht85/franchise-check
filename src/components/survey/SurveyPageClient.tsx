@@ -36,6 +36,7 @@ export default function SurveyPageClient({
     useSurveyStore()
 
   const [isReportLoading, setIsReportLoading] = useState(false)
+  const [slideDirection, setSlideDirection] = useState<'next' | 'prev'>('next')
 
   const activeAnswers = useMemo(() => {
     if (storeSessionId === sessionId && Object.keys(storeAnswers).length > 0) {
@@ -116,6 +117,7 @@ export default function SurveyPageClient({
     engine.updateAnswers(useSurveyStore.getState().answers)
     const next = engine.getNext(currentQuestion.id)
     if (next) {
+      setSlideDirection('next')
       setCurrentQ(next)
       setCurrentQuestion(next.id)
     } else {
@@ -145,6 +147,7 @@ export default function SurveyPageClient({
     engine.updateAnswers(useSurveyStore.getState().answers)
     const prev = engine.getPrevious(currentQuestion.id)
     if (prev) {
+      setSlideDirection('prev')
       setCurrentQ(prev)
       setCurrentQuestion(prev.id)
     }
@@ -214,6 +217,7 @@ export default function SurveyPageClient({
           hasPrevious={!!engine.getPrevious(currentQuestion.id)}
           hasNext={!engine.isComplete(currentQuestion.id)}
           progress={progress}
+          slideDirection={slideDirection}
           hideProgressHeader
         />
       </div>

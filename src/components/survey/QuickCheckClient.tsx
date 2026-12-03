@@ -34,6 +34,8 @@ export default function QuickCheckClient({
     return Object.fromEntries(initialAnswers.map((a) => [a.question_id, a]))
   }, [storeSessionId, sessionId, storeAnswers, initialAnswers])
 
+  const [slideDirection, setSlideDirection] = useState<'next' | 'prev'>('next')
+
   const [currentQ, setCurrentQ] = useState<Question | null>(() => {
     const initialMap = Object.fromEntries(initialAnswers.map((a) => [a.question_id, a]))
     const queue = new QuestionEngine({ questions: initialQuestions, answers: initialMap }).buildQueue()
@@ -111,6 +113,7 @@ export default function QuickCheckClient({
     engine.updateAnswers(useSurveyStore.getState().answers)
     const next = engine.getNext(currentQ.id)
     if (next) {
+      setSlideDirection('next')
       setCurrentQ(next)
       setCurrentQuestion(next.id)
     } else {
@@ -123,6 +126,7 @@ export default function QuickCheckClient({
     engine.updateAnswers(useSurveyStore.getState().answers)
     const prev = engine.getPrevious(currentQ.id)
     if (prev) {
+      setSlideDirection('prev')
       setCurrentQ(prev)
       setCurrentQuestion(prev.id)
     } else {
@@ -177,6 +181,7 @@ export default function QuickCheckClient({
           hasPrevious={!!engine.getPrevious(currentQ.id)}
           hasNext={!engine.isComplete(currentQ.id)}
           progress={progress}
+          slideDirection={slideDirection}
           hideProgressHeader
         />
       </main>
