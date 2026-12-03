@@ -65,21 +65,22 @@ export default async function ReportPage({ params }: Props) {
 
   const { sessionId } = await params
 
-  const { data: session } = await supabase
-    .from('brand_sessions')
-    .select('status, is_premium')
-    .eq('id', sessionId)
-    .single()
+  const [{ data: session }, { data: report }] = await Promise.all([
+    supabase
+      .from('brand_sessions')
+      .select('status, is_premium')
+      .eq('id', sessionId)
+      .single(),
+    supabase
+      .from('reports')
+      .select('*')
+      .eq('session_id', sessionId)
+      .single(),
+  ])
 
   if (!session) notFound()
 
   const isPremiumCompleted = session.is_premium === true
-
-  const { data: report } = await supabase
-    .from('reports')
-    .select('*')
-    .eq('session_id', sessionId)
-    .single()
 
   if (!report) {
     return (

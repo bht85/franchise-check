@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import type { Question, QuestionAnswer, AnswerState, SourceType } from '@/types'
 import { cn } from '@/lib/utils'
 import { HelpCircle, ExternalLink, ArrowRight } from 'lucide-react'
@@ -17,6 +17,7 @@ interface QuestionCardProps {
   hasPrevious: boolean
   hasNext: boolean
   progress: { current: number; total: number; percentage: number; stepLabel: string }
+  hideProgressHeader?: boolean
 }
 
 const CONTEXTUAL_LINKS: Record<string, { title: string; url: string }> = {
@@ -38,6 +39,7 @@ export default function QuestionCard({
   hasPrevious,
   hasNext,
   progress,
+  hideProgressHeader = false,
 }: QuestionCardProps) {
   const [localValue, setLocalValue] = useState<string>(
     currentAnswer?.answer_value != null ? String(currentAnswer.answer_value) : ''
@@ -47,12 +49,42 @@ export default function QuestionCard({
   )
   const [hasInteracted, setHasInteracted] = useState(false)
 
-  const handleNextClick = () => {
+  // 입력값 디바운스 저장용 ref (매 타이핑마다 API 왕복 방지)
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingSaveRef = useRef<{ value: unknown; state: AnswerState } | null>(null)
+  const onAnswerRef = useRef(onAnswer)
+  onAnswerRef.current = onAnswer
+
+  const flushPendingSave = useCallback(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
+    if (pendingSaveRef.current) {
+      const { value, state } = pendingSaveRef.current
+      pendingSaveRef.current = null
+      onAnswerRef.current(value, state)
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      flushPendingSave()
+    }
+  }, [flushPendingSave])
+
+  const handleNextClick = useCallback(() => {
+    flushPendingSave()
     if (!hasInteracted && currentAnswer === undefined) {
       onAnswer(null, 'not_checked')
     }
     onNext()
-  }
+  }, [flushPendingSave, hasInteracted, currentAnswer, onAnswer, onNext])
+
+  const handlePrevClick = useCallback(() => {
+    flushPendingSave()
+    onPrevious()
+  }, [flushPendingSave, onPrevious])
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -65,17 +97,30 @@ export default function QuestionCard({
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [hasInteracted, currentAnswer, question.answer_type, onAnswer, onNext])
+  }, [handleNextClick, question.answer_type])
 
   const handleValueChange = (v: string) => {
     setHasInteracted(true)
     setLocalValue(v)
     const val = question.answer_type === 'amount' ? Number(v) || null : v
-    onAnswer(val, v ? 'confirmed' : 'not_checked')
-    setLocalState(v ? 'confirmed' : 'not_checked')
+    const nextState: AnswerState = v ? 'confirmed' : 'not_checked'
+    setLocalState(nextState)
+
+    pendingSaveRef.current = { value: val, state: nextState }
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current)
+    }
+    debounceTimerRef.current = setTimeout(() => {
+      if (pendingSaveRef.current) {
+        const pending = pendingSaveRef.current
+        pendingSaveRef.current = null
+        onAnswer(pending.value, pending.state)
+      }
+    }, 450)
   }
 
   const handleSelectChange = (v: string) => {
+    setHasInteracted(true)
     setLocalValue(v)
     setLocalState('confirmed')
     onAnswer(v, 'confirmed')
@@ -89,15 +134,17 @@ export default function QuestionCard({
     (localValue && localValue.length > 0)
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#F7F8FA] dark:bg-[#0A0F1A]">
-      <ProgressChapter
-        current={progress.current}
-        total={progress.total}
-        percentage={progress.percentage}
-        stepLabel={progress.stepLabel}
-      />
+    <div className={cn('flex flex-col bg-[#F7F8FA] dark:bg-[#0A0F1A]', hideProgressHeader ? 'flex-1' : 'min-h-[100dvh]')}>
+      {!hideProgressHeader && (
+        <ProgressChapter
+          current={progress.current}
+          total={progress.total}
+          percentage={progress.percentage}
+          stepLabel={progress.stepLabel}
+        />
+      )}
 
-      <div className="flex-1 flex items-start justify-center px-4 py-6 sm:py-10 md:py-14">
+      <div className="flex-1 flex items-start justify-center px-4 py-6 sm:py-10 md:py-12">
         <div className="question-card-enter w-full max-w-2xl bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] p-5 sm:p-8 md:p-10 shadow-[0_12px_36px_-24px_rgba(15,28,46,0.16)]">
           <h2 className="text-xl sm:text-2xl font-bold text-[#0F1C2E] dark:text-white leading-snug mb-6 sm:mb-8 break-keep">
             {question.question_text.split('\n').map((line, i) => (
@@ -184,13 +231,15 @@ export default function QuestionCard({
         <div className="max-w-2xl mx-auto px-4 py-3 sm:px-6 sm:py-4 flex gap-2.5 sm:gap-3 items-center">
           {hasPrevious && (
             <button
-              onClick={onPrevious}
+              type="button"
+              onClick={handlePrevClick}
               className="border border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1] font-semibold py-3.5 px-5 rounded-xl hover:bg-[#F1F4F8] dark:hover:bg-[#182234] transition-all active:scale-[0.98] cursor-pointer"
             >
               이전
             </button>
           )}
           <button
+            type="button"
             onClick={handleNextClick}
             className={cn(
               'flex-1 font-semibold py-3.5 rounded-xl transition-all active:scale-[0.98] text-base flex items-center justify-center gap-2 cursor-pointer',

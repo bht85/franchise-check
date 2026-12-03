@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import Link from 'next/link'
@@ -268,7 +269,21 @@ export default async function DashboardPage() {
 
           {/* 오른쪽 인사이트 사이드바 */}
           <aside className="w-full lg:w-[320px] shrink-0">
-            <InsightSidebar />
+            <Suspense
+              fallback={
+                <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-[#E2E8F0] dark:border-[#1E293B] space-y-4 animate-pulse">
+                  <div className="h-5 w-36 bg-[#E2E8F0] dark:bg-[#1E293B] rounded" />
+                  <div className="h-3 w-52 bg-[#F1F4F8] dark:bg-[#182234] rounded" />
+                  <div className="space-y-3 pt-2">
+                    <div className="h-12 bg-[#F1F4F8] dark:bg-[#182234] rounded-xl" />
+                    <div className="h-12 bg-[#F1F4F8] dark:bg-[#182234] rounded-xl" />
+                    <div className="h-12 bg-[#F1F4F8] dark:bg-[#182234] rounded-xl" />
+                  </div>
+                </div>
+              }
+            >
+              <InsightSidebar />
+            </Suspense>
           </aside>
         </div>
       </main>

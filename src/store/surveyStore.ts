@@ -4,23 +4,23 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { QuestionAnswer, AnswerState, SourceType } from '@/types'
 
-// ============================================================
-// Zustand 전역 상태 — 설문 진행 관리
-// ============================================================
-
 interface SurveyState {
   sessionId: string | null
   currentQuestionId: string | null
-  answers: Record<string, QuestionAnswer>  // question_id → answer
-  answersByKey: Record<string, QuestionAnswer>  // question_key → answer
+  answers: Record<string, QuestionAnswer>
+  answersByKey: Record<string, QuestionAnswer>
   isSaving: boolean
   lastSavedAt: string | null
 
-  // Actions
   setSession: (sessionId: string) => void
   setCurrentQuestion: (questionId: string) => void
   setAnswer: (answer: QuestionAnswer, questionKey?: string) => void
   setAnswers: (answers: QuestionAnswer[], questionKeyMap: Record<string, string>) => void
+  hydrateSession: (
+    sessionId: string,
+    answers: QuestionAnswer[],
+    questionKeyMap: Record<string, string>
+  ) => void
   setSaving: (saving: boolean) => void
   reset: () => void
 }
@@ -35,7 +35,18 @@ export const useSurveyStore = create<SurveyState>()(
       isSaving: false,
       lastSavedAt: null,
 
-      setSession: (sessionId) => set({ sessionId }),
+      setSession: (sessionId) =>
+        set((state) => {
+          if (state.sessionId === sessionId) return state
+          return {
+            sessionId,
+            currentQuestionId: null,
+            answers: {},
+            answersByKey: {},
+            isSaving: false,
+            lastSavedAt: null,
+          }
+        }),
 
       setCurrentQuestion: (questionId) => set({ currentQuestionId: questionId }),
 
@@ -63,6 +74,26 @@ export const useSurveyStore = create<SurveyState>()(
           return { answers: newAnswers, answersByKey: newAnswersByKey }
         }),
 
+      hydrateSession: (sessionId, answers, questionKeyMap) =>
+        set((state) => {
+          const isSameSession = state.sessionId === sessionId
+          const nextAnswers: Record<string, QuestionAnswer> = isSameSession ? { ...state.answers } : {}
+          const nextByKey: Record<string, QuestionAnswer> = isSameSession ? { ...state.answersByKey } : {}
+
+          for (const a of answers) {
+            nextAnswers[a.question_id] = a
+            const key = questionKeyMap[a.question_id]
+            if (key) nextByKey[key] = a
+          }
+
+          return {
+            sessionId,
+            currentQuestionId: isSameSession ? state.currentQuestionId : null,
+            answers: nextAnswers,
+            answersByKey: nextByKey,
+          }
+        }),
+
       setSaving: (saving) => set({ isSaving: saving }),
 
       reset: () =>
@@ -87,7 +118,6 @@ export const useSurveyStore = create<SurveyState>()(
   )
 )
 
-// 답변 저장 헬퍼 (API 호출)
 export async function saveAnswer(params: {
   sessionId: string
   questionId: string
