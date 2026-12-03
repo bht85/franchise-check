@@ -483,22 +483,27 @@ export default function QuestionCard({
               </div>
             )}
 
-            <p className="sm:hidden text-center text-[11px] text-[#717784] mt-2.5 select-none">
-              카드를 좌우로 밀어 넘길 수 있어요
+            <p className="sm:hidden text-center text-[11px] text-[#717784] mt-2.5 pb-1 select-none">
+              ← 카드를 좌우로 밀어 넘기세요 →
             </p>
           </div>
           </div>
         </div>
       </div>
 
-      {/* 하단 고정 액션 바 */}
-      <div className="shrink-0 bg-[#0B0C10]/95 backdrop-blur-md border-t border-white/10 pb-[calc(0.6rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
+      {/* 하단 액션 바: 모바일에서는 마지막 문항(완료)만 표시, 스와이프/자동넘김 우선 */}
+      <div
+        className={cn(
+          'shrink-0 bg-[#0B0C10]/95 backdrop-blur-md border-t border-white/10 pb-[calc(0.6rem+env(safe-area-inset-bottom,0px))] sm:pb-0',
+          hasNext ? 'hidden sm:block' : 'block'
+        )}
+      >
         <div className="max-w-2xl mx-auto px-4 py-2.5 sm:px-6 sm:py-3.5 flex gap-2.5 sm:gap-3 items-center">
           {hasPrevious && (
             <button
               type="button"
               onClick={handlePrevClick}
-              className="border border-white/15 text-[#CBD5E1] font-semibold py-3 px-4 sm:py-3.5 sm:px-5 rounded-xl hover:bg-white/5 transition-all active:scale-[0.98] cursor-pointer text-sm sm:text-base"
+              className="hidden sm:inline-flex border border-white/15 text-[#CBD5E1] font-semibold py-3.5 px-5 rounded-xl hover:bg-white/5 transition-all active:scale-[0.98] cursor-pointer text-base"
             >
               이전
             </button>
@@ -508,12 +513,12 @@ export default function QuestionCard({
             onClick={handleNextClick}
             className={cn(
               'flex-1 font-bold py-3 sm:py-3.5 rounded-xl transition-all active:scale-[0.98] text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer',
-              isAnswered
+              isAnswered || !hasNext
                 ? 'bg-[#F59E0B] text-[#0B0C10] hover:bg-[#FBBF24]'
                 : 'bg-[#1D202A] text-[#CBD5E1] border border-white/10 hover:bg-[#252936]'
             )}
           >
-            {hasNext ? '다음' : '완료'}
+            {hasNext ? '다음' : '완료하기'}
             <ArrowRight size={17} />
           </button>
           <span className="hidden md:block text-xs text-[#717784] shrink-0">Enter</span>
