@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Upload, CheckCircle2, Loader2, X, Info, ShieldCheck, ArrowLeft, ArrowRight } from 'lucide-react'
+import { Upload, CheckCircle2, Loader2, Info, ShieldCheck, ArrowLeft, ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { DocumentType } from '@/types'
 
@@ -120,78 +120,84 @@ export default function DocumentUploadClient({
   const isBusy = isCalculating || uploads.some((u) => u.status === 'analyzing' || u.status === 'uploaded')
 
   return (
-    <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A]">
-      <header className="sticky top-0 z-30 h-16 bg-white/90 dark:bg-[#0A0F1A]/90 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B]">
+    <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
+      <header className="sticky top-0 z-30 h-16 bg-[#0B0C10]/90 backdrop-blur-md border-b border-white/10">
         <div className="max-w-2xl h-full mx-auto px-4 sm:px-6 flex items-center justify-between">
           <Link
             href={`/session/${sessionId}`}
-            className="text-sm font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F1C2E] dark:hover:text-white inline-flex items-center gap-1.5 min-h-[40px] -ml-1"
+            className="text-sm font-medium text-[#9CA3AF] hover:text-[#F8FAFC] inline-flex items-center gap-1.5 min-h-[40px] -ml-1 transition-colors"
           >
             <ArrowLeft size={16} />
             돌아가기
           </Link>
-          <span className="font-bold text-sm text-[#0F1C2E] dark:text-white">문서 업로드</span>
-          <span className="text-xs font-semibold bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#047857] dark:text-[#34D399] px-2.5 py-1 rounded-full tabular-nums">
+          <span className="font-bold text-sm text-[#F8FAFC]">문서 업로드</span>
+          <span className="text-xs font-bold bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[#F59E0B] px-2.5 py-1 rounded-full tabular-nums">
             갱신 {remainingCount}/5
           </span>
         </div>
       </header>
 
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-8 pb-28">
-        <div className="mb-6">
-          <h1 className="text-2xl font-extrabold text-[#0F1C2E] dark:text-white tracking-tight mb-2">
-            서류 업로드 및 AI 정밀 스캔
+        <div className="mb-7">
+          <div className="flex items-baseline gap-2 mb-2">
+            <span className="text-sm font-black tracking-wider text-[#F59E0B] tabular-nums">
+              DOCUMENT SCAN
+            </span>
+            <span className="text-xs text-[#717784]">계약 서류 교차 대조</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#F8FAFC] tracking-tight mb-2 break-keep">
+            서류 업로드 및 <span className="text-[#F59E0B]">AI 정밀 스캔</span>
           </h1>
-          <p className="text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed break-keep">
+          <p className="text-sm text-[#9CA3AF] leading-relaxed break-keep">
             본사로부터 받은 문서를 업로드하면, 설문만으로 파악하기 어려운 주의 조항과 숨은 비용을 자동으로 대조합니다.
           </p>
         </div>
 
         {/* 보안 신뢰 배너 */}
-        <div className="mb-5 bg-[#ECFDF5]/80 dark:bg-emerald-950/35 border border-[#A7F3D0] dark:border-emerald-900 rounded-2xl p-4 flex items-start gap-3">
-          <ShieldCheck className="text-[#059669] dark:text-[#34D399] shrink-0 mt-0.5" size={18} />
+        <div className="mb-5 bg-[#13151C] border border-[#F59E0B]/25 rounded-2xl p-4 flex items-start gap-3">
+          <ShieldCheck className="text-[#F59E0B] shrink-0 mt-0.5" size={18} />
           <div>
-            <p className="text-xs font-bold text-[#065F46] dark:text-emerald-200 mb-1">
+            <p className="text-xs font-bold text-[#F8FAFC] mb-1">
               기밀 유지 및 AI 학습 방지 (Zero Data Retention)
             </p>
-            <p className="text-xs text-[#047857] dark:text-emerald-300/90 leading-relaxed break-keep">
+            <p className="text-xs text-[#9CA3AF] leading-relaxed break-keep">
               업로드한 계약서와 영업 정보는 비공개 저장소에 암호화되어 보관되며, AI 모델 학습에 절대 사용되지 않습니다.
             </p>
           </div>
         </div>
 
         {/* 갱신 횟수 카드 */}
-        <div className="bg-[#0F1C2E] text-white rounded-2xl p-5 mb-5 border border-[#1E334E]">
+        <div className="bg-[#13151C] text-[#F8FAFC] rounded-2xl p-5 mb-5 border border-white/10">
           <div className="flex items-center justify-between mb-2.5">
-            <p className="text-sm font-semibold text-slate-200">리포트 갱신(재분석) 횟수</p>
-            <p className="text-lg font-extrabold tabular-nums">
-              {remainingCount} <span className="text-xs text-slate-400 font-medium">/ 5회</span>
+            <p className="text-sm font-semibold text-[#D1D5DB]">리포트 갱신(재분석) 횟수</p>
+            <p className="text-lg font-extrabold tabular-nums text-[#F59E0B]">
+              {remainingCount} <span className="text-xs text-[#717784] font-medium">/ 5회</span>
             </p>
           </div>
           <div className="w-full bg-white/10 rounded-full h-1.5 mb-3 overflow-hidden">
             <div
-              className="bg-[#34D399] h-1.5 rounded-full transition-all"
+              className="bg-[#F59E0B] h-1.5 rounded-full transition-all"
               style={{ width: `${(remainingCount / 5) * 100}%` }}
             />
           </div>
-          <p className="text-xs text-slate-300 leading-relaxed">
-            사용 기한: <strong className="text-white">{expiryDate}</strong> · 협상 후 수정된 계약서를 다시 올려 재점검할 수 있습니다.
+          <p className="text-xs text-[#9CA3AF] leading-relaxed break-keep">
+            사용 기한: <strong className="text-[#F8FAFC]">{expiryDate}</strong> · 협상 후 수정된 계약서를 다시 올려 재점검할 수 있습니다.
           </p>
         </div>
 
         {/* 법적 제공 권리 안내 */}
-        <div className="bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] rounded-2xl p-5 mb-6 text-sm">
-          <p className="font-bold text-[#0F1C2E] dark:text-white flex items-center gap-1.5 mb-2.5">
-            <Info size={16} className="text-[#059669] dark:text-[#34D399]" />
+        <div className="bg-[#13151C] border border-white/10 rounded-2xl p-5 mb-6 text-sm">
+          <p className="font-bold text-[#F8FAFC] flex items-center gap-1.5 mb-3">
+            <Info size={16} className="text-[#F59E0B]" />
             아직 서류를 받지 못하셨나요?
           </p>
-          <ul className="space-y-1.5 text-xs sm:text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed">
-            <li>
-              <strong className="text-[#0F1C2E] dark:text-white">정보공개서 및 계약서:</strong> 계약 체결{' '}
-              <strong className="text-[#059669] dark:text-[#34D399]">14일 전</strong> 서면 제공이 법적 의무입니다.
+          <ul className="space-y-2 text-xs sm:text-sm text-[#9CA3AF] leading-relaxed border-l-2 border-[#F59E0B] pl-3.5">
+            <li className="break-keep">
+              <strong className="text-[#F8FAFC]">정보공개서 및 계약서:</strong> 계약 체결{' '}
+              <strong className="text-[#F59E0B]">14일 전</strong> 서면 제공이 법적 의무입니다.
             </li>
-            <li>
-              <strong className="text-[#0F1C2E] dark:text-white">예상매출액 산정서:</strong> 중대형 가맹본부는 서면 제공이 필수입니다.
+            <li className="break-keep">
+              <strong className="text-[#F8FAFC]">예상매출액 산정서:</strong> 중대형 가맹본부는 서면 제공이 필수입니다.
             </li>
           </ul>
         </div>
@@ -206,37 +212,37 @@ export default function DocumentUploadClient({
                 className={cn(
                   'border rounded-2xl p-4 sm:p-5 transition-colors',
                   uploaded?.status === 'done'
-                    ? 'border-[#A7F3D0] dark:border-emerald-900 bg-[#ECFDF5]/60 dark:bg-emerald-950/30'
+                    ? 'border-[#F59E0B]/50 bg-[#F59E0B]/[0.08]'
                     : uploaded?.status === 'analyzing' || uploaded?.status === 'uploaded'
-                    ? 'border-[#CBD5E1] dark:border-[#334155] bg-[#F1F4F8] dark:bg-[#182234]'
+                    ? 'border-white/20 bg-[#161820]'
                     : uploaded?.status === 'error'
-                    ? 'border-rose-300 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30'
-                    : 'border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827]'
+                    ? 'border-rose-500/40 bg-rose-500/10'
+                    : 'border-white/10 bg-[#13151C]'
                 )}
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-[#0F1C2E] dark:text-white">{doc.label}</span>
+                      <span className="text-sm font-bold text-[#F8FAFC]">{doc.label}</span>
                       {doc.important && (
-                        <span className="text-[11px] font-semibold bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#047857] dark:text-[#34D399] px-2 py-0.5 rounded-full">
+                        <span className="text-[11px] font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30 px-2 py-0.5 rounded-full">
                           권장
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5">{doc.desc}</p>
+                    <p className="text-xs text-[#9CA3AF] mt-0.5">{doc.desc}</p>
                     {uploaded && (
-                      <p className="text-xs text-[#475569] dark:text-[#CBD5E1] mt-1.5 truncate">
+                      <p className="text-xs text-[#D1D5DB] mt-1.5 truncate">
                         {uploaded.filename}
                       </p>
                     )}
                     {uploaded?.status === 'done' && (
-                      <p className="text-xs font-semibold text-[#059669] dark:text-[#34D399] mt-1 tabular-nums">
+                      <p className="text-xs font-bold text-[#F59E0B] mt-1 tabular-nums">
                         {uploaded.extractionCount ?? 0}개 항목 추출 완료
                       </p>
                     )}
                     {uploaded?.status === 'error' && (
-                      <p className="text-xs text-rose-600 dark:text-rose-400 mt-1">
+                      <p className="text-xs text-rose-400 mt-1">
                         {uploaded.errorMessage || '문서 분석에 실패했습니다. 텍스트 기반 PDF인지 확인해 주세요.'}
                       </p>
                     )}
@@ -244,7 +250,7 @@ export default function DocumentUploadClient({
 
                   <div className="shrink-0">
                     {(!uploaded || uploaded.status === 'error') && (
-                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F1C2E] dark:text-white bg-[#F1F4F8] dark:bg-[#182234] hover:bg-[#E2E8F0] dark:hover:bg-[#23314A] px-3.5 py-2.5 rounded-xl cursor-pointer transition-colors min-h-[40px]">
+                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC] bg-[#161820] border border-white/15 hover:border-[#F59E0B]/50 hover:text-[#F59E0B] px-3.5 py-2.5 rounded-xl cursor-pointer transition-colors min-h-[40px]">
                         <Upload size={14} />
                         {uploaded?.status === 'error' ? '다시 선택' : '업로드'}
                         <input
@@ -259,10 +265,10 @@ export default function DocumentUploadClient({
                       </label>
                     )}
                     {(uploaded?.status === 'analyzing' || uploaded?.status === 'uploaded') && (
-                      <Loader2 className="animate-spin text-[#059669]" size={20} />
+                      <Loader2 className="animate-spin text-[#F59E0B]" size={20} />
                     )}
                     {uploaded?.status === 'done' && (
-                      <CheckCircle2 className="text-[#059669] dark:text-[#34D399]" size={20} />
+                      <CheckCircle2 className="text-[#F59E0B]" size={20} />
                     )}
                   </div>
                 </div>
@@ -277,10 +283,10 @@ export default function DocumentUploadClient({
             onClick={handleCalculate}
             disabled={isBusy}
             className={cn(
-              'w-full font-semibold py-4 rounded-xl text-base transition-all flex items-center justify-center gap-2',
+              'w-full font-bold py-4 rounded-xl text-base transition-all flex items-center justify-center gap-2',
               isBusy
-                ? 'bg-[#E2E8F0] dark:bg-[#1E293B] text-[#64748B] cursor-not-allowed'
-                : 'bg-[#0F1C2E] dark:bg-[#059669] text-white hover:bg-[#1A2C47] dark:hover:bg-[#047857] active:scale-[0.98] cursor-pointer shadow-sm'
+                ? 'bg-[#1E222D] text-[#6B7280] cursor-not-allowed'
+                : 'bg-[#F59E0B] text-[#0B0C10] hover:bg-[#FBBF24] active:scale-[0.98] cursor-pointer shadow-lg shadow-black/40'
             )}
           >
             {isCalculating ? (
@@ -295,7 +301,7 @@ export default function DocumentUploadClient({
               </>
             )}
           </button>
-          <p className="text-center text-xs text-[#64748B] dark:text-[#94A3B8] mt-2">
+          <p className="text-center text-xs text-[#717784] mt-2">
             업로드 문서가 없어도 설문 답변만으로 리포트를 생성할 수 있습니다.
           </p>
         </div>

@@ -4,7 +4,7 @@ import './globals.css'
 
 const notoSansKR = Noto_Sans_KR({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
+  weight: ['400', '500', '600', '700', '800', '900'],
   variable: '--font-noto-sans-kr',
   display: 'swap',
 })
@@ -36,9 +36,9 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="ko" className={`${plusJakarta.variable} ${notoSansKR.variable}`}>
+    <html lang="ko" className={`${plusJakarta.variable} ${notoSansKR.variable} dark`}>
       <body
-        className="font-sans antialiased bg-[#F7F8FA] text-[#0F172A] dark:bg-[#0A0F1A] dark:text-[#F1F5F9] selection:bg-emerald-500/20 selection:text-[#0F1C2E] dark:selection:text-emerald-200"
+        className="font-sans antialiased bg-[#0B0C10] text-[#F8FAFC] selection:bg-amber-500/25 selection:text-amber-200"
         suppressHydrationWarning
       >
         {children}

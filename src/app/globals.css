@@ -1,39 +1,25 @@
 @import "tailwindcss";
 
 @theme {
-  --font-family-sans: var(--font-plus-jakarta), var(--font-noto-sans-kr), -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
-  --color-brand: #0F1C2E;
-  --color-brand-hover: #1A2C47;
-  --color-accent: #059669;
-  --color-accent-hover: #047857;
+  --font-family-sans: var(--font-noto-sans-kr), var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  --color-brand: #F59E0B;
+  --color-brand-hover: #FBBF24;
+  --color-surface: #0B0C10;
+  --color-surface-card: #13151C;
   --radius-xl: 0.75rem;
   --radius-2xl: 1rem;
 }
 
 :root {
-  --surface-canvas: #F7F8FA;
-  --surface-card: #FFFFFF;
-  --surface-subtle: #F1F4F8;
-  --ink-primary: #0F172A;
-  --ink-secondary: #475569;
-  --ink-muted: #64748B;
-  --line-subtle: #E2E8F0;
-  --brand-navy: #0F1C2E;
-  --brand-emerald: #059669;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --surface-canvas: #0A0F1A;
-    --surface-card: #111827;
-    --surface-subtle: #182234;
-    --ink-primary: #F1F5F9;
-    --ink-secondary: #CBD5E1;
-    --ink-muted: #94A3B8;
-    --line-subtle: #1E293B;
-    --brand-navy: #E2E8F0;
-    --brand-emerald: #10B981;
-  }
+  color-scheme: dark;
+  --surface-canvas: #0B0C10;
+  --surface-card: #13151C;
+  --surface-elevated: #1A1D26;
+  --ink-primary: #F8FAFC;
+  --ink-secondary: #A1A7B3;
+  --ink-muted: #717784;
+  --line-subtle: rgba(255, 255, 255, 0.09);
+  --accent-amber: #F59E0B;
 }
 
 @layer base {
@@ -46,8 +32,8 @@
 
   body {
     font-family: var(--font-family-sans);
-    background-color: var(--surface-canvas);
-    color: var(--ink-primary);
+    background-color: #0B0C10;
+    color: #F8FAFC;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -59,7 +45,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #059669;
+    outline: 2px solid #F59E0B;
     outline-offset: 2px;
   }
 }
@@ -74,8 +60,8 @@ input[type="number"]::-webkit-outer-spin-button {
   margin: 0;
 }
 
-/* 질문 카드 전환 애니메이션 */
-@keyframes slideIn {
+/* 카드 진입 모션 */
+@keyframes cardEnter {
   from {
     opacity: 0;
     transform: translateY(10px);
@@ -87,7 +73,7 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 .question-card-enter {
-  animation: slideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: cardEnter 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

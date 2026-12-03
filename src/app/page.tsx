@@ -1,355 +1,346 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import {
-  ArrowRight,
-  FileSearch,
-  AlertTriangle,
-  MessageSquareText,
-  Check,
-  X,
-  FolderCheck,
-  Calculator,
-  FileCheck2,
-} from 'lucide-react'
+import { ArrowRight, Check, X } from 'lucide-react'
 import { HeroEntrance, Reveal } from '@/components/ui/MotionPrimitives'
 
-const PROCESS_CLUSTERS = [
+const COMPARISON_ITEMS = [
   {
-    icon: FolderCheck,
-    title: '창업 조건과 상담 기록',
-    summary: '내 자금 한계와 본사에서 들은 설명을 먼저 기준점으로 남깁니다.',
-    items: [
-      '자기자본, 대출 계획, 운영 방식 정리',
-      '관심 브랜드, 상담일, 담당자 기록',
-      '상담에서 구두로 들은 조건 입력',
+    title: '본사 말과 서류가 같은가요?',
+    detail: '상담에서 들은 로열티·인테리어비·예상 매출을 정보공개서 수치와 나란히 대조합니다.',
+  },
+  {
+    title: '빠진 확인 항목이 남아 있나요?',
+    detail: '모른 채 지나치기 쉬운 위약금, 영업지역 보호, 필수 구매 품목 누락을 잡아냅니다.',
+  },
+  {
+    title: '본사에 무엇을 다시 물어야 하나요?',
+    detail: '미확인 항목과 불일치 내용을 바탕으로 담당자에게 보낼 질문 문장을 자동으로 만듭니다.',
+  },
+] as const
+
+const FLOW_STEPS = [
+  {
+    step: '01',
+    title: '창업 자금과 상담 내용 기록',
+    rows: [
+      { label: '나의 자본 기준', text: '자기자본, 대출 계획, 월 목표 수익 정리' },
+      { label: '본사 구두 설명', text: '상담일, 담당자, 상담에서 들은 조건 입력' },
     ],
   },
   {
-    icon: Calculator,
-    title: '비용과 수익, 계약조건 점검',
-    summary: '구두 설명과 실제 수치 사이에 빠진 항목이 없는지 확인합니다.',
-    items: [
-      '가맹비, 인테리어, 초기 운영자금 점검',
-      '평균 매출 산정 기준과 예상매출액 산정서 확인',
-      '계약 기간, 해지 위약금, 영업지역, 실제 점주 의견 기록',
+    step: '02',
+    title: '비용과 매출, 계약조건 검증',
+    rows: [
+      { label: '투자금·고정비', text: '가맹비, 평당 인테리어, 별도 공사, 월 고정비 점검' },
+      { label: '매출·계약·점주', text: '산정서 유무, 위약금, 영업지역, 실제 점주 확인' },
     ],
   },
   {
-    icon: FileCheck2,
-    title: '문서 업로드와 최종 리포트',
-    summary: '서류와 답변을 대조해 본사에 다시 물어볼 질문까지 완성합니다.',
-    items: [
-      '정보공개서와 가맹계약서 PDF 업로드',
-      '본사 설명 대비 불일치와 주의 조항 자동 탐지',
-      '미확인 항목 요약 및 본사 재질문 리스트 생성',
+    step: '03',
+    title: 'PDF 대조와 본사 질문지 생성',
+    rows: [
+      { label: 'AI 서류 스캔', text: '정보공개서와 가맹계약서 속 주의 조항 탐지' },
+      { label: '최종 실사 리포트', text: '미확인 목록과 카톡·문자용 재확인 질문 제공' },
     ],
   },
 ] as const
 
-const GUARANTEES_DO = [
-  '상담 내용과 정보공개서 수치의 차이를 객관적으로 표시합니다',
-  '확인하지 못한 항목을 빠짐없이 목록으로 정리합니다',
-  '본사에 서면으로 재확인할 질문 문장을 자동으로 작성합니다',
-] as const
-
-const GUARANTEES_DONT = [
-  '특정 프랜차이즈 브랜드를 추천하거나 순위를 매기지 않습니다',
-  '법률 자문이나 위법 여부 판단을 대신하지 않습니다',
-  '본사 광고나 제휴 홍보 콘텐츠를 싣지 않습니다',
-  '입력되지 않은 수치를 AI가 임의로 만들어내지 않습니다',
-] as const
+const PRINCIPLES = {
+  doList: [
+    '본사 설명과 정보공개서 수치의 차이를 객관적으로 표시합니다',
+    '계약 전 미확인 항목을 누락 없이 목록으로 정리합니다',
+    '본사에 서면으로 다시 물어볼 질문 문장을 생성합니다',
+  ],
+  dontList: [
+    '특정 브랜드를 추천하거나 순위를 매기지 않습니다',
+    '법률 자문이나 위법 여부 판단을 대신하지 않습니다',
+    '본사 광고나 제휴 홍보를 싣지 않습니다',
+    '입력되지 않은 정보를 AI가 임의로 만들어내지 않습니다',
+  ],
+} as const
 
 export default function LandingPage() {
   return (
-    <div className="min-h-[100dvh] bg-[#F7F8FA] text-[#0F172A] dark:bg-[#0A0F1A] dark:text-[#F1F5F9]">
-      {/* 단일 라인 고정 헤더 (64px) */}
-      <header className="sticky top-0 z-40 h-16 bg-white/90 dark:bg-[#0A0F1A]/90 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B]">
+    <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
+      {/* 단일 라인 고정 헤더 */}
+      <header className="sticky top-0 z-40 h-16 bg-[#0B0C10]/88 backdrop-blur-md border-b border-white/10">
         <div className="max-w-6xl h-full mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
             <img
               src="/logo.jpg"
               alt="가맹검증 로고"
-              className="w-8 h-8 rounded-lg object-cover ring-1 ring-black/5 dark:ring-white/10"
+              className="w-8 h-8 rounded-lg object-cover ring-1 ring-white/15"
             />
-            <span className="font-bold text-[17px] tracking-tight text-[#0F1C2E] dark:text-white">
-              가맹검증
-            </span>
+            <span className="font-bold text-[17px] tracking-tight text-white">가맹검증</span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#475569] dark:text-[#94A3B8]">
-            <Link href="#capabilities" className="hover:text-[#0F1C2E] dark:hover:text-white transition-colors">
-              핵심 기능
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#9CA3AF]">
+            <Link href="#capabilities" className="hover:text-white transition-colors">
+              핵심 점검
             </Link>
-            <Link href="#how-it-works" className="hover:text-[#0F1C2E] dark:hover:text-white transition-colors">
+            <Link href="#how-it-works" className="hover:text-white transition-colors">
               진행 과정
             </Link>
-            <Link href="/pricing" className="hover:text-[#0F1C2E] dark:hover:text-white transition-colors">
+            <Link href="/pricing" className="hover:text-white transition-colors">
               요금제
             </Link>
-            <Link href="/resources" className="hover:text-[#0F1C2E] dark:hover:text-white transition-colors">
+            <Link href="/resources" className="hover:text-white transition-colors">
               실사 자료실
             </Link>
           </nav>
 
           <Link
             href="/login"
-            className="shrink-0 whitespace-nowrap text-sm font-semibold text-[#0F1C2E] dark:text-white bg-[#F1F4F8] dark:bg-[#182234] hover:bg-[#E2E8F0] dark:hover:bg-[#23314A] px-4 py-2 rounded-xl transition-all active:scale-[0.98]"
+            className="shrink-0 whitespace-nowrap text-sm font-semibold text-white bg-white/8 hover:bg-white/14 border border-white/12 px-4 py-2 rounded-xl transition-all active:scale-[0.98]"
           >
             로그인
           </Link>
         </div>
       </header>
 
-      {/* 비대칭 스플릿 히어로 */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-16 sm:pt-16 sm:pb-24">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          <div className="lg:col-span-6 space-y-6">
+      {/* 히어로 (다미앤 01 스타일 풀블리드 다크 포토 + 키워드 앰버 하이라이트) */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-16 sm:pt-12 sm:pb-24">
+        <div className="relative rounded-3xl border border-white/10 overflow-hidden bg-[#12141B] shadow-[0_32px_80px_-28px_rgba(0,0,0,0.85)]">
+          <div className="absolute inset-0 pointer-events-none select-none">
+            <Image
+              src="/images/hero-dusk-storefront.jpg"
+              alt="가맹점 계약 전 상권과 서류를 살피는 예비 창업자"
+              fill
+              priority
+              sizes="(max-width: 1280px) 100vw, 1152px"
+              className="object-cover object-center opacity-55"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(95deg, rgba(11,12,16,0.96) 0%, rgba(11,12,16,0.86) 48%, rgba(11,12,16,0.42) 100%)',
+              }}
+            />
+          </div>
+
+          <div className="relative z-10 px-6 py-12 sm:px-12 sm:py-16 lg:px-16 lg:py-20 max-w-2xl">
             <HeroEntrance delay={0}>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#059669] dark:text-[#34D399]">
-                프랜차이즈 계약 전 실사 체크업
-              </p>
+              <div className="mb-6">
+                <span className="text-3xl sm:text-4xl font-black text-[#F59E0B] tabular-nums leading-none">
+                  01
+                </span>
+                <span className="text-xs font-medium text-[#717784] tabular-nums ml-1.5">/ 04</span>
+                <p className="text-xs font-medium text-[#9CA3AF] mt-1.5">
+                  프랜차이즈 계약 전 실사 체크업
+                </p>
+              </div>
             </HeroEntrance>
 
             <HeroEntrance delay={0.06}>
-              <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-extrabold text-[#0F1C2E] dark:text-white tracking-tight leading-[1.14] break-keep">
-                계약하기 전에,
+              <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-[1.2] mb-5 break-keep">
+                계약서에 도장 찍기 전,
                 <br />
-                <span className="text-[#059669] dark:text-[#34D399]">한 번만 더 확인하세요.</span>
+                <span className="text-[#F59E0B]">본사 말과 서류</span>가 같나요?
               </h1>
             </HeroEntrance>
 
             <HeroEntrance delay={0.12}>
-              <p className="text-base sm:text-lg text-[#475569] dark:text-[#94A3B8] leading-relaxed max-w-[44ch] break-keep">
-                본사 상담 내용과 정보공개서 수치를 비교하고, 미확인 항목과 본사에 다시 물어볼 질문을 정리해 드립니다.
+              <p className="text-base sm:text-lg text-[#CBD5E1] leading-relaxed max-w-[42ch] mb-8 break-keep">
+                상담에서 들은 매출·비용 설명과 실제 정보공개서 수치를 비교하고, 빠진 확인 항목과 본사 질문지를 정리해 드립니다.
               </p>
             </HeroEntrance>
 
             <HeroEntrance delay={0.18}>
-              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+              <div className="flex flex-col sm:flex-row gap-3">
                 <Link
                   href="/session/new"
-                  className="inline-flex items-center justify-center gap-2 whitespace-nowrap bg-[#0F1C2E] dark:bg-[#059669] text-white px-6 py-3.5 rounded-xl font-semibold text-base hover:bg-[#1A2C47] dark:hover:bg-[#047857] shadow-sm transition-all active:scale-[0.98]"
+                  className="inline-flex items-center justify-center gap-2 whitespace-nowrap bg-[#F59E0B] text-[#0B0C10] px-6 py-3.5 rounded-xl font-bold text-base hover:bg-[#FBBF24] transition-all active:scale-[0.98]"
                 >
                   가맹계약 검증 시작하기
                   <ArrowRight size={18} />
                 </Link>
                 <Link
                   href="#how-it-works"
-                  className="inline-flex items-center justify-center whitespace-nowrap bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] text-[#0F1C2E] dark:text-[#E2E8F0] px-6 py-3.5 rounded-xl font-semibold text-base hover:bg-[#F1F4F8] dark:hover:bg-[#182234] transition-all active:scale-[0.98]"
+                  className="inline-flex items-center justify-center whitespace-nowrap bg-[#161820]/85 border border-white/15 text-white px-6 py-3.5 rounded-xl font-semibold text-base hover:bg-white/10 transition-all active:scale-[0.98]"
                 >
-                  진행 과정 보기
+                  진행 방식 보기
                 </Link>
               </div>
             </HeroEntrance>
           </div>
-
-          <HeroEntrance delay={0.15} className="lg:col-span-6">
-            <div className="relative rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] shadow-[0_20px_50px_-24px_rgba(15,28,46,0.22)]">
-              <Image
-                src="/images/hero-dossier.jpg"
-                alt="정보공개서 바인더와 가맹계약 검토 노트"
-                width={1200}
-                height={900}
-                priority
-                className="w-full h-auto object-cover aspect-[4/3]"
-              />
-            </div>
-          </HeroEntrance>
         </div>
       </section>
 
-      {/* 비대칭 벤토 핵심 기능 (3셀 구성) */}
-      <section id="capabilities" className="border-t border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0E1525] py-16 sm:py-24">
+      {/* 섹션 2: 다미앤 03 스타일 (좌측 에디토리얼 비주얼 + 우측 앰버 바 3열 체크리스트) */}
+      <section id="capabilities" className="border-t border-white/10 bg-[#0E1016] py-16 sm:py-24">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <Reveal className="max-w-xl mb-12">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#0F1C2E] dark:text-white tracking-tight mb-3 break-keep">
-              본사가 말한 것과 실제 서류를 나란히 놓고 봅니다
-            </h2>
-            <p className="text-[#475569] dark:text-[#94A3B8] text-base leading-relaxed break-keep">
-              복잡한 가맹계약서와 정보공개서를 혼자 읽지 않아도 핵심 확인 포인트를 놓치지 않도록 설계했습니다.
-            </p>
-          </Reveal>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* 셀 1: 대형 비주얼 + 불일치 탐지 */}
-            <Reveal delay={0.04} className="lg:col-span-7">
-              <div className="h-full rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F7F8FA] dark:bg-[#111827] overflow-hidden flex flex-col">
-                <div className="relative w-full overflow-hidden border-b border-[#E2E8F0] dark:border-[#1E293B]">
-                  <Image
-                    src="/images/feature-review.jpg"
-                    alt="정보공개서와 계약서를 대조 검토하는 책상"
-                    width={1200}
-                    height={900}
-                    className="w-full h-56 sm:h-64 object-cover"
-                  />
-                </div>
-                <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between">
-                  <div>
-                    <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4">
-                      <AlertTriangle size={20} />
-                    </div>
-                    <h3 className="text-xl font-bold text-[#0F1C2E] dark:text-white mb-2 break-keep">
-                      구두 설명과 문서 수치의 불일치 자동 감지
-                    </h3>
-                    <p className="text-sm sm:text-base text-[#475569] dark:text-[#94A3B8] leading-relaxed break-keep">
-                      상담에서 들은 로열티, 인테리어 비용, 예상 매출이 정보공개서나 계약서와 다르면 즉시 표시합니다. 단정적인 평가 대신 확인이 필요한 차이만 명확히 짚어드립니다.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Reveal>
-
-            {/* 셀 2: 틴티드 에메랄드-슬레이트 카드 */}
-            <Reveal delay={0.1} className="lg:col-span-5">
-              <div className="h-full rounded-2xl border border-[#A7F3D0] dark:border-emerald-900/60 bg-[#ECFDF5]/70 dark:bg-emerald-950/25 p-6 sm:p-8 flex flex-col justify-between">
-                <div>
-                  <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#111827] text-[#059669] dark:text-[#34D399] shadow-xs flex items-center justify-center mb-5">
-                    <FileSearch size={20} />
-                  </div>
-                  <h3 className="text-xl font-bold text-[#0F1C2E] dark:text-white mb-3 break-keep">
-                    법률 용어 대신 한 문장씩 쉬운 질문
-                  </h3>
-                  <p className="text-sm sm:text-base text-[#334155] dark:text-[#CBD5E1] leading-relaxed break-keep">
-                    정보공개서를 처음 보는 예비 창업자도 질문에 하나씩 답하면서 무엇을 이미 확인했고, 무엇을 아직 못 들었는지 스스로 파악할 수 있습니다.
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <Reveal className="lg:col-span-5">
+              <div className="relative rounded-2xl border border-white/10 overflow-hidden bg-[#13151C]">
+                <Image
+                  src="/images/questions/q-owner-review.jpg"
+                  alt="식당 테이블에서 본사 설명과 수치를 점검하는 창업자"
+                  width={1200}
+                  height={675}
+                  className="w-full h-auto object-cover aspect-[16/10] opacity-85"
+                />
+                <div className="p-5 border-t border-white/10 bg-[#13151C]">
+                  <p className="text-xs font-bold text-[#F59E0B] mb-1">서류 대조 핵심</p>
+                  <p className="text-sm text-[#CBD5E1] leading-relaxed break-keep">
+                    &ldquo;평균 매출 4천만원&rdquo;이라는 상담 설명이 전체 매장 평균인지, 일부 상위 매장 기준인지부터 가려냅니다.
                   </p>
                 </div>
-                <div className="mt-8 pt-5 border-t border-[#A7F3D0]/80 dark:border-emerald-900/50 text-sm text-[#047857] dark:text-[#34D399] font-medium">
-                  모르는 항목은 그대로 두고 넘어가면 미확인 목록에 자동 기록됩니다.
-                </div>
               </div>
             </Reveal>
 
-            {/* 셀 3: 전폭 가로형 카드 */}
-            <Reveal delay={0.14} className="lg:col-span-12">
-              <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div className="flex items-start gap-4 max-w-2xl">
-                  <div className="w-11 h-11 rounded-xl bg-[#0F1C2E] dark:bg-[#1E293B] text-white flex items-center justify-center shrink-0 mt-0.5">
-                    <MessageSquareText size={20} />
+            <div className="lg:col-span-7">
+              <Reveal>
+                <div className="mb-8">
+                  <div className="flex items-baseline mb-2">
+                    <span className="text-2xl font-black text-[#F59E0B] tabular-nums">02</span>
+                    <span className="text-xs text-[#717784] tabular-nums ml-1.5">/ 04</span>
                   </div>
-                  <div>
-                    <h3 className="text-lg sm:text-xl font-bold text-[#0F1C2E] dark:text-white mb-2 break-keep">
-                      본사 담당자에게 보낼 재확인 질문 자동 생성
-                    </h3>
-                    <p className="text-sm sm:text-base text-[#475569] dark:text-[#94A3B8] leading-relaxed break-keep">
-                      미확인 항목과 서류 불일치 내역을 바탕으로, 상담 시 그대로 복사해 문자나 카카오톡으로 물어볼 수 있는 실전 질문지를 만들어 드립니다.
-                    </p>
-                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight break-keep">
+                    답변과 서류에서 <span className="text-[#F59E0B]">근거</span>를 열어 보세요
+                  </h2>
                 </div>
-                <div className="shrink-0 rounded-xl bg-[#F7F8FA] dark:bg-[#182234] border border-[#E2E8F0] dark:border-[#293548] px-4 py-3 text-xs sm:text-sm text-[#334155] dark:text-[#CBD5E1] max-w-xs break-keep">
-                  복사 버튼 한 번으로 본사 담당자에게 서면 확인을 요청할 수 있습니다.
-                </div>
+              </Reveal>
+
+              <div className="divide-y divide-white/10 border-t border-b border-white/10">
+                {COMPARISON_ITEMS.map((item, idx) => (
+                  <Reveal key={item.title} delay={idx * 0.06}>
+                    <div className="py-5 sm:py-6">
+                      <div className="border-l-2 border-[#F59E0B] pl-4">
+                        <h3 className="text-base sm:text-lg font-bold text-white mb-1.5 break-keep">
+                          {item.title}
+                        </h3>
+                        <p className="text-sm text-[#9CA3AF] leading-relaxed break-keep">
+                          {item.detail}
+                        </p>
+                      </div>
+                    </div>
+                  </Reveal>
+                ))}
               </div>
-            </Reveal>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 3단계 그룹형 진행 과정 (기존 9개 항목을 3개 클러스터로 정리) */}
+      {/* 섹션 3: 다미앤 02/04 스타일 다크 반투명 구조화 카드 그리드 */}
       <section id="how-it-works" className="py-16 sm:py-24">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <Reveal className="max-w-xl mb-12">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#0F1C2E] dark:text-white tracking-tight mb-3 break-keep">
-              어떻게 진행되나요
+            <div className="flex items-baseline mb-2">
+              <span className="text-2xl font-black text-[#F59E0B] tabular-nums">03</span>
+              <span className="text-xs text-[#717784] tabular-nums ml-1.5">/ 04</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-3 break-keep">
+              실제 창업 순서대로 <span className="text-[#F59E0B]">3단계</span> 점검
             </h2>
-            <p className="text-[#475569] dark:text-[#94A3B8] text-base leading-relaxed break-keep">
-              3분 빠른 진단으로 핵심 위험을 먼저 확인한 뒤, 필요한 카테고리만 골라 정밀하게 점검할 수 있습니다.
+            <p className="text-sm sm:text-base text-[#9CA3AF] leading-relaxed break-keep">
+              3분 빠른 진단으로 핵심 위험을 먼저 파악한 뒤, 필요한 영역만 골라 정밀하게 확인합니다.
             </p>
           </Reveal>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {PROCESS_CLUSTERS.map((cluster, idx) => {
-              const Icon = cluster.icon
-              return (
-                <Reveal key={cluster.title} delay={idx * 0.06}>
-                  <div className="h-full rounded-2xl bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] p-6 sm:p-7 flex flex-col">
-                    <div className="w-10 h-10 rounded-xl bg-[#F1F4F8] dark:bg-[#182234] text-[#0F1C2E] dark:text-[#34D399] flex items-center justify-center mb-5">
-                      <Icon size={20} />
-                    </div>
-                    <h3 className="text-lg font-bold text-[#0F1C2E] dark:text-white mb-2 break-keep">
-                      {cluster.title}
-                    </h3>
-                    <p className="text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed mb-5 break-keep">
-                      {cluster.summary}
-                    </p>
-                    <ul className="mt-auto space-y-2.5 pt-4 border-t border-[#F1F4F8] dark:border-[#1E293B] text-sm text-[#334155] dark:text-[#CBD5E1]">
-                      {cluster.items.map((item) => (
-                        <li key={item} className="flex items-start gap-2.5">
-                          <Check size={15} className="text-[#059669] dark:text-[#34D399] shrink-0 mt-1" />
-                          <span className="leading-snug break-keep">{item}</span>
-                        </li>
-                      ))}
-                    </ul>
+            {FLOW_STEPS.map((block, idx) => (
+              <Reveal key={block.step} delay={idx * 0.06}>
+                <div className="h-full rounded-2xl bg-[#13151C] border border-white/10 p-6 flex flex-col">
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-2xl font-black text-[#F59E0B] tabular-nums">{block.step}</span>
+                    <span className="text-[11px] font-semibold text-[#717784]">STEP</span>
                   </div>
-                </Reveal>
-              )
-            })}
+                  <h3 className="text-lg font-bold text-white mb-5 break-keep">{block.title}</h3>
+
+                  <div className="mt-auto space-y-3">
+                    {block.rows.map((row) => (
+                      <div
+                        key={row.label}
+                        className="rounded-xl bg-[#181B24] border border-white/8 p-3.5"
+                      >
+                        <p className="text-xs font-bold text-[#F59E0B] mb-1">{row.label}</p>
+                        <p className="text-sm text-[#E2E8F0] leading-snug break-keep">{row.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </Reveal>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* 신뢰 원칙: 하는 일 vs 하지 않는 일 (2열 구분선 레이아웃) */}
-      <section className="border-t border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0E1525] py-16 sm:py-24">
+      {/* 섹션 4: 원칙 비교 (다미앤 04/05 스타일) */}
+      <section className="border-t border-white/10 bg-[#0E1016] py-16 sm:py-24">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <Reveal className="max-w-xl mb-12">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#0F1C2E] dark:text-white tracking-tight mb-3 break-keep">
-              가맹검증이 지키는 원칙
+            <div className="flex items-baseline mb-2">
+              <span className="text-2xl font-black text-[#F59E0B] tabular-nums">04</span>
+              <span className="text-xs text-[#717784] tabular-nums ml-1.5">/ 04</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-3 break-keep">
+              가맹검증이 지키는 <span className="text-[#F59E0B]">중립 원칙</span>
             </h2>
-            <p className="text-[#475569] dark:text-[#94A3B8] text-base leading-relaxed break-keep">
-              좋은 브랜드를 골라주는 홍보 사이트가 아니라, 계약 전 확인 누락을 막는 중립 체크 도구입니다.
+            <p className="text-sm sm:text-base text-[#9CA3AF] leading-relaxed break-keep">
+              본사 광고나 브랜드 추천 없이, 계약 전 확인 누락을 막는 기준만 제공합니다.
             </p>
           </Reveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
-            <Reveal delay={0.04} className="pt-6 border-t-2 border-[#059669]">
-              <h3 className="text-base font-bold text-[#0F1C2E] dark:text-white mb-5">
-                이 서비스가 하는 일
-              </h3>
-              <ul className="space-y-4">
-                {GUARANTEES_DO.map((line) => (
-                  <li key={line} className="flex items-start gap-3 text-sm sm:text-base text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
-                    <Check size={18} className="text-[#059669] dark:text-[#34D399] shrink-0 mt-0.5" />
-                    <span className="break-keep">{line}</span>
-                  </li>
-                ))}
-              </ul>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Reveal delay={0.04}>
+              <div className="h-full rounded-2xl bg-[#13151C] border border-white/10 p-6 sm:p-8">
+                <p className="text-xs font-bold text-[#F59E0B] mb-5">이 서비스가 하는 일</p>
+                <ul className="divide-y divide-white/8">
+                  {PRINCIPLES.doList.map((line) => (
+                    <li
+                      key={line}
+                      className="py-3.5 first:pt-0 last:pb-0 flex items-start gap-3 text-sm sm:text-base text-[#F1F5F9] leading-relaxed"
+                    >
+                      <Check size={17} className="text-[#F59E0B] shrink-0 mt-1" />
+                      <span className="break-keep">{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </Reveal>
 
-            <Reveal delay={0.1} className="pt-6 border-t-2 border-[#CBD5E1] dark:border-[#334155]">
-              <h3 className="text-base font-bold text-[#0F1C2E] dark:text-white mb-5">
-                이 서비스가 하지 않는 일
-              </h3>
-              <ul className="space-y-4">
-                {GUARANTEES_DONT.map((line) => (
-                  <li key={line} className="flex items-start gap-3 text-sm sm:text-base text-[#475569] dark:text-[#94A3B8] leading-relaxed">
-                    <X size={18} className="text-[#94A3B8] shrink-0 mt-0.5" />
-                    <span className="break-keep">{line}</span>
-                  </li>
-                ))}
-              </ul>
+            <Reveal delay={0.1}>
+              <div className="h-full rounded-2xl bg-[#13151C] border border-white/10 p-6 sm:p-8">
+                <p className="text-xs font-bold text-[#9CA3AF] mb-5">이 서비스가 하지 않는 일</p>
+                <ul className="divide-y divide-white/8">
+                  {PRINCIPLES.dontList.map((line) => (
+                    <li
+                      key={line}
+                      className="py-3.5 first:pt-0 last:pb-0 flex items-start gap-3 text-sm sm:text-base text-[#9CA3AF] leading-relaxed"
+                    >
+                      <X size={17} className="text-[#717784] shrink-0 mt-1" />
+                      <span className="break-keep">{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </Reveal>
           </div>
-        </div>
-      </section>
 
-      {/* 테마 통일 마무리 CTA 섹션 */}
-      <section className="py-16 sm:py-24">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <Reveal>
-            <div className="rounded-2xl border border-[#CBD5E1] dark:border-[#1E293B] bg-white dark:bg-[#111827] p-8 sm:p-12 md:p-14 flex flex-col lg:flex-row lg:items-center justify-between gap-8 shadow-[0_16px_40px_-24px_rgba(15,28,46,0.16)]">
-              <div className="max-w-xl">
-                <h2 className="text-2xl sm:text-3xl font-bold text-[#0F1C2E] dark:text-white tracking-tight mb-3 break-keep">
-                  브랜드가 좋은지 판단하기 전에, 충분히 확인했는지부터 점검하세요.
-                </h2>
-                <p className="text-[#475569] dark:text-[#94A3B8] text-base leading-relaxed break-keep">
-                  첫 번째 브랜드 기본 검증은 무료로 진행할 수 있습니다. 카카오톡 로그인으로 바로 시작하세요.
-                </p>
+          {/* 다미앤 08 스타일 하단 액션 캡슐 바 */}
+          <Reveal delay={0.14} className="mt-12">
+            <div className="rounded-2xl sm:rounded-full bg-[#161820] border border-white/12 p-4 sm:px-7 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <img
+                  src="/logo.jpg"
+                  alt="가맹검증 로고"
+                  className="w-10 h-10 rounded-full object-cover ring-1 ring-white/15 shrink-0"
+                />
+                <div>
+                  <p className="font-bold text-white text-sm sm:text-base">
+                    첫 번째 브랜드 기본 검증은 무료입니다
+                  </p>
+                  <p className="text-xs text-[#9CA3AF]">fc-check.shop / 카카오톡으로 3초 시작</p>
+                </div>
               </div>
               <Link
                 href="/session/new"
-                className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-2 bg-[#0F1C2E] dark:bg-[#059669] text-white px-7 py-4 rounded-xl font-semibold text-base hover:bg-[#1A2C47] dark:hover:bg-[#047857] transition-all active:scale-[0.98]"
+                className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-2 bg-[#F59E0B] text-[#0B0C10] px-6 py-3 rounded-xl sm:rounded-full font-bold text-sm hover:bg-[#FBBF24] transition-all active:scale-[0.98]"
               >
-                가맹계약 검증 시작하기
-                <ArrowRight size={18} />
+                지금 시작하기
+                <ArrowRight size={16} />
               </Link>
             </div>
           </Reveal>
@@ -357,17 +348,17 @@ export default function LandingPage() {
       </section>
 
       {/* 푸터 */}
-      <footer className="border-t border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0A0F1A] py-10 px-4 sm:px-6">
+      <footer className="border-t border-white/10 bg-[#0B0C10] py-10 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="flex items-center gap-2.5">
             <img
               src="/logo.jpg"
               alt="가맹검증 로고"
-              className="w-7 h-7 rounded-lg object-cover ring-1 ring-black/5 dark:ring-white/10"
+              className="w-7 h-7 rounded-lg object-cover ring-1 ring-white/15"
             />
-            <span className="font-bold text-sm text-[#0F1C2E] dark:text-white">가맹검증</span>
+            <span className="font-bold text-sm text-white">가맹검증</span>
           </div>
-          <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed sm:text-right break-keep">
+          <p className="text-xs text-[#717784] leading-relaxed sm:text-right break-keep">
             가맹검증은 법률 자문 서비스가 아니며 입력된 정보 기준으로만 분석합니다.
             <br />
             실제 계약 체결 전 가맹거래사 또는 변호사의 검토를 권장합니다.

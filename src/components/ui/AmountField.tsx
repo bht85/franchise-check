@@ -13,11 +13,11 @@ export function AmountField({ value, onChange, placeholder = '0', unit = '만원
   const formatted = displayValue ? Number(displayValue).toLocaleString() : ''
 
   return (
-    <div className="flex items-baseline gap-2.5 sm:gap-3.5 border-b-2 border-[#CBD5E1] dark:border-[#334155] focus-within:border-[#059669] transition-colors pb-3">
+    <div className="flex items-baseline gap-3 bg-[#161820]/85 backdrop-blur-sm border border-white/12 focus-within:border-[#F59E0B] focus-within:ring-1 focus-within:ring-[#F59E0B]/30 rounded-xl px-4 py-3.5 sm:px-5 sm:py-4 transition-all">
       <input
         type="text"
         inputMode="numeric"
-        className="flex-1 min-w-0 text-2xl sm:text-3xl font-bold text-right text-[#0F1C2E] dark:text-white bg-transparent border-0 outline-none placeholder:text-[#94A3B8] tabular-nums"
+        className="flex-1 min-w-0 text-2xl sm:text-3xl font-extrabold text-right text-white bg-transparent border-0 outline-none placeholder:text-white/25 tabular-nums"
         placeholder={placeholder}
         value={formatted}
         onChange={(e) => {
@@ -30,9 +30,7 @@ export function AmountField({ value, onChange, placeholder = '0', unit = '만원
           }
         }}
       />
-      <span className="text-lg sm:text-xl text-[#475569] dark:text-[#94A3B8] font-semibold shrink-0">
-        {unit}
-      </span>
+      <span className="text-base sm:text-lg text-[#F59E0B] font-bold shrink-0">{unit}</span>
     </div>
   )
 }

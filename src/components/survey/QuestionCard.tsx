@@ -4,19 +4,8 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import Image from 'next/image'
 import type { Question, QuestionAnswer, AnswerState, SourceType } from '@/types'
 import { cn } from '@/lib/utils'
-import { getQuestionVisual, type VisualThemeKey } from '@/lib/question-visuals'
-import {
-  HelpCircle,
-  ExternalLink,
-  ArrowRight,
-  Wallet,
-  Handshake,
-  Ruler,
-  TrendingUp,
-  Store,
-  FileSignature,
-  ShieldCheck,
-} from 'lucide-react'
+import { getQuestionVisual } from '@/lib/question-visuals'
+import { ExternalLink, ArrowRight } from 'lucide-react'
 import { SelectableCard } from '@/components/ui/SelectableCard'
 import { AmountField } from '@/components/ui/AmountField'
 import { ProgressChapter } from '@/components/ui/ProgressChapter'
@@ -44,14 +33,20 @@ const CONTEXTUAL_LINKS: Record<string, { title: string; url: string }> = {
   commercial_area_analysis: { title: '소상공인시장진흥공단 상권정보', url: 'https://sg.sbiz.or.kr/' },
 }
 
-const THEME_ICONS: Record<VisualThemeKey, typeof Wallet> = {
-  capital: Wallet,
-  consultation: Handshake,
-  interior: Ruler,
-  sales: TrendingUp,
-  storefront: Store,
-  contract: FileSignature,
-  verification: ShieldCheck,
+function renderHighlightedText(text: string, keyword: string) {
+  if (!keyword || !text.includes(keyword)) {
+    return text
+  }
+  const idx = text.indexOf(keyword)
+  const before = text.slice(0, idx)
+  const after = text.slice(idx + keyword.length)
+  return (
+    <>
+      {before}
+      <span className="text-[#F59E0B]">{keyword}</span>
+      {after}
+    </>
+  )
 }
 
 export default function QuestionCard({
@@ -76,7 +71,9 @@ export default function QuestionCard({
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingSaveRef = useRef<{ value: unknown; state: AnswerState } | null>(null)
   const onAnswerRef = useRef(onAnswer)
-  onAnswerRef.current = onAnswer
+  useEffect(() => {
+    onAnswerRef.current = onAnswer
+  }, [onAnswer])
 
   const flushPendingSave = useCallback(() => {
     if (debounceTimerRef.current) {
@@ -157,15 +154,10 @@ export default function QuestionCard({
     (localValue && localValue.length > 0)
 
   const visual = getQuestionVisual(question.question_key, question.step_number)
-  const ThemeIcon = THEME_ICONS[visual.theme]
+  const lines = question.question_text.split('\n')
 
   return (
-    <div
-      className={cn(
-        'flex flex-col bg-[#F7F8FA] dark:bg-[#0A0F1A]',
-        hideProgressHeader ? 'flex-1' : 'min-h-[100dvh]'
-      )}
-    >
+    <div className={cn('flex flex-col bg-[#0B0C10]', hideProgressHeader ? 'flex-1' : 'min-h-[100dvh]')}>
       {!hideProgressHeader && (
         <ProgressChapter
           current={progress.current}
@@ -176,51 +168,61 @@ export default function QuestionCard({
       )}
 
       <div className="flex-1 flex items-start justify-center px-4 py-5 sm:py-8 md:py-10">
-        <div className="question-card-enter w-full max-w-2xl bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] overflow-hidden shadow-[0_14px_40px_-24px_rgba(15,28,46,0.2)]">
-          {/* 질문 테마 이미지 배너 */}
-          <div className="relative w-full h-32 sm:h-44 border-b border-[#E2E8F0] dark:border-[#1E293B] bg-[#E2E8F0] dark:bg-[#182234] overflow-hidden">
+        {/* 벤치마크 카드뉴스 스타일 풀블리드 배경 카드 */}
+        <div className="question-card-enter relative w-full max-w-2xl rounded-2xl border border-white/10 bg-[#111319] overflow-hidden shadow-[0_30px_70px_-25px_rgba(0,0,0,0.85)]">
+          {/* 하단/배경으로 은은히 비치는 에디토리얼 사진 + 다크 스크림 */}
+          <div className="absolute inset-0 pointer-events-none select-none">
             <Image
               src={visual.image}
               alt={visual.alt}
               fill
               priority
               sizes="(max-width: 768px) 100vw, 672px"
-              className="object-cover"
+              className="object-cover object-center opacity-45"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(13,15,20,0.94) 0%, rgba(13,15,20,0.88) 48%, rgba(13,15,20,0.72) 100%)',
+              }}
             />
           </div>
 
-          <div className="p-5 sm:p-8 md:p-9">
-            {/* 질문 맥락 & 답변 의미 안내 */}
-            <div className="flex items-start gap-2.5 mb-5 pb-4 border-b border-[#F1F4F8] dark:border-[#1E293B]">
-              <div className="w-7 h-7 rounded-lg bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#059669] dark:text-[#34D399] flex items-center justify-center shrink-0 mt-0.5">
-                <ThemeIcon size={15} />
-              </div>
-              <div className="min-w-0">
-                <span className="text-xs font-bold text-[#059669] dark:text-[#34D399] block">
-                  {visual.focusLabel}
+          <div className="relative z-10 p-6 sm:p-8 md:p-10">
+            {/* 카드뉴스형 대형 인덱스 번호 + 카테고리 라벨 */}
+            <div className="mb-6">
+              <div className="flex items-baseline">
+                <span className="text-3xl sm:text-4xl font-black text-[#F59E0B] tabular-nums tracking-tight leading-none">
+                  {String(progress.current).padStart(2, '0')}
                 </span>
-                <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed mt-0.5 break-keep">
-                  {visual.meaningHint}
-                </p>
+                <span className="text-xs font-medium text-[#717784] tabular-nums ml-1.5">
+                  / {String(progress.total).padStart(2, '0')}
+                </span>
               </div>
+              <p className="text-xs font-medium text-[#9CA3AF] mt-1.5">
+                {progress.stepLabel} · {visual.focusLabel}
+              </p>
             </div>
 
-            <h2 className="text-xl sm:text-2xl font-bold text-[#0F1C2E] dark:text-white leading-snug mb-6 sm:mb-7 break-keep">
-              {question.question_text.split('\n').map((line, i) => (
+            {/* 키워드 강조 헤드라인 */}
+            <h2 className="text-2xl sm:text-[28px] font-extrabold text-white leading-[1.32] tracking-tight mb-6 break-keep">
+              {lines.map((line, i) => (
                 <span
                   key={i}
                   className={
                     i > 0
-                      ? 'block text-sm sm:text-base font-medium text-rose-600 dark:text-rose-400 mt-2'
+                      ? 'block text-sm sm:text-base font-medium text-[#9CA3AF] mt-2.5 leading-relaxed'
                       : ''
                   }
                 >
-                  {i === 0 ? `Q${progress.current}. ${line}` : line}
+                  {i === 0 ? renderHighlightedText(line, visual.highlightKeyword) : line}
                 </span>
               ))}
             </h2>
 
-            <div className="mb-5">
+            {/* 입력 / 선택 영역 */}
+            <div className="mb-4">
               {question.answer_type === 'amount' && (
                 <AmountField value={localValue} onChange={handleValueChange} />
               )}
@@ -238,10 +240,10 @@ export default function QuestionCard({
                 </div>
               )}
               {question.answer_type === 'text' && (
-                <div className="border-b-2 border-[#CBD5E1] dark:border-[#334155] focus-within:border-[#059669] transition-colors pb-3">
+                <div className="bg-[#161820]/85 backdrop-blur-sm border border-white/12 focus-within:border-[#F59E0B] focus-within:ring-1 focus-within:ring-[#F59E0B]/30 rounded-xl px-4 py-3.5 sm:px-5 sm:py-4 transition-all">
                   <input
                     type="text"
-                    className="w-full text-lg sm:text-xl font-semibold text-[#0F1C2E] dark:text-white bg-transparent border-0 outline-none placeholder:text-[#94A3B8]"
+                    className="w-full text-lg sm:text-xl font-semibold text-white bg-transparent border-0 outline-none placeholder:text-white/30"
                     placeholder="금액, 비율 또는 내용을 자유롭게 적어주세요"
                     value={localValue}
                     onChange={(e) => handleValueChange(e.target.value)}
@@ -250,54 +252,84 @@ export default function QuestionCard({
               )}
             </div>
 
-            <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mb-5">
-              모르시거나 아직 확인 전이라면 비워두고 다음으로 넘어가셔도 됩니다.
+            <p className="text-xs text-[#8E95A2] mb-7">
+              아직 확인하지 못했다면 비워두고 다음으로 넘기시면 미확인 목록에 자동 정리됩니다.
             </p>
 
-            {question.description && (
-              <div className="mt-5 bg-[#F7F8FA] dark:bg-[#182234] border border-[#E2E8F0] dark:border-[#293548] rounded-xl p-4 sm:p-5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#059669] dark:text-[#34D399] mb-1.5">
-                  <HelpCircle size={14} />
-                  왜 확인해야 하나요?
-                </div>
-                <div className="text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed break-keep">
-                  {question.description}
+            {/* 다미앤 03/04 스타일 구조화 안내 카드 */}
+            <div className="bg-[#14161D]/88 backdrop-blur-md border border-white/10 rounded-xl divide-y divide-white/8">
+              <div className="p-4">
+                <div className="border-l-2 border-[#F59E0B] pl-3">
+                  <p className="text-xs font-bold text-[#F59E0B] mb-1">이 답변이 결정하는 것</p>
+                  <p className="text-sm text-[#F1F5F9] leading-relaxed break-keep">
+                    {visual.meaningHint}
+                  </p>
                 </div>
               </div>
-            )}
 
+              {question.description && (
+                <div className="p-4">
+                  <div className="border-l-2 border-white/25 pl-3">
+                    <p className="text-xs font-bold text-[#9CA3AF] mb-1">왜 확인해야 하나요</p>
+                    <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed break-keep">
+                      {question.description}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 공식 기관 바로가기 */}
             {CONTEXTUAL_LINKS[question.question_key] && (
-              <div className="mt-5 pt-5 border-t border-[#E2E8F0] dark:border-[#1E293B]">
+              <div className="mt-4">
                 <a
                   href={CONTEXTUAL_LINKS[question.question_key].url}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="flex items-center justify-between bg-[#ECFDF5]/80 dark:bg-emerald-950/40 hover:bg-[#D1FAE5]/80 dark:hover:bg-emerald-950/70 border border-[#A7F3D0] dark:border-emerald-900 px-4 py-3.5 rounded-xl transition-colors group"
+                  className="flex items-center justify-between bg-[#14161D]/90 hover:bg-[#1B1E28] border border-white/12 hover:border-[#F59E0B]/45 px-4 py-3.5 rounded-xl transition-all group"
                 >
                   <div>
-                    <span className="text-[11px] font-semibold text-[#059669] dark:text-[#34D399] block mb-0.5">
-                      공식 확인처
+                    <span className="text-[11px] font-semibold text-[#F59E0B] block mb-0.5">
+                      공식 확인처 바로가기
                     </span>
-                    <span className="text-sm font-semibold text-[#0F1C2E] dark:text-white">
+                    <span className="text-sm font-semibold text-white">
                       {CONTEXTUAL_LINKS[question.question_key].title}
                     </span>
                   </div>
-                  <ExternalLink size={16} className="text-[#059669] dark:text-[#34D399] shrink-0" />
+                  <ExternalLink size={16} className="text-[#F59E0B] shrink-0" />
                 </a>
+              </div>
+            )}
+
+            {/* 하단 슬라이드 페이지네이션 인디케이터 */}
+            {progress.total <= 18 && (
+              <div className="flex items-center justify-center gap-1.5 mt-7 pt-2" aria-hidden="true">
+                {Array.from({ length: progress.total }).map((_, idx) => {
+                  const isCurrent = idx + 1 === progress.current
+                  return (
+                    <span
+                      key={idx}
+                      className={cn(
+                        'h-1.5 rounded-full transition-all',
+                        isCurrent ? 'w-5 bg-[#F59E0B]' : 'w-1.5 bg-white/20'
+                      )}
+                    />
+                  )
+                })}
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* 하단 네비게이션 */}
-      <div className="sticky bottom-0 bg-white/95 dark:bg-[#0A0F1A]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
+      {/* 하단 액션 바 */}
+      <div className="sticky bottom-0 bg-[#0B0C10]/95 backdrop-blur-md border-t border-white/10 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-0">
         <div className="max-w-2xl mx-auto px-4 py-3 sm:px-6 sm:py-4 flex gap-2.5 sm:gap-3 items-center">
           {hasPrevious && (
             <button
               type="button"
               onClick={handlePrevClick}
-              className="border border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1] font-semibold py-3.5 px-5 rounded-xl hover:bg-[#F1F4F8] dark:hover:bg-[#182234] transition-all active:scale-[0.98] cursor-pointer"
+              className="border border-white/15 text-[#CBD5E1] font-semibold py-3.5 px-5 rounded-xl hover:bg-white/5 transition-all active:scale-[0.98] cursor-pointer"
             >
               이전
             </button>
@@ -306,16 +338,16 @@ export default function QuestionCard({
             type="button"
             onClick={handleNextClick}
             className={cn(
-              'flex-1 font-semibold py-3.5 rounded-xl transition-all active:scale-[0.98] text-base flex items-center justify-center gap-2 cursor-pointer',
+              'flex-1 font-bold py-3.5 rounded-xl transition-all active:scale-[0.98] text-base flex items-center justify-center gap-2 cursor-pointer',
               isAnswered
-                ? 'bg-[#0F1C2E] dark:bg-[#059669] text-white hover:bg-[#1A2C47] dark:hover:bg-[#047857]'
-                : 'bg-[#E2E8F0] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1] hover:bg-[#CBD5E1] dark:hover:bg-[#334155]'
+                ? 'bg-[#F59E0B] text-[#0B0C10] hover:bg-[#FBBF24]'
+                : 'bg-[#1D202A] text-[#CBD5E1] border border-white/10 hover:bg-[#252936]'
             )}
           >
             {hasNext ? '다음' : '완료'}
             <ArrowRight size={18} />
           </button>
-          <span className="hidden md:block text-xs text-[#64748B] shrink-0">Enter</span>
+          <span className="hidden md:block text-xs text-[#717784] shrink-0">Enter</span>
         </div>
       </div>
     </div>

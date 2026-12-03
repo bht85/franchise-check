@@ -34,7 +34,7 @@ export default async function ProfilePage() {
   const basicRemaining = Math.max(1 - sessionCount, 0)
 
   return (
-    <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A]">
+    <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
       <DashboardHeader
         sessionCount={sessionCount}
         isPremium={isPremium}
@@ -43,32 +43,38 @@ export default async function ProfilePage() {
       />
 
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10">
-        <div className="mb-7">
-          <h1 className="text-2xl font-extrabold text-[#0F1C2E] dark:text-white tracking-tight">
-            내 정보 관리
+        <div className="mb-8">
+          <div className="flex items-baseline gap-2 mb-2">
+            <span className="text-sm font-black tracking-wider text-[#F59E0B] tabular-nums">
+              MY PROFILE
+            </span>
+            <span className="text-xs text-[#717784]">계정 및 창업 기준</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#F8FAFC] tracking-tight break-keep">
+            내 <span className="text-[#F59E0B]">계정 및 검증권</span> 관리
           </h1>
-          <p className="text-sm text-[#475569] dark:text-[#94A3B8] mt-1">
+          <p className="text-sm text-[#9CA3AF] mt-1.5 break-keep">
             계정 정보, 보유 검증권, 기본 창업 조건을 관리합니다.
           </p>
         </div>
 
         {/* 계정 프로필 & 보유 검증권 */}
-        <div className="bg-white dark:bg-[#111827] p-6 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] mb-8">
-          <div className="flex items-center gap-4 mb-6 pb-6 border-b border-[#E2E8F0] dark:border-[#1E293B]">
+        <div className="bg-[#13151C] p-6 sm:p-7 rounded-2xl border border-white/10 mb-8">
+          <div className="flex items-center gap-4 mb-6 pb-6 border-b border-white/10">
             {avatarUrl ? (
               <img
                 src={avatarUrl}
                 alt="프로필"
-                className="w-14 h-14 rounded-full object-cover ring-1 ring-black/5 dark:ring-white/10 shrink-0"
+                className="w-14 h-14 rounded-full object-cover ring-1 ring-white/15 shrink-0"
               />
             ) : (
-              <div className="w-14 h-14 rounded-full bg-[#0F1C2E] text-white flex items-center justify-center text-xl font-bold shrink-0">
+              <div className="w-14 h-14 rounded-full bg-[#F59E0B] text-[#0B0C10] flex items-center justify-center text-xl font-extrabold shrink-0">
                 {name.charAt(0)}
               </div>
             )}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 mb-0.5">
-                <h2 className="text-lg font-bold text-[#0F1C2E] dark:text-white truncate">{name}</h2>
+                <h2 className="text-lg font-bold text-[#F8FAFC] truncate">{name}</h2>
                 {isKakao && (
                   <span
                     className="inline-flex items-center justify-center w-5 h-5 bg-[#FEE500] rounded-full text-[#191919] shrink-0"
@@ -80,15 +86,15 @@ export default async function ProfilePage() {
                   </span>
                 )}
               </div>
-              <p className="text-sm text-[#64748B] dark:text-[#94A3B8] truncate">{user.email}</p>
+              <p className="text-sm text-[#9CA3AF] truncate">{user.email}</p>
             </div>
           </div>
 
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-[#0F1C2E] dark:text-white">보유 검증권</h3>
+            <h3 className="text-sm font-bold text-[#F8FAFC]">보유 검증권</h3>
             <Link
               href="/pricing"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] dark:text-[#34D399] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#F59E0B] hover:text-[#FBBF24] transition-colors"
             >
               요금제 보기
               <ArrowRight size={12} />
@@ -96,20 +102,18 @@ export default async function ProfilePage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="flex flex-col justify-between p-4 bg-[#F7F8FA] dark:bg-[#182234] rounded-xl border border-[#E2E8F0] dark:border-[#293548]">
+            <div className="flex flex-col justify-between p-4 bg-[#161820] rounded-xl border border-white/10">
               <div>
-                <div className="font-semibold text-[#0F1C2E] dark:text-white text-sm mb-1">
+                <div className="font-semibold text-[#F8FAFC] text-sm mb-1">
                   기본 가맹검증
                 </div>
-                <div className="text-xs text-[#64748B] dark:text-[#94A3B8]">최초 1회 무료 제공</div>
+                <div className="text-xs text-[#9CA3AF]">최초 1회 무료 제공</div>
               </div>
               <div className="mt-4 flex items-end justify-between">
-                <div className="text-xs text-[#64748B] dark:text-[#94A3B8] tabular-nums">추가 시 5,000원</div>
+                <div className="text-xs text-[#717784] tabular-nums">추가 시 5,000원</div>
                 <span
                   className={`text-sm font-bold tabular-nums ${
-                    basicRemaining > 0
-                      ? 'text-[#059669] dark:text-[#34D399]'
-                      : 'text-[#64748B] dark:text-[#94A3B8]'
+                    basicRemaining > 0 ? 'text-[#F59E0B]' : 'text-[#717784]'
                   }`}
                 >
                   잔여 {basicRemaining}회
@@ -117,26 +121,26 @@ export default async function ProfilePage() {
               </div>
             </div>
 
-            <div className="flex flex-col justify-between p-4 bg-[#ECFDF5]/70 dark:bg-emerald-950/30 rounded-xl border border-[#A7F3D0] dark:border-emerald-900/60">
+            <div className="flex flex-col justify-between p-4 bg-[#161820] rounded-xl border border-[#F59E0B]/30">
               <div>
-                <div className="font-semibold text-[#0F1C2E] dark:text-white text-sm mb-1 flex items-center gap-1.5">
-                  <Sparkles size={14} className="text-[#059669] dark:text-[#34D399]" />
+                <div className="font-semibold text-[#F8FAFC] text-sm mb-1 flex items-center gap-1.5">
+                  <Sparkles size={14} className="text-[#F59E0B]" />
                   프리미엄 AI 분석
                 </div>
-                <div className="text-xs text-[#047857] dark:text-emerald-300/80">
-                  정보공개서·계약서 심층 리포트
+                <div className="text-xs text-[#D1D5DB]">
+                  정보공개서 · 계약서 심층 리포트
                 </div>
               </div>
               <div className="mt-4 flex items-end justify-between">
-                <div className="text-xs text-[#047857] dark:text-[#34D399] font-medium tabular-nums">
+                <div className="text-xs text-[#F59E0B] font-medium tabular-nums">
                   1회 5,000원
                 </div>
                 {isPremium ? (
-                  <span className="text-sm font-bold text-[#059669] dark:text-[#34D399]">활성화됨</span>
+                  <span className="text-sm font-bold text-[#F59E0B]">활성화됨</span>
                 ) : (
                   <Link
                     href="/pricing"
-                    className="text-xs font-semibold text-white bg-[#0F1C2E] dark:bg-[#059669] hover:bg-[#1A2C47] dark:hover:bg-[#047857] px-3 py-1.5 rounded-lg transition-colors"
+                    className="text-xs font-bold text-[#0B0C10] bg-[#F59E0B] hover:bg-[#FBBF24] px-3 py-1.5 rounded-lg transition-colors"
                   >
                     안내 보기
                   </Link>
@@ -146,7 +150,10 @@ export default async function ProfilePage() {
           </div>
         </div>
 
-        <h2 className="text-sm font-bold text-[#0F1C2E] dark:text-white mb-3">검증 기본 설정</h2>
+        <div className="flex items-center gap-2 mb-3">
+          <span className="w-1 h-4 bg-[#F59E0B] rounded-full" />
+          <h2 className="text-sm font-bold text-[#F8FAFC]">검증 기본 설정</h2>
+        </div>
         <ProfileClient initialPreferences={profile?.preferences || {}} userId={user.id} />
       </main>
     </div>

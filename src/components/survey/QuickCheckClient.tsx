@@ -130,8 +130,8 @@ export default function QuickCheckClient({
 
   if (!currentQ) {
     return (
-      <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-[#059669] border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-[100dvh] bg-[#0B0C10] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-[#F59E0B] border-t-transparent rounded-full animate-spin" />
       </div>
     )
   }
@@ -139,26 +139,26 @@ export default function QuickCheckClient({
   const progress = engine.getProgress(currentQ.id)
 
   return (
-    <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A] flex flex-col">
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#0A0F1A]/95 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B]">
+    <div className="min-h-[100dvh] bg-[#0B0C10] flex flex-col">
+      <header className="sticky top-0 z-30 bg-[#0B0C10]/92 backdrop-blur-md border-b border-white/10">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={handlePrevious}
-            className="text-[#475569] dark:text-[#94A3B8] font-medium text-sm hover:text-[#0F1C2E] dark:hover:text-white transition-colors min-h-[40px] px-2 -ml-2 flex items-center cursor-pointer"
+            className="text-[#9CA3AF] font-medium text-sm hover:text-white transition-colors min-h-[40px] px-2 -ml-2 flex items-center cursor-pointer"
           >
             {engine.getPrevious(currentQ.id) ? '← 이전' : '← 대시보드'}
           </button>
-          <span className="font-bold text-sm text-[#0F1C2E] dark:text-white truncate max-w-[180px] sm:max-w-[240px]">
+          <span className="font-bold text-sm text-white truncate max-w-[180px] sm:max-w-[240px]">
             {brandName} 빠른 진단
           </span>
-          <span className="text-xs font-semibold text-[#059669] dark:text-[#34D399] tabular-nums">
-            {progress.current} / {progress.total}
+          <span className="text-xs font-bold text-[#F59E0B] tabular-nums">
+            {String(progress.current).padStart(2, '0')} / {String(progress.total).padStart(2, '0')}
           </span>
         </div>
-        <div className="h-1 bg-[#E2E8F0] dark:bg-[#1E293B]">
+        <div className="h-[2px] bg-white/10">
           <div
-            className="bg-[#059669] h-full transition-all duration-300 ease-out"
+            className="bg-[#F59E0B] h-full transition-all duration-300 ease-out"
             style={{ width: `${progress.percentage}%` }}
           />
         </div>

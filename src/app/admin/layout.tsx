@@ -1,37 +1,47 @@
 import { ReactNode } from 'react'
 import Link from 'next/link'
-import { LayoutDashboard, Users, Settings, LogOut } from 'lucide-react'
+import { LayoutDashboard, LogOut } from 'lucide-react'
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-gray-50 flex">
+    <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC] flex">
       {/* Sidebar */}
-      <aside className="w-64 bg-[#0F1C2E] text-white flex-col hidden md:flex">
-        <div className="p-6">
-          <h1 className="text-xl font-bold tracking-tight">
-            FC-CHECK <span className="text-[#34D399]">ADMIN</span>
+      <aside className="w-64 bg-[#13151C] border-r border-white/10 text-[#F8FAFC] flex-col hidden md:flex">
+        <div className="p-6 border-b border-white/10">
+          <h1 className="text-xl font-black tracking-tight">
+            FC-CHECK <span className="text-[#F59E0B]">ADMIN</span>
           </h1>
         </div>
-        
-        <nav className="flex-1 px-4 py-4 space-y-1">
-          <Link href="/admin" className="flex items-center gap-3 px-3 py-2 bg-[#1A2C47] rounded-xl text-white">
-            <LayoutDashboard size={20} className="text-[#34D399]" />
-            <span className="font-medium">대시보드</span>
+
+        <nav className="flex-1 px-4 py-5 space-y-1.5">
+          <Link
+            href="/admin"
+            className="flex items-center gap-3 px-3.5 py-2.5 bg-[#161820] border border-[#F59E0B]/30 rounded-xl text-[#F8FAFC]"
+          >
+            <LayoutDashboard size={18} className="text-[#F59E0B]" />
+            <span className="font-semibold text-sm">대시보드</span>
           </Link>
-          <Link href="/dashboard" className="flex items-center gap-3 px-3 py-2 text-slate-300 hover:bg-[#1A2C47] hover:text-white rounded-xl transition-colors mt-8">
-            <LogOut size={20} />
-            <span className="font-medium">사용자 모드로 돌아가기</span>
+          <Link
+            href="/dashboard"
+            className="flex items-center gap-3 px-3.5 py-2.5 text-[#9CA3AF] hover:bg-[#161820] hover:text-[#F8FAFC] rounded-xl transition-colors mt-6"
+          >
+            <LogOut size={18} />
+            <span className="font-medium text-sm">사용자 모드로 돌아가기</span>
           </Link>
         </nav>
       </aside>
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0">
-        <header className="bg-white border-b border-gray-200 px-8 py-4 flex items-center justify-between md:hidden">
-          <h1 className="text-lg font-bold">FC-CHECK ADMIN</h1>
-          <Link href="/dashboard" className="text-sm text-gray-500 underline">나가기</Link>
+        <header className="bg-[#13151C] border-b border-white/10 px-6 py-4 flex items-center justify-between md:hidden">
+          <h1 className="text-base font-black tracking-tight">
+            FC-CHECK <span className="text-[#F59E0B]">ADMIN</span>
+          </h1>
+          <Link href="/dashboard" className="text-xs font-semibold text-[#9CA3AF] hover:text-[#F8FAFC] underline underline-offset-2">
+            나가기
+          </Link>
         </header>
-        <div className="flex-1 p-8 overflow-auto">
+        <div className="flex-1 p-6 sm:p-8 overflow-auto">
           {children}
         </div>
       </main>

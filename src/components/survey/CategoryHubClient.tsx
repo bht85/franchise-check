@@ -22,37 +22,25 @@ import { QuestionEngine } from '@/lib/question-engine'
 import QuickResultTeaser from '@/components/survey/QuickResultTeaser'
 
 const CATEGORIES = [
-  { step: 1, label: '나의 창업 상황', icon: Wallet, desc: '자금 규모, 경험, 운영 방식' },
-  { step: 3, label: '본사 상담 내용', icon: Handshake, desc: '상담 내용 및 본사 신뢰도' },
-  { step: 4, label: '투자금/비용 확인', icon: Coins, desc: '초기 투자비용 및 월 고정비' },
-  { step: 5, label: '매출/수익 확인', icon: TrendingUp, desc: '예상 매출 및 손익분기점' },
-  { step: 6, label: '계약조건 확인', icon: FileSignature, desc: '계약 기간, 위약금, 갱신 조건' },
-  { step: 7, label: '본사/가맹점 확인', icon: SearchCheck, desc: '실제 가맹점 방문 및 본사 검증' },
+  { index: '01', step: 1, label: '나의 창업 상황', icon: Wallet, desc: '자금 규모, 경험, 운영 방식' },
+  { index: '02', step: 3, label: '본사 상담 내용', icon: Handshake, desc: '상담 내용 및 본사 신뢰도' },
+  { index: '03', step: 4, label: '투자금/비용 확인', icon: Coins, desc: '초기 투자비용 및 월 고정비' },
+  { index: '04', step: 5, label: '매출/수익 확인', icon: TrendingUp, desc: '예상 매출 및 손익분기점' },
+  { index: '05', step: 6, label: '계약조건 확인', icon: FileSignature, desc: '계약 기간, 위약금, 갱신 조건' },
+  { index: '06', step: 7, label: '본사/가맹점 확인', icon: SearchCheck, desc: '실제 가맹점 방문 및 본사 검증' },
 ] as const
 
 function getScoreBadge(score: number) {
   if (score >= 75) {
-    return {
-      label: '양호',
-      cls: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900',
-    }
+    return { label: '양호', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' }
   }
   if (score >= 50) {
-    return {
-      label: '추가 확인 필요',
-      cls: 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900',
-    }
+    return { label: '추가 확인 필요', cls: 'bg-amber-500/15 text-[#FBBF24] border-amber-500/30' }
   }
   if (score >= 30) {
-    return {
-      label: '주의',
-      cls: 'bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-900',
-    }
+    return { label: '주의', cls: 'bg-orange-500/15 text-orange-300 border-orange-500/30' }
   }
-  return {
-    label: '확인 필요',
-    cls: 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900',
-  }
+  return { label: '확인 필요', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' }
 }
 
 interface Props {
@@ -138,11 +126,11 @@ export default function CategoryHubClient({
 
   if (isReportLoading) {
     return (
-      <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A] flex items-center justify-center px-4">
-        <div className="text-center bg-white dark:bg-[#111827] rounded-2xl p-10 border border-[#E2E8F0] dark:border-[#1E293B] max-w-sm w-full shadow-sm">
-          <Loader2 className="w-9 h-9 text-[#059669] animate-spin mx-auto mb-5" />
-          <p className="text-lg font-bold text-[#0F1C2E] dark:text-white mb-1.5">리포트 생성 중</p>
-          <p className="text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed">
+      <div className="min-h-[100dvh] bg-[#0B0C10] flex items-center justify-center px-4">
+        <div className="text-center bg-[#13151C] rounded-2xl p-10 border border-white/10 max-w-sm w-full">
+          <Loader2 className="w-9 h-9 text-[#F59E0B] animate-spin mx-auto mb-5" />
+          <p className="text-lg font-bold text-white mb-1.5">리포트 생성 중</p>
+          <p className="text-sm text-[#9CA3AF] leading-relaxed">
             입력하신 내용을 기준으로 리스크와 미확인 항목을 정리하고 있습니다.
           </p>
         </div>
@@ -151,18 +139,17 @@ export default function CategoryHubClient({
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A] flex flex-col">
-      {/* 상단 헤더 */}
-      <header className="sticky top-0 z-30 h-16 bg-white/90 dark:bg-[#0A0F1A]/90 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B]">
+    <div className="min-h-[100dvh] bg-[#0B0C10] text-white flex flex-col">
+      <header className="sticky top-0 z-30 h-16 bg-[#0B0C10]/90 backdrop-blur-md border-b border-white/10">
         <div className="max-w-3xl h-full mx-auto px-4 sm:px-6 flex items-center justify-between">
           <Link
             href="/dashboard"
-            className="text-sm font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F1C2E] dark:hover:text-white transition-colors inline-flex items-center gap-1.5 min-h-[40px] -ml-1"
+            className="text-sm font-medium text-[#9CA3AF] hover:text-white transition-colors inline-flex items-center gap-1.5 min-h-[40px] -ml-1"
           >
             <ArrowLeft size={16} />
             대시보드
           </Link>
-          <span className="font-bold text-[#0F1C2E] dark:text-white text-sm sm:text-base truncate max-w-[180px] sm:max-w-[260px]">
+          <span className="font-bold text-white text-sm sm:text-base truncate max-w-[180px] sm:max-w-[260px]">
             {brandName}
           </span>
           <div className="w-16" />
@@ -170,56 +157,47 @@ export default function CategoryHubClient({
       </header>
 
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-7 space-y-5">
-        {/* 브랜드 정보 & 전체 진행률 통합 카드 */}
-        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] p-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-5 border-b border-[#F1F4F8] dark:border-[#1E293B]">
+        {/* 브랜드 정보 & 전체 진행률 */}
+        <div className="bg-[#13151C] rounded-2xl border border-white/10 p-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-5 border-b border-white/10">
             <div>
-              <span className="text-xs font-semibold text-[#059669] dark:text-[#34D399] block mb-1">
-                검증 중인 브랜드
-              </span>
-              <h1 className="text-2xl font-extrabold text-[#0F1C2E] dark:text-white tracking-tight">
-                {brandName}
-              </h1>
-              <p className="text-sm text-[#64748B] dark:text-[#94A3B8] mt-0.5">{hqName}</p>
+              <span className="text-xs font-bold text-[#F59E0B] block mb-1">검증 중인 브랜드</span>
+              <h1 className="text-2xl font-extrabold text-white tracking-tight">{brandName}</h1>
+              <p className="text-sm text-[#9CA3AF] mt-0.5">{hqName}</p>
             </div>
             <div className="text-left sm:text-right">
-              <span className="text-xs text-[#64748B] dark:text-[#94A3B8] block">완료된 영역</span>
-              <span className="text-xl font-extrabold text-[#0F1C2E] dark:text-white tabular-nums">
+              <span className="text-xs text-[#9CA3AF] block">완료된 영역</span>
+              <span className="text-xl font-extrabold text-[#F59E0B] tabular-nums">
                 {completedCount}
-                <span className="text-sm font-medium text-[#64748B] dark:text-[#94A3B8]">
-                  {' '}
-                  / {CATEGORIES.length}
-                </span>
+                <span className="text-sm font-medium text-[#717784]"> / {CATEGORIES.length}</span>
               </span>
             </div>
           </div>
 
           <div className="pt-4">
-            <div className="w-full bg-[#E2E8F0] dark:bg-[#1E293B] rounded-full h-2 overflow-hidden">
+            <div className="w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
               <div
-                className="bg-[#059669] h-2 rounded-full transition-all duration-500"
+                className="bg-[#F59E0B] h-1.5 rounded-full transition-all duration-500"
                 style={{ width: `${(completedCount / CATEGORIES.length) * 100}%` }}
               />
             </div>
-            <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-2 tabular-nums">
+            <p className="text-xs text-[#9CA3AF] mt-2 tabular-nums">
               {startedCount}개 영역 시작됨 / {completedCount}개 완료
             </p>
           </div>
         </div>
 
-        {/* 빠른 진단 결과 티저 */}
         {showTeaser && <QuickResultTeaser questions={initialQuestions} answers={initialAnswers} />}
 
-        {/* 카테고리 완료 알림 배너 */}
         {justCompletedCategory && showBanner && (
-          <div className="bg-[#ECFDF5] dark:bg-emerald-950/40 border border-[#A7F3D0] dark:border-emerald-900 rounded-xl px-4 py-3.5 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-sm font-semibold text-[#047857] dark:text-[#34D399]">
+          <div className="bg-emerald-500/12 border border-emerald-500/30 rounded-xl px-4 py-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-emerald-300">
               <CheckCircle2 size={17} className="shrink-0" />
               <span>{justCompletedCategory.label} 점검을 완료했습니다. 다음 영역을 선택하세요.</span>
             </div>
             <button
               onClick={() => setShowBanner(false)}
-              className="text-[#059669] hover:text-[#047857] p-1.5 rounded-lg cursor-pointer"
+              className="text-emerald-300 hover:text-white p-1.5 rounded-lg cursor-pointer"
               aria-label="닫기"
             >
               <X size={16} />
@@ -227,7 +205,7 @@ export default function CategoryHubClient({
           </div>
         )}
 
-        {/* 카테고리 카드 그리드 */}
+        {/* 카테고리 카드 그리드 (Link 프리패칭) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
           {categoryStats.map((cat) => {
             const Icon = cat.icon
@@ -237,36 +215,40 @@ export default function CategoryHubClient({
               <Link
                 key={cat.step}
                 href={`/session/${sessionId}/survey?step=${cat.step}`}
-                className="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] p-5 text-left hover:border-[#059669]/50 dark:hover:border-emerald-500/40 hover:shadow-[0_12px_28px_-20px_rgba(15,28,46,0.22)] transition-all duration-200 active:scale-[0.98] flex flex-col group"
+                className="bg-[#13151C] rounded-2xl border border-white/10 p-5 text-left hover:border-[#F59E0B]/55 transition-all duration-200 active:scale-[0.98] flex flex-col group"
               >
                 <div className="flex justify-between items-start w-full mb-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-[#F1F4F8] dark:bg-[#182234] text-[#0F1C2E] dark:text-[#34D399] flex items-center justify-center group-hover:bg-[#0F1C2E] group-hover:text-white dark:group-hover:bg-[#059669] transition-colors">
-                    <Icon size={19} />
-                  </div>
-                  {cat.completionPct === 100 && (
-                    <span className="inline-flex items-center gap-1 bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-900 text-[#047857] dark:text-[#34D399] text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+                  <span className="text-lg font-black text-[#F59E0B] tabular-nums leading-none">
+                    {cat.index}
+                  </span>
+                  {cat.completionPct === 100 ? (
+                    <span className="inline-flex items-center gap-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
                       <CheckCircle2 size={11} />
                       완료
                     </span>
+                  ) : (
+                    <div className="w-8 h-8 rounded-lg bg-white/5 text-[#9CA3AF] group-hover:text-[#F59E0B] flex items-center justify-center transition-colors">
+                      <Icon size={16} />
+                    </div>
                   )}
                 </div>
 
-                <p className="font-bold text-[#0F1C2E] dark:text-white text-sm leading-tight mb-1">
+                <p className="font-bold text-white group-hover:text-[#F59E0B] transition-colors text-sm leading-tight mb-1">
                   {cat.label}
                 </p>
-                <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-snug mb-4 min-h-[32px] break-keep">
+                <p className="text-xs text-[#9CA3AF] leading-snug mb-4 min-h-[32px] break-keep">
                   {cat.desc}
                 </p>
 
-                <div className="w-full bg-[#E2E8F0] dark:bg-[#1E293B] rounded-full h-1.5 mb-2 mt-auto overflow-hidden">
+                <div className="w-full bg-white/10 rounded-full h-1.5 mb-2 mt-auto overflow-hidden">
                   <div
-                    className="bg-[#059669] h-1.5 rounded-full transition-all duration-500"
+                    className="bg-[#F59E0B] h-1.5 rounded-full transition-all duration-500"
                     style={{ width: `${cat.completionPct}%` }}
                   />
                 </div>
 
                 <div className="flex items-center justify-between gap-2 w-full">
-                  <span className="text-xs text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                  <span className="text-xs text-[#9CA3AF] tabular-nums">
                     {cat.answeredCount} / {cat.totalCount} 문항
                   </span>
                   {scoreBadge && (
@@ -280,12 +262,12 @@ export default function CategoryHubClient({
           })}
         </div>
 
-        {/* 리포트 생성 버튼 */}
+        {/* 리포트 보기 버튼 */}
         <div className="pt-2 pb-4">
           {startedCount > 0 ? (
             <button
               onClick={handleReportClick}
-              className="w-full bg-[#0F1C2E] dark:bg-[#059669] text-white font-semibold py-4 rounded-xl text-base hover:bg-[#1A2C47] dark:hover:bg-[#047857] transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+              className="w-full bg-[#F59E0B] text-[#0B0C10] font-bold py-4 rounded-xl text-base hover:bg-[#FBBF24] transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
             >
               <BarChart3 size={18} />
               {completedCount === CATEGORIES.length ? '최종 리포트 보기' : '중간 점검 리포트 보기'}
@@ -295,19 +277,18 @@ export default function CategoryHubClient({
             <div className="space-y-2">
               <button
                 disabled
-                className="w-full bg-[#E2E8F0] dark:bg-[#1E293B] text-[#64748B] font-semibold py-4 rounded-xl text-base cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full bg-white/6 border border-white/10 text-[#717784] font-semibold py-4 rounded-xl text-base cursor-not-allowed flex items-center justify-center gap-2"
               >
                 <BarChart3 size={18} />
                 리포트 보기
               </button>
-              <p className="text-xs text-[#64748B] dark:text-[#94A3B8] text-center">
+              <p className="text-xs text-[#717784] text-center">
                 카테고리를 1개 이상 답변하시면 중간 점검 리포트를 확인할 수 있습니다.
               </p>
             </div>
           )}
         </div>
 
-        {/* 브랜드 최근 뉴스 (Suspense 스트리밍) */}
         {newsSlot}
       </main>
     </div>

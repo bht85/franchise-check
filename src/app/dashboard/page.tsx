@@ -11,24 +11,24 @@ import InsightSidebar from '@/components/dashboard/InsightSidebar'
 
 const SCORE_TONE: Record<ScoreLevel, { box: string; badge: string; label: string }> = {
   good: {
-    box: 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-900/60',
-    badge: 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200',
-    label: 'text-emerald-700 dark:text-emerald-300',
+    box: 'bg-emerald-500/10 border-emerald-500/25',
+    badge: 'bg-emerald-500/20 text-emerald-300',
+    label: 'text-emerald-300',
   },
   needs_check: {
-    box: 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-900/60',
-    badge: 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200',
-    label: 'text-amber-700 dark:text-amber-300',
+    box: 'bg-amber-500/10 border-amber-500/25',
+    badge: 'bg-amber-500/20 text-[#FBBF24]',
+    label: 'text-[#F59E0B]',
   },
   caution: {
-    box: 'bg-orange-50/70 dark:bg-orange-950/30 border-orange-200/80 dark:border-orange-900/60',
-    badge: 'bg-orange-100 dark:bg-orange-900/60 text-orange-800 dark:text-orange-200',
-    label: 'text-orange-700 dark:text-orange-300',
+    box: 'bg-orange-500/10 border-orange-500/25',
+    badge: 'bg-orange-500/20 text-orange-300',
+    label: 'text-orange-300',
   },
   very_high_risk: {
-    box: 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200/80 dark:border-rose-900/60',
-    badge: 'bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200',
-    label: 'text-rose-700 dark:text-rose-300',
+    box: 'bg-rose-500/10 border-rose-500/25',
+    badge: 'bg-rose-500/20 text-rose-300',
+    label: 'text-rose-300',
   },
 }
 
@@ -66,7 +66,7 @@ export default async function DashboardPage() {
   const avatarUrl = (user.user_metadata?.avatar_url || user.user_metadata?.picture || null) as string | null
 
   return (
-    <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A]">
+    <div className="min-h-[100dvh] bg-[#0B0C10] text-white">
       <DashboardHeader
         sessionCount={typedSessions.length}
         isPremium={typedSessions.some((s) => s.is_premium)}
@@ -78,22 +78,23 @@ export default async function DashboardPage() {
         {/* 상단 요약 헤더 */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0F1C2E] dark:text-white tracking-tight">
+            <p className="text-xs font-bold text-[#F59E0B] mb-1">WORKSPACE</p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
               내 가맹검증
             </h1>
-            <p className="text-sm text-[#475569] dark:text-[#94A3B8] mt-1">
+            <p className="text-sm text-[#9CA3AF] mt-1">
               검토 중인 브랜드의 진행 상태와 계약 준비도 점수를 한눈에 확인하세요.
             </p>
           </div>
           {typedSessions.length > 0 && (
             <div className="flex items-center gap-3 text-xs font-semibold tabular-nums">
-              <div className="bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] rounded-xl px-3.5 py-2 flex items-center gap-2">
-                <span className="text-[#64748B] dark:text-[#94A3B8]">진행 중</span>
-                <span className="text-[#0F1C2E] dark:text-white text-sm font-bold">{inProgressCount}</span>
+              <div className="bg-[#13151C] border border-white/10 rounded-xl px-3.5 py-2 flex items-center gap-2">
+                <span className="text-[#9CA3AF]">진행 중</span>
+                <span className="text-white text-sm font-bold">{inProgressCount}</span>
               </div>
-              <div className="bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] rounded-xl px-3.5 py-2 flex items-center gap-2">
-                <span className="text-[#64748B] dark:text-[#94A3B8]">완료</span>
-                <span className="text-[#059669] dark:text-[#34D399] text-sm font-bold">{completedCount}</span>
+              <div className="bg-[#13151C] border border-white/10 rounded-xl px-3.5 py-2 flex items-center gap-2">
+                <span className="text-[#9CA3AF]">완료</span>
+                <span className="text-[#F59E0B] text-sm font-bold">{completedCount}</span>
               </div>
             </div>
           )}
@@ -105,37 +106,37 @@ export default async function DashboardPage() {
             {isAdmin && (
               <Link
                 href="/admin"
-                className="mb-5 bg-[#0F1C2E] dark:bg-[#16243A] text-white rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 hover:bg-[#1A2C47] transition-colors shadow-xs"
+                className="mb-5 bg-[#161822] border border-[#F59E0B]/30 text-white rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 hover:border-[#F59E0B]/60 transition-colors"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 bg-emerald-500/20 text-[#34D399] rounded-xl flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 bg-[#F59E0B]/15 text-[#F59E0B] rounded-xl flex items-center justify-center shrink-0">
                     <ShieldCheck size={20} />
                   </div>
                   <div className="min-w-0">
                     <h2 className="font-bold text-sm">관리자 대시보드</h2>
-                    <p className="text-slate-300 text-xs mt-0.5 truncate">
+                    <p className="text-[#9CA3AF] text-xs mt-0.5 truncate">
                       전체 사용자 세션과 시스템 현황을 확인합니다.
                     </p>
                   </div>
                 </div>
-                <ArrowRight size={18} className="text-slate-300 shrink-0" />
+                <ArrowRight size={18} className="text-[#F59E0B] shrink-0" />
               </Link>
             )}
 
             {typedSessions.length === 0 ? (
-              <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] p-8 sm:p-14 text-center">
-                <div className="w-14 h-14 bg-[#F1F4F8] dark:bg-[#182234] rounded-2xl flex items-center justify-center mx-auto mb-5 text-[#0F1C2E] dark:text-[#34D399]">
+              <div className="bg-[#13151C] rounded-2xl border border-white/10 p-8 sm:p-14 text-center">
+                <div className="w-14 h-14 bg-white/5 rounded-2xl flex items-center justify-center mx-auto mb-5 text-[#F59E0B]">
                   <FileText size={26} />
                 </div>
-                <h2 className="text-lg sm:text-xl font-bold text-[#0F1C2E] dark:text-white mb-2">
+                <h2 className="text-lg sm:text-xl font-bold text-white mb-2">
                   아직 검증한 브랜드가 없습니다
                 </h2>
-                <p className="text-sm text-[#475569] dark:text-[#94A3B8] mb-7 max-w-sm mx-auto break-keep">
+                <p className="text-sm text-[#9CA3AF] mb-7 max-w-sm mx-auto break-keep">
                   상담 중인 프랜차이즈 이름과 본사 정보만 입력하면 3분 빠른 진단부터 시작할 수 있습니다.
                 </p>
                 <Link
                   href="/session/new"
-                  className="inline-flex items-center gap-2 bg-[#0F1C2E] dark:bg-[#059669] text-white font-semibold px-6 py-3.5 rounded-xl hover:bg-[#1A2C47] dark:hover:bg-[#047857] transition-all active:scale-[0.98]"
+                  className="inline-flex items-center gap-2 bg-[#F59E0B] text-[#0B0C10] font-bold px-6 py-3.5 rounded-xl hover:bg-[#FBBF24] transition-all active:scale-[0.98]"
                 >
                   첫 번째 검증 시작하기
                   <ArrowRight size={17} />
@@ -143,7 +144,7 @@ export default async function DashboardPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                {typedSessions.map((session) => {
+                {typedSessions.map((session, index) => {
                   const reportData = Array.isArray(session.reports)
                     ? session.reports[0]?.report_data
                     : session.reports?.report_data
@@ -158,14 +159,19 @@ export default async function DashboardPage() {
                     <Link
                       key={session.id}
                       href={isCompleted ? `/session/${session.id}/report` : `/session/${session.id}`}
-                      className="block bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] p-5 sm:p-6 hover:border-[#059669]/50 dark:hover:border-emerald-500/40 hover:shadow-[0_12px_30px_-20px_rgba(15,28,46,0.22)] transition-all group"
+                      className="block bg-[#13151C] rounded-2xl border border-white/10 p-5 sm:p-6 hover:border-[#F59E0B]/50 transition-all group"
                     >
                       <div className="flex justify-between items-start gap-3 mb-4">
                         <div className="min-w-0 flex-1">
-                          <h3 className="text-lg sm:text-xl font-bold text-[#0F1C2E] dark:text-white group-hover:text-[#059669] dark:group-hover:text-[#34D399] transition-colors truncate">
-                            {session.brand.brand_name}
-                          </h3>
-                          <p className="text-sm text-[#64748B] dark:text-[#94A3B8] mt-0.5 truncate">
+                          <div className="flex items-center gap-2.5">
+                            <span className="text-sm font-black text-[#F59E0B] tabular-nums">
+                              {String(index + 1).padStart(2, '0')}
+                            </span>
+                            <h3 className="text-lg sm:text-xl font-bold text-white group-hover:text-[#F59E0B] transition-colors truncate">
+                              {session.brand.brand_name}
+                            </h3>
+                          </div>
+                          <p className="text-sm text-[#9CA3AF] mt-0.5 truncate pl-7">
                             {session.brand.hq_name}
                           </p>
                         </div>
@@ -173,8 +179,8 @@ export default async function DashboardPage() {
                           className={cn(
                             'text-xs font-semibold px-3 py-1 rounded-full border shrink-0',
                             isCompleted
-                              ? 'bg-[#ECFDF5] dark:bg-emerald-950/50 text-[#047857] dark:text-[#34D399] border-[#A7F3D0] dark:border-emerald-900'
-                              : 'bg-[#F1F4F8] dark:bg-[#182234] text-[#334155] dark:text-[#CBD5E1] border-[#E2E8F0] dark:border-[#293548]'
+                              ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/30'
+                              : 'bg-white/6 text-[#CBD5E1] border-white/12'
                           )}
                         >
                           {isCompleted ? '완료됨' : '진행 중'}
@@ -183,15 +189,15 @@ export default async function DashboardPage() {
 
                       {!isCompleted && (
                         <div className="mb-4">
-                          <div className="flex justify-between text-xs font-medium text-[#64748B] dark:text-[#94A3B8] mb-2">
+                          <div className="flex justify-between text-xs font-medium text-[#9CA3AF] mb-2">
                             <span>점검 진행률</span>
-                            <span className="tabular-nums font-semibold text-[#0F1C2E] dark:text-white">
+                            <span className="tabular-nums font-bold text-white">
                               {session.completion_pct}%
                             </span>
                           </div>
-                          <div className="w-full bg-[#E2E8F0] dark:bg-[#1E293B] rounded-full h-1.5 overflow-hidden">
+                          <div className="w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
                             <div
-                              className="bg-[#059669] h-1.5 rounded-full transition-all duration-500"
+                              className="bg-[#F59E0B] h-1.5 rounded-full transition-all duration-500"
                               style={{ width: `${session.completion_pct}%` }}
                             />
                           </div>
@@ -209,11 +215,9 @@ export default async function DashboardPage() {
                             <span className={cn('text-xs font-semibold block mb-1', tone.label)}>
                               {isCompleted ? '최종 검증 점수' : '중간 점검 점수'}
                             </span>
-                            <span className="text-2xl font-extrabold text-[#0F1C2E] dark:text-white leading-none tabular-nums">
+                            <span className="text-2xl font-extrabold text-white leading-none tabular-nums">
                               {score}
-                              <span className="text-sm font-medium text-[#64748B] dark:text-[#94A3B8] ml-0.5">
-                                점
-                              </span>
+                              <span className="text-sm font-medium text-[#9CA3AF] ml-0.5">점</span>
                             </span>
                           </div>
                           <span
@@ -227,12 +231,12 @@ export default async function DashboardPage() {
                         </div>
                       )}
 
-                      <div className="flex items-center justify-between pt-3 border-t border-[#F1F4F8] dark:border-[#1E293B]">
-                        <div className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                      <div className="flex items-center justify-between pt-3 border-t border-white/8">
+                        <div className="flex items-center gap-1.5 text-xs text-[#717784] tabular-nums">
                           <Clock size={13} />
                           {new Date(session.updated_at).toLocaleDateString('ko-KR')}
                         </div>
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F1C2E] dark:text-[#E2E8F0] group-hover:text-[#059669] dark:group-hover:text-[#34D399] transition-colors">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#CBD5E1] group-hover:text-[#F59E0B] transition-colors">
                           {isCompleted ? '리포트 보기' : '이어서 점검하기'}
                           <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
                         </span>
@@ -246,25 +250,25 @@ export default async function DashboardPage() {
             {/* 실사 자료실 배너 */}
             <Link
               href="/resources"
-              className="mt-5 block bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] p-5 sm:p-6 hover:border-[#059669]/50 dark:hover:border-emerald-500/40 transition-all group"
+              className="mt-5 block bg-[#13151C] rounded-2xl border border-white/10 p-5 sm:p-6 hover:border-[#F59E0B]/50 transition-all group"
             >
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="w-10 h-10 bg-[#ECFDF5] dark:bg-emerald-950/50 rounded-xl flex items-center justify-center text-[#059669] dark:text-[#34D399] shrink-0">
+                  <div className="w-10 h-10 bg-[#F59E0B]/12 rounded-xl flex items-center justify-center text-[#F59E0B] shrink-0">
                     <Compass size={20} />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="font-bold text-[#0F1C2E] dark:text-white text-sm sm:text-base group-hover:text-[#059669] dark:group-hover:text-[#34D399] transition-colors">
+                    <h3 className="font-bold text-white text-sm sm:text-base group-hover:text-[#F59E0B] transition-colors">
                       필수 실사 사이트 모음
                     </h3>
-                    <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#94A3B8] mt-0.5 break-keep">
+                    <p className="text-xs sm:text-sm text-[#9CA3AF] mt-0.5 break-keep">
                       공정위 정보공개서, 상권정보, 등기부등본, 건축물대장 바로가기
                     </p>
                   </div>
                 </div>
                 <ArrowRight
                   size={18}
-                  className="text-[#94A3B8] group-hover:text-[#059669] group-hover:translate-x-0.5 transition-all shrink-0"
+                  className="text-[#717784] group-hover:text-[#F59E0B] group-hover:translate-x-0.5 transition-all shrink-0"
                 />
               </div>
             </Link>
@@ -274,13 +278,13 @@ export default async function DashboardPage() {
           <aside className="w-full lg:w-[320px] shrink-0">
             <Suspense
               fallback={
-                <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-[#E2E8F0] dark:border-[#1E293B] space-y-4 animate-pulse">
-                  <div className="h-5 w-36 bg-[#E2E8F0] dark:bg-[#1E293B] rounded" />
-                  <div className="h-3 w-52 bg-[#F1F4F8] dark:bg-[#182234] rounded" />
+                <div className="bg-[#13151C] rounded-2xl p-6 border border-white/10 space-y-4 animate-pulse">
+                  <div className="h-5 w-36 bg-white/10 rounded" />
+                  <div className="h-3 w-52 bg-white/5 rounded" />
                   <div className="space-y-3 pt-2">
-                    <div className="h-12 bg-[#F1F4F8] dark:bg-[#182234] rounded-xl" />
-                    <div className="h-12 bg-[#F1F4F8] dark:bg-[#182234] rounded-xl" />
-                    <div className="h-12 bg-[#F1F4F8] dark:bg-[#182234] rounded-xl" />
+                    <div className="h-12 bg-white/5 rounded-xl" />
+                    <div className="h-12 bg-white/5 rounded-xl" />
+                    <div className="h-12 bg-white/5 rounded-xl" />
                   </div>
                 </div>
               }

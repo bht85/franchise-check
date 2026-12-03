@@ -24,9 +24,9 @@ export default function ShareButton({ shareUrl }: { shareUrl: string }) {
     <button
       type="button"
       onClick={handleShare}
-      className="flex-1 bg-white dark:bg-[#111827] border border-[#CBD5E1] dark:border-[#334155] text-[#0F1C2E] dark:text-white font-semibold py-3.5 rounded-xl hover:bg-[#F1F4F8] dark:hover:bg-[#182234] active:scale-[0.98] flex items-center justify-center gap-2 text-sm transition-all cursor-pointer"
+      className="flex-1 bg-[#13151C] border border-white/15 text-[#F8FAFC] font-semibold py-3.5 rounded-xl hover:bg-[#161820] hover:border-[#F59E0B]/40 active:scale-[0.98] flex items-center justify-center gap-2 text-sm transition-all cursor-pointer"
     >
-      {copied ? <Check size={16} className="text-[#059669]" /> : <Share2 size={16} />}
+      {copied ? <Check size={16} className="text-[#F59E0B]" /> : <Share2 size={16} />}
       {copied ? '공유 링크 복사됨' : '리포트 링크 공유'}
     </button>
   )

@@ -39,17 +39,19 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
   }
 
   const inputBase =
-    'w-full border border-[#CBD5E1] dark:border-[#334155] rounded-xl px-4 py-3 text-[#0F1C2E] dark:text-white bg-white dark:bg-[#0F172A] focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 focus:outline-none transition-all placeholder:text-[#94A3B8]'
+    'w-full border border-white/12 rounded-xl px-4 py-3 text-[#F8FAFC] bg-[#161820] focus:border-[#F59E0B] focus:ring-2 focus:ring-[#F59E0B]/20 focus:outline-none transition-all placeholder:text-[#6B7280]'
 
   return (
     <div className="space-y-5">
-      <div className="bg-white dark:bg-[#111827] p-6 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] space-y-5">
-        <p className="text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed">
-          여기에 창업 자금 정보를 미리 저장해 두면, 새 브랜드를 검증할 때 기본 답변으로 자동 입력됩니다.
-        </p>
+      <div className="bg-[#13151C] p-6 sm:p-7 rounded-2xl border border-white/10 space-y-5">
+        <div className="border-l-2 border-[#F59E0B] pl-3.5 py-0.5">
+          <p className="text-sm text-[#9CA3AF] leading-relaxed break-keep">
+            여기에 창업 자금 정보를 미리 저장해 두면, 새 브랜드를 검증할 때 기본 답변으로 자동 입력됩니다.
+          </p>
+        </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="pref-own-capital" className="block text-sm font-semibold text-[#0F1C2E] dark:text-white">
+          <label htmlFor="pref-own-capital" className="block text-sm font-semibold text-[#F8FAFC]">
             보유 자금 (만원)
           </label>
           <div className="relative">
@@ -69,14 +71,14 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
               }}
               className={`${inputBase} text-right pr-14 font-semibold tabular-nums`}
             />
-            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[#64748B] dark:text-[#94A3B8] font-medium">
+            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[#9CA3AF] font-medium">
               만원
             </span>
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="pref-use-loan" className="block text-sm font-semibold text-[#0F1C2E] dark:text-white">
+          <label htmlFor="pref-use-loan" className="block text-sm font-semibold text-[#F8FAFC]">
             대출 이용 여부
           </label>
           <select
@@ -92,7 +94,7 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="pref-monthly-loan" className="block text-sm font-semibold text-[#0F1C2E] dark:text-white">
+          <label htmlFor="pref-monthly-loan" className="block text-sm font-semibold text-[#F8FAFC]">
             월 대출 상환 가능액 (만원)
           </label>
           <div className="relative">
@@ -110,10 +112,10 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
                 const raw = e.target.value.replace(/[^0-9]/g, '')
                 handleChange('monthly_loan_payment', raw ? String(Number(raw) * 10000) : '')
               }}
-              className={`${inputBase} text-right pr-14 font-semibold tabular-nums disabled:bg-[#F1F4F8] dark:disabled:bg-[#182234] disabled:text-[#94A3B8]`}
+              className={`${inputBase} text-right pr-14 font-semibold tabular-nums disabled:bg-[#0F1117] disabled:text-[#6B7280] disabled:border-white/5`}
               disabled={preferences.use_loan === 'false'}
             />
-            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[#64748B] dark:text-[#94A3B8] font-medium">
+            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[#9CA3AF] font-medium">
               만원
             </span>
           </div>
@@ -124,8 +126,8 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
         <div
           className={`p-4 rounded-xl text-sm font-medium flex items-center gap-2 border ${
             status.type === 'success'
-              ? 'bg-[#ECFDF5] dark:bg-emerald-950/40 text-[#047857] dark:text-[#34D399] border-[#A7F3D0] dark:border-emerald-900'
-              : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900'
+              ? 'bg-[#F59E0B]/10 text-[#FBBF24] border-[#F59E0B]/30'
+              : 'bg-rose-500/10 text-rose-300 border-rose-500/30'
           }`}
         >
           {status.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
@@ -136,7 +138,7 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
       <button
         onClick={handleSave}
         disabled={isSaving}
-        className="w-full font-semibold py-3.5 rounded-xl transition-all active:scale-[0.98] text-base flex items-center justify-center gap-2 bg-[#0F1C2E] dark:bg-[#059669] text-white hover:bg-[#1A2C47] dark:hover:bg-[#047857] disabled:bg-[#CBD5E1] dark:disabled:bg-[#1E293B] disabled:text-[#64748B] cursor-pointer"
+        className="w-full font-bold py-3.5 rounded-xl transition-all active:scale-[0.98] text-base flex items-center justify-center gap-2 bg-[#F59E0B] text-[#0B0C10] hover:bg-[#FBBF24] disabled:bg-[#1E222D] disabled:text-[#6B7280] cursor-pointer"
       >
         <Save size={17} />
         {isSaving ? '저장 중...' : '내 정보 저장하기'}

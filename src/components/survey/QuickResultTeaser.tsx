@@ -33,11 +33,11 @@ export default function QuickResultTeaser({ questions, answers }: Props) {
 
   let tone = {
     isGood: false,
-    scoreText: 'text-rose-600 dark:text-rose-400',
-    boxBg: 'bg-rose-50/80 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900',
-    titleText: 'text-rose-900 dark:text-rose-200',
-    descText: 'text-rose-800/80 dark:text-rose-300/90',
-    iconColor: 'text-rose-600 dark:text-rose-400',
+    scoreText: 'text-rose-400',
+    boxBg: 'bg-rose-500/10 border-rose-500/25',
+    titleText: 'text-rose-200',
+    descText: 'text-rose-200/80',
+    iconColor: 'text-rose-400',
     message: '다수의 핵심 항목이 확인되지 않아 주의가 필요한 상태입니다.',
     subMessage:
       '구두로 안내받은 내용이 계약서에 없거나 예상치 못한 위약금 조건이 포함될 수 있습니다. 아래 정밀 점검으로 빠진 항목을 확인해 주세요.',
@@ -46,11 +46,11 @@ export default function QuickResultTeaser({ questions, answers }: Props) {
   if (score >= 80) {
     tone = {
       isGood: true,
-      scoreText: 'text-[#059669] dark:text-[#34D399]',
-      boxBg: 'bg-[#ECFDF5] dark:bg-emerald-950/40 border-[#A7F3D0] dark:border-emerald-900',
-      titleText: 'text-[#065F46] dark:text-emerald-200',
-      descText: 'text-[#047857] dark:text-emerald-300/90',
-      iconColor: 'text-[#059669] dark:text-[#34D399]',
+      scoreText: 'text-emerald-400',
+      boxBg: 'bg-emerald-500/10 border-emerald-500/25',
+      titleText: 'text-emerald-200',
+      descText: 'text-emerald-200/80',
+      iconColor: 'text-emerald-400',
       message: '기본적인 핵심 항목은 비교적 잘 확인하셨습니다.',
       subMessage:
         '다만 나머지 세부 항목에 숨은 비용이나 계약 조건 리스크가 있을 수 있습니다. 아래 카테고리로 정밀 점검을 마저 진행해 보세요.',
@@ -58,11 +58,11 @@ export default function QuickResultTeaser({ questions, answers }: Props) {
   } else if (score >= 50) {
     tone = {
       isGood: false,
-      scoreText: 'text-amber-600 dark:text-amber-400',
-      boxBg: 'bg-amber-50/80 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900',
-      titleText: 'text-amber-900 dark:text-amber-200',
-      descText: 'text-amber-800/80 dark:text-amber-300/90',
-      iconColor: 'text-amber-600 dark:text-amber-400',
+      scoreText: 'text-[#F59E0B]',
+      boxBg: 'bg-amber-500/10 border-amber-500/25',
+      titleText: 'text-amber-200',
+      descText: 'text-amber-100/80',
+      iconColor: 'text-[#F59E0B]',
       message: '일부 핵심 항목이 아직 확인되지 않았습니다.',
       subMessage:
         '확인하지 않고 넘어간 조항이 추후 추가 비용이나 분쟁으로 이어질 수 있습니다. 아래 카테고리에서 정밀 점검을 이어가세요.',
@@ -70,22 +70,18 @@ export default function QuickResultTeaser({ questions, answers }: Props) {
   }
 
   return (
-    <div className="bg-white dark:bg-[#111827] rounded-2xl p-5 sm:p-6 border border-[#E2E8F0] dark:border-[#1E293B]">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-        <div>
-          <span className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] block mb-0.5">
-            빠른 진단 결과
+    <div className="bg-[#13151C] rounded-2xl p-5 sm:p-6 border border-white/10">
+      <div className="mb-4">
+        <span className="text-xs font-bold text-[#F59E0B] block mb-1">빠른 진단 결과</span>
+        <h2 className="text-lg font-bold text-white break-keep">
+          현재 계약 준비도{' '}
+          <span className={`${tone.scoreText} text-2xl font-extrabold tabular-nums ml-1`}>
+            {score}점
           </span>
-          <h2 className="text-lg font-bold text-[#0F1C2E] dark:text-white break-keep">
-            현재 계약 준비도{' '}
-            <span className={`${tone.scoreText} text-2xl font-extrabold tabular-nums ml-1`}>
-              {score}점
-            </span>
-          </h2>
-        </div>
+        </h2>
       </div>
 
-      <p className="text-sm text-[#475569] dark:text-[#94A3B8] mb-4 break-keep">{tone.message}</p>
+      <p className="text-sm text-[#CBD5E1] mb-4 break-keep">{tone.message}</p>
 
       <div className={`${tone.boxBg} border rounded-xl p-4 flex gap-3 items-start mb-5`}>
         {tone.isGood ? (
@@ -101,7 +97,7 @@ export default function QuickResultTeaser({ questions, answers }: Props) {
         </div>
       </div>
 
-      <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#059669] dark:text-[#34D399]">
+      <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#F59E0B]">
         <ArrowDown size={14} />
         <span>아래 카테고리를 선택해 정밀 점검을 계속 진행하세요</span>
       </div>

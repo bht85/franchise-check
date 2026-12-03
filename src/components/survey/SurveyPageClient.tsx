@@ -153,10 +153,10 @@ export default function SurveyPageClient({
 
   if (!currentQuestion) {
     return (
-      <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A] flex items-center justify-center">
+      <div className="min-h-[100dvh] bg-[#0B0C10] flex items-center justify-center">
         <div className="text-center">
-          <div className="w-9 h-9 border-2 border-[#059669] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-sm text-[#475569] dark:text-[#94A3B8]">질문을 불러오는 중입니다...</p>
+          <div className="w-9 h-9 border-2 border-[#F59E0B] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-sm text-[#9CA3AF]">질문을 불러오는 중입니다...</p>
         </div>
       </div>
     )
@@ -164,11 +164,11 @@ export default function SurveyPageClient({
 
   if (isReportLoading) {
     return (
-      <div className="min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A] flex items-center justify-center px-4">
-        <div className="text-center bg-white dark:bg-[#111827] rounded-2xl p-8 sm:p-10 shadow-sm border border-[#E2E8F0] dark:border-[#1E293B] max-w-sm w-full">
-          <div className="w-10 h-10 border-2 border-[#059669] border-t-transparent rounded-full animate-spin mx-auto mb-5" />
-          <p className="text-lg font-bold text-[#0F1C2E] dark:text-white mb-1.5">리포트 생성 중</p>
-          <p className="text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed">
+      <div className="min-h-[100dvh] bg-[#0B0C10] flex items-center justify-center px-4">
+        <div className="text-center bg-[#13151C] rounded-2xl p-8 sm:p-10 border border-white/10 max-w-sm w-full">
+          <div className="w-10 h-10 border-2 border-[#F59E0B] border-t-transparent rounded-full animate-spin mx-auto mb-5" />
+          <p className="text-lg font-bold text-white mb-1.5">리포트 생성 중</p>
+          <p className="text-sm text-[#9CA3AF] leading-relaxed">
             입력하신 내용을 분석하고 있습니다...
           </p>
         </div>
@@ -177,27 +177,27 @@ export default function SurveyPageClient({
   }
 
   return (
-    <div className="flex flex-col min-h-[100dvh] bg-[#F7F8FA] dark:bg-[#0A0F1A]">
-      <header className="bg-white/95 dark:bg-[#0A0F1A]/95 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B] sticky top-0 z-30">
+    <div className="flex flex-col min-h-[100dvh] bg-[#0B0C10]">
+      <header className="bg-[#0B0C10]/92 backdrop-blur-md border-b border-white/10 sticky top-0 z-30">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <Link
             href={`/session/${sessionId}`}
-            className="text-sm font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F1C2E] dark:hover:text-white transition-colors flex items-center gap-1 shrink-0 min-h-[40px]"
+            className="text-sm font-medium text-[#9CA3AF] hover:text-white transition-colors flex items-center gap-1 shrink-0 min-h-[40px]"
           >
             <span>←</span>
             <span className="hidden sm:inline">카테고리 목록</span>
             <span className="sm:hidden">목록</span>
           </Link>
-          <span className="text-xs sm:text-sm font-bold text-[#0F1C2E] dark:text-white truncate text-center min-w-0">
+          <span className="text-xs sm:text-sm font-bold text-white truncate text-center min-w-0">
             {categoryInfo ? categoryInfo.label : progress.stepLabel}
           </span>
-          <span className="text-xs font-semibold text-[#059669] dark:text-[#34D399] shrink-0 tabular-nums">
-            {progress.current} / {progress.total}
+          <span className="text-xs font-bold text-[#F59E0B] shrink-0 tabular-nums">
+            {String(progress.current).padStart(2, '0')} / {String(progress.total).padStart(2, '0')}
           </span>
         </div>
-        <div className="h-1 bg-[#E2E8F0] dark:bg-[#1E293B]">
+        <div className="h-[2px] bg-white/10">
           <div
-            className="h-1 bg-[#059669] transition-all duration-300 ease-out"
+            className="h-[2px] bg-[#F59E0B] transition-all duration-300 ease-out"
             style={{ width: `${progress.percentage}%` }}
           />
         </div>
