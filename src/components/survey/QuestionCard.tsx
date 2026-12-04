@@ -276,11 +276,8 @@ export default function QuestionCard({
         />
       )}
 
-      <div
-        ref={scrollAreaRef}
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain flex items-start justify-center px-3.5 py-3 sm:px-6 sm:py-6 md:py-8"
-      >
-        <div className="relative w-full max-w-2xl">
+      <div className="flex-1 min-h-0 flex items-stretch sm:items-center justify-center px-3.5 py-3 sm:px-6 sm:py-6 overflow-hidden">
+        <div className="relative w-full max-w-2xl h-full sm:h-[min(620px,100%)]">
           {/* 데스크톱/태블릿 카드뉴스 스타일 좌우 화살표 */}
           {hasPrevious && (
             <button
@@ -301,7 +298,7 @@ export default function QuestionCard({
             <ChevronRight size={18} />
           </button>
 
-          {/* 카드뉴스 스타일 풀블리드 배경 카드 (좌우 스와이프 지원) */}
+          {/* 카드뉴스 스타일 고정 규격 풀블리드 배경 카드 (좌우 스와이프 지원) */}
           <div
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
@@ -317,7 +314,7 @@ export default function QuestionCard({
             }
             className={cn(
               slideDirection === 'prev' ? 'question-slide-prev' : 'question-slide-next',
-              'relative w-full rounded-2xl border border-white/10 bg-[#111319] overflow-hidden shadow-[0_30px_70px_-25px_rgba(0,0,0,0.85)]'
+              'relative w-full h-full rounded-2xl border border-white/10 bg-[#111319] overflow-hidden shadow-[0_30px_70px_-25px_rgba(0,0,0,0.85)]'
             )}
           >
           {/* 배경 에디토리얼 사진 + 다크 스크림 */}
@@ -334,158 +331,167 @@ export default function QuestionCard({
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(13,15,20,0.95) 0%, rgba(13,15,20,0.88) 48%, rgba(13,15,20,0.74) 100%)',
+                  'linear-gradient(180deg, rgba(13,15,20,0.95) 0%, rgba(13,15,20,0.84) 50%, rgba(13,15,20,0.72) 100%)',
               }}
             />
           </div>
 
-          <div className="relative z-10 p-4 sm:p-8">
-            {/* 카드뉴스형 인덱스 번호 + 카테고리 라벨 (한 줄 컴팩트) */}
-            <div className="flex items-baseline justify-between gap-2 mb-2.5 sm:mb-5">
-              <div className="flex items-baseline shrink-0">
-                <span className="text-2xl sm:text-3xl font-black text-[#F59E0B] tabular-nums tracking-tight leading-none">
-                  {String(progress.current).padStart(2, '0')}
-                </span>
-                <span className="text-xs font-medium text-[#717784] tabular-nums ml-1">
-                  / {String(progress.total).padStart(2, '0')}
-                </span>
+          <div
+            ref={scrollAreaRef}
+            className="relative z-10 h-full overflow-y-auto overscroll-contain flex flex-col justify-between gap-4 p-4 sm:p-8"
+          >
+            {/* 상단 고정 영역: 번호 + 질문 + 선택/입력 */}
+            <div className="shrink-0">
+              {/* 카드뉴스형 인덱스 번호 + 카테고리 라벨 (한 줄 컴팩트) */}
+              <div className="flex items-baseline justify-between gap-2 mb-2.5 sm:mb-5">
+                <div className="flex items-baseline shrink-0">
+                  <span className="text-2xl sm:text-3xl font-black text-[#F59E0B] tabular-nums tracking-tight leading-none">
+                    {String(progress.current).padStart(2, '0')}
+                  </span>
+                  <span className="text-xs font-medium text-[#717784] tabular-nums ml-1">
+                    / {String(progress.total).padStart(2, '0')}
+                  </span>
+                </div>
+                <p className="text-[11px] sm:text-xs font-medium text-[#9CA3AF] truncate">
+                  {progress.stepLabel} · {visual.focusLabel}
+                </p>
               </div>
-              <p className="text-[11px] sm:text-xs font-medium text-[#9CA3AF] truncate">
-                {progress.stepLabel} · {visual.focusLabel}
+
+              {/* 키워드 강조 헤드라인 */}
+              <h2 className="text-lg sm:text-[26px] font-extrabold text-white leading-[1.35] tracking-tight mb-3.5 sm:mb-5 break-keep">
+                {lines.map((line, i) => (
+                  <span
+                    key={i}
+                    className={
+                      i > 0
+                        ? 'block text-xs sm:text-base font-medium text-[#9CA3AF] mt-1.5 sm:mt-2 leading-relaxed'
+                        : ''
+                    }
+                  >
+                    {i === 0 ? renderHighlightedText(line, visual.highlightKeyword) : line}
+                  </span>
+                ))}
+              </h2>
+
+              {/* 입력 / 선택 영역 */}
+              <div className="mb-2.5">
+                {question.answer_type === 'amount' && (
+                  <AmountField value={localValue} onChange={handleValueChange} />
+                )}
+                {question.answer_type === 'select' && (
+                  <div className="space-y-2 sm:space-y-2.5">
+                    {question.options?.map((opt) => (
+                      <SelectableCard
+                        key={opt.option_key}
+                        option_key={opt.option_key}
+                        option_text={opt.option_text}
+                        selected={localValue === opt.option_key}
+                        onClick={() => handleSelectChange(opt.option_key)}
+                      />
+                    ))}
+                  </div>
+                )}
+                {question.answer_type === 'text' && (
+                  <div className="bg-[#161820]/85 backdrop-blur-sm border border-white/12 focus-within:border-[#F59E0B] focus-within:ring-1 focus-within:ring-[#F59E0B]/30 rounded-xl px-4 py-3 sm:px-5 sm:py-4 transition-all">
+                    <input
+                      type="text"
+                      className="w-full text-base sm:text-xl font-semibold text-white bg-transparent border-0 outline-none placeholder:text-white/30"
+                      placeholder="금액, 비율 또는 내용을 자유롭게 적어주세요"
+                      value={localValue}
+                      onChange={(e) => handleValueChange(e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <p className="text-[11px] sm:text-xs text-[#8E95A2]">
+                모르시면 비워두고 다음으로 넘기시면 미확인 목록에 자동 정리됩니다.
               </p>
             </div>
 
-            {/* 키워드 강조 헤드라인 */}
-            <h2 className="text-lg sm:text-[26px] font-extrabold text-white leading-[1.35] tracking-tight mb-3.5 sm:mb-5 break-keep">
-              {lines.map((line, i) => (
-                <span
-                  key={i}
-                  className={
-                    i > 0
-                      ? 'block text-xs sm:text-base font-medium text-[#9CA3AF] mt-1.5 sm:mt-2 leading-relaxed'
-                      : ''
-                  }
-                >
-                  {i === 0 ? renderHighlightedText(line, visual.highlightKeyword) : line}
-                </span>
-              ))}
-            </h2>
-
-            {/* 입력 / 선택 영역 */}
-            <div className="mb-3">
-              {question.answer_type === 'amount' && (
-                <AmountField value={localValue} onChange={handleValueChange} />
-              )}
-              {question.answer_type === 'select' && (
-                <div className="space-y-2 sm:space-y-2.5">
-                  {question.options?.map((opt) => (
-                    <SelectableCard
-                      key={opt.option_key}
-                      option_key={opt.option_key}
-                      option_text={opt.option_text}
-                      selected={localValue === opt.option_key}
-                      onClick={() => handleSelectChange(opt.option_key)}
-                    />
-                  ))}
+            {/* 하단 고정 영역: 안내 카드 + 페이지네이션 점 + 스와이프 힌트 */}
+            <div className="mt-auto shrink-0">
+              {/* 핵심 안내 + 접이식 상세 설명 */}
+              <div className="bg-[#14161D]/88 backdrop-blur-md border border-white/10 rounded-xl overflow-hidden">
+                <div className="p-3 sm:p-4">
+                  <div className="border-l-2 border-[#F59E0B] pl-3">
+                    <p className="text-[11px] font-bold text-[#F59E0B] mb-0.5">이 답변이 결정하는 것</p>
+                    <p className="text-xs sm:text-sm text-[#F1F5F9] leading-relaxed break-keep">
+                      {visual.meaningHint}
+                    </p>
+                  </div>
                 </div>
-              )}
-              {question.answer_type === 'text' && (
-                <div className="bg-[#161820]/85 backdrop-blur-sm border border-white/12 focus-within:border-[#F59E0B] focus-within:ring-1 focus-within:ring-[#F59E0B]/30 rounded-xl px-4 py-3 sm:px-5 sm:py-4 transition-all">
-                  <input
-                    type="text"
-                    className="w-full text-base sm:text-xl font-semibold text-white bg-transparent border-0 outline-none placeholder:text-white/30"
-                    placeholder="금액, 비율 또는 내용을 자유롭게 적어주세요"
-                    value={localValue}
-                    onChange={(e) => handleValueChange(e.target.value)}
-                  />
-                </div>
-              )}
-            </div>
 
-            <p className="text-[11px] sm:text-xs text-[#8E95A2] mb-3.5 sm:mb-5">
-              모르시면 비워두고 다음으로 넘기시면 미확인 목록에 자동 정리됩니다.
-            </p>
+                {(question.description || CONTEXTUAL_LINKS[question.question_key]) && (
+                  <div className="border-t border-white/8">
+                    <button
+                      type="button"
+                      onClick={() => setShowWhy((prev) => !prev)}
+                      className="w-full px-3 py-2.5 sm:px-4 flex items-center justify-between text-xs font-semibold text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
+                    >
+                      <span>왜 확인해야 하나요?</span>
+                      <ChevronDown
+                        size={15}
+                        className={cn(
+                          'text-[#F59E0B] transition-transform duration-200',
+                          showWhy && 'rotate-180'
+                        )}
+                      />
+                    </button>
 
-            {/* 핵심 안내 + 접이식 상세 설명 */}
-            <div className="bg-[#14161D]/88 backdrop-blur-md border border-white/10 rounded-xl overflow-hidden">
-              <div className="p-3 sm:p-4">
-                <div className="border-l-2 border-[#F59E0B] pl-3">
-                  <p className="text-[11px] font-bold text-[#F59E0B] mb-0.5">이 답변이 결정하는 것</p>
-                  <p className="text-xs sm:text-sm text-[#F1F5F9] leading-relaxed break-keep">
-                    {visual.meaningHint}
-                  </p>
-                </div>
+                    {showWhy && (
+                      <div className="px-3 pb-3 sm:px-4 sm:pb-4 space-y-3 border-t border-white/5 pt-2.5">
+                        {question.description && (
+                          <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed break-keep border-l-2 border-white/25 pl-3">
+                            {question.description}
+                          </p>
+                        )}
+                        {CONTEXTUAL_LINKS[question.question_key] && (
+                          <a
+                            href={CONTEXTUAL_LINKS[question.question_key].url}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="flex items-center justify-between bg-[#0B0C10]/70 hover:bg-[#1B1E28] border border-white/12 hover:border-[#F59E0B]/45 px-3.5 py-2.5 rounded-lg transition-all"
+                          >
+                            <div>
+                              <span className="text-[10px] font-semibold text-[#F59E0B] block">
+                                공식 확인처 바로가기
+                              </span>
+                              <span className="text-xs font-semibold text-white">
+                                {CONTEXTUAL_LINKS[question.question_key].title}
+                              </span>
+                            </div>
+                            <ExternalLink size={14} className="text-[#F59E0B] shrink-0" />
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {(question.description || CONTEXTUAL_LINKS[question.question_key]) && (
-                <div className="border-t border-white/8">
-                  <button
-                    type="button"
-                    onClick={() => setShowWhy((prev) => !prev)}
-                    className="w-full px-3 py-2.5 sm:px-4 flex items-center justify-between text-xs font-semibold text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
-                  >
-                    <span>왜 확인해야 하나요?</span>
-                    <ChevronDown
-                      size={15}
-                      className={cn(
-                        'text-[#F59E0B] transition-transform duration-200',
-                        showWhy && 'rotate-180'
-                      )}
-                    />
-                  </button>
-
-                  {showWhy && (
-                    <div className="px-3 pb-3 sm:px-4 sm:pb-4 space-y-3 border-t border-white/5 pt-2.5">
-                      {question.description && (
-                        <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed break-keep border-l-2 border-white/25 pl-3">
-                          {question.description}
-                        </p>
-                      )}
-                      {CONTEXTUAL_LINKS[question.question_key] && (
-                        <a
-                          href={CONTEXTUAL_LINKS[question.question_key].url}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          className="flex items-center justify-between bg-[#0B0C10]/70 hover:bg-[#1B1E28] border border-white/12 hover:border-[#F59E0B]/45 px-3.5 py-2.5 rounded-lg transition-all"
-                        >
-                          <div>
-                            <span className="text-[10px] font-semibold text-[#F59E0B] block">
-                              공식 확인처 바로가기
-                            </span>
-                            <span className="text-xs font-semibold text-white">
-                              {CONTEXTUAL_LINKS[question.question_key].title}
-                            </span>
-                          </div>
-                          <ExternalLink size={14} className="text-[#F59E0B] shrink-0" />
-                        </a>
-                      )}
-                    </div>
-                  )}
+              {/* 하단 슬라이드 페이지네이션 인디케이터 */}
+              {progress.total <= 18 && (
+                <div className="flex items-center justify-center gap-1.5 mt-3.5 sm:mt-4" aria-hidden="true">
+                  {Array.from({ length: progress.total }).map((_, idx) => {
+                    const isCurrent = idx + 1 === progress.current
+                    return (
+                      <span
+                        key={idx}
+                        className={cn(
+                          'h-1.5 rounded-full transition-all',
+                          isCurrent ? 'w-5 bg-[#F59E0B]' : 'w-1.5 bg-white/20'
+                        )}
+                      />
+                    )
+                  })}
                 </div>
               )}
+
+              <p className="sm:hidden text-center text-[11px] text-[#717784] mt-2 pb-0.5 select-none">
+                ← 카드를 좌우로 밀어 넘기세요 →
+              </p>
             </div>
-
-            {/* 하단 슬라이드 페이지네이션 인디케이터 */}
-            {progress.total <= 18 && (
-              <div className="flex items-center justify-center gap-1.5 mt-3.5 sm:mt-5" aria-hidden="true">
-                {Array.from({ length: progress.total }).map((_, idx) => {
-                  const isCurrent = idx + 1 === progress.current
-                  return (
-                    <span
-                      key={idx}
-                      className={cn(
-                        'h-1.5 rounded-full transition-all',
-                        isCurrent ? 'w-5 bg-[#F59E0B]' : 'w-1.5 bg-white/20'
-                      )}
-                    />
-                  )
-                })}
-              </div>
-            )}
-
-            <p className="sm:hidden text-center text-[11px] text-[#717784] mt-2.5 pb-1 select-none">
-              ← 카드를 좌우로 밀어 넘기세요 →
-            </p>
           </div>
           </div>
         </div>
