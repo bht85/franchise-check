@@ -7,10 +7,20 @@ import { Upload, CheckCircle2, Loader2, Info, ShieldCheck, ArrowLeft, ArrowRight
 import { cn } from '@/lib/utils'
 import type { DocumentType } from '@/types'
 
+interface UploadedDoc {
+  documentId: string
+  docType: DocumentType
+  filename: string
+  status: 'uploaded' | 'analyzing' | 'done' | 'error'
+  extractionCount?: number
+  errorMessage?: string
+}
+
 interface Props {
   sessionId: string
   remainingCount?: number
   expiryDate?: string
+  initialUploads?: UploadedDoc[]
 }
 
 const DOC_TYPES: { type: DocumentType; label: string; desc: string; important: boolean }[] = [
@@ -21,22 +31,14 @@ const DOC_TYPES: { type: DocumentType; label: string; desc: string; important: b
   { type: 'hq_material', label: '본사 제공 자료', desc: '기타 상담 자료나 제안서', important: false },
 ]
 
-interface UploadedDoc {
-  documentId: string
-  docType: DocumentType
-  filename: string
-  status: 'uploaded' | 'analyzing' | 'done' | 'error'
-  extractionCount?: number
-  errorMessage?: string
-}
-
 export default function DocumentUploadClient({
   sessionId,
   remainingCount = 5,
   expiryDate = '결제일로부터 7일',
+  initialUploads = [],
 }: Props) {
   const router = useRouter()
-  const [uploads, setUploads] = useState<UploadedDoc[]>([])
+  const [uploads, setUploads] = useState<UploadedDoc[]>(initialUploads)
   const [isCalculating, setIsCalculating] = useState(false)
 
   const handleFileSelect = async (docType: DocumentType, file: File) => {

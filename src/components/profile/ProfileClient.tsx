@@ -79,17 +79,24 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
 
         <div className="space-y-1.5">
           <label htmlFor="pref-use-loan" className="block text-sm font-semibold text-[#F8FAFC]">
-            대출 이용 여부
+            대출 이용 계획
           </label>
           <select
             id="pref-use-loan"
-            value={preferences.use_loan || ''}
+            value={
+              preferences.use_loan === 'true'
+                ? 'partial'
+                : preferences.use_loan === 'false'
+                ? 'no'
+                : preferences.use_loan || ''
+            }
             onChange={(e) => handleChange('use_loan', e.target.value)}
             className={`${inputBase} text-sm font-medium`}
           >
             <option value="">선택 안 함</option>
-            <option value="true">대출 이용할 예정</option>
-            <option value="false">대출 없이 진행</option>
+            <option value="no">대출 없이 자기자본만 사용</option>
+            <option value="partial">일부 대출 예정 (초기비용 30% 이하)</option>
+            <option value="major">상당 부분 대출 예정 (초기비용 30% 초과)</option>
           </select>
         </div>
 
@@ -113,7 +120,7 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
                 handleChange('monthly_loan_payment', raw ? String(Number(raw) * 10000) : '')
               }}
               className={`${inputBase} text-right pr-14 font-semibold tabular-nums disabled:bg-[#0F1117] disabled:text-[#6B7280] disabled:border-white/5`}
-              disabled={preferences.use_loan === 'false'}
+              disabled={preferences.use_loan === 'false' || preferences.use_loan === 'no'}
             />
             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[#9CA3AF] font-medium">
               만원

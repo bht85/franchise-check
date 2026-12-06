@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import Link from 'next/link'
-import { ArrowRight, Clock, FileText, ShieldCheck, Compass } from 'lucide-react'
+import { ArrowRight, Clock, FileText, ShieldCheck, Compass, Layers } from 'lucide-react'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import { cn } from '@/lib/utils'
 import type { BrandSession, Brand, ReportData, ScoreLevel } from '@/types'
@@ -144,6 +144,134 @@ export default async function DashboardPage() {
               </div>
             ) : (
               <div className="space-y-4">
+                {/* 2개 이상 브랜드 검토 시: 나란히 비교 매트릭스 */}
+                {typedSessions.length >= 2 ? (
+                  <section className="bg-[#13151C] rounded-2xl border border-[#F59E0B]/30 p-5 sm:p-6 mb-5">
+                    <div className="flex items-center justify-between gap-3 mb-4">
+                      <div className="flex items-center gap-2">
+                        <Layers size={17} className="text-[#F59E0B]" />
+                        <h2 className="text-sm sm:text-base font-bold text-white">
+                          후보 브랜드 핵심 지표 비교
+                        </h2>
+                      </div>
+                      <Link
+                        href="/pricing"
+                        className="text-xs font-semibold text-[#F59E0B] hover:text-[#FBBF24]"
+                      >
+                        + 비교 브랜드 추가
+                      </Link>
+                    </div>
+                    <div className="overflow-x-auto -mx-2 px-2">
+                      <table className="w-full text-xs sm:text-sm text-left min-w-[440px]">
+                        <thead>
+                          <tr className="border-b border-white/10 text-[#9CA3AF]">
+                            <th className="py-2.5 pr-3 font-medium">비교 항목</th>
+                            {typedSessions.slice(0, 4).map((s) => (
+                              <th key={s.id} className="py-2.5 px-2.5 font-bold text-white">
+                                <Link
+                                  href={
+                                    s.status === 'completed'
+                                      ? `/session/${s.id}/report`
+                                      : `/session/${s.id}`
+                                  }
+                                  className="hover:text-[#F59E0B] transition-colors inline-flex items-center gap-1"
+                                >
+                                  <span className="truncate max-w-[96px]">{s.brand.brand_name}</span>
+                                  {s.is_premium && (
+                                    <span className="text-[9px] bg-[#F59E0B]/20 text-[#F59E0B] px-1 py-0.5 rounded font-extrabold">
+                                      PRO
+                                    </span>
+                                  )}
+                                </Link>
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/8 tabular-nums">
+                          <tr>
+                            <td className="py-2.5 pr-3 text-[#9CA3AF]">계약 준비도</td>
+                            {typedSessions.slice(0, 4).map((s) => {
+                              const rd = Array.isArray(s.reports)
+                                ? s.reports[0]?.report_data
+                                : s.reports?.report_data
+                              const sc = rd?.risk_result?.readiness_score
+                              return (
+                                <td key={s.id} className="py-2.5 px-2.5 font-extrabold text-[#F59E0B]">
+                                  {sc !== undefined ? `${sc}점` : `${s.completion_pct}% 진행`}
+                                </td>
+                              )
+                            })}
+                          </tr>
+                          <tr>
+                            <td className="py-2.5 pr-3 text-[#9CA3AF]">정보 확인도</td>
+                            {typedSessions.slice(0, 4).map((s) => {
+                              const rd = Array.isArray(s.reports)
+                                ? s.reports[0]?.report_data
+                                : s.reports?.report_data
+                              const sc = rd?.risk_result?.info_check_score
+                              return (
+                                <td key={s.id} className="py-2.5 px-2.5 font-semibold text-[#F8FAFC]">
+                                  {sc !== undefined ? `${sc}점` : '-'}
+                                </td>
+                              )
+                            })}
+                          </tr>
+                          <tr>
+                            <td className="py-2.5 pr-3 text-[#9CA3AF]">계약조건 확인</td>
+                            {typedSessions.slice(0, 4).map((s) => {
+                              const rd = Array.isArray(s.reports)
+                                ? s.reports[0]?.report_data
+                                : s.reports?.report_data
+                              const sc = rd?.risk_result?.contract_check_score
+                              return (
+                                <td key={s.id} className="py-2.5 px-2.5 font-semibold text-[#F8FAFC]">
+                                  {sc !== undefined ? `${sc}점` : '-'}
+                                </td>
+                              )
+                            })}
+                          </tr>
+                          <tr>
+                            <td className="py-2.5 pr-3 text-[#9CA3AF]">즉시 확인 위험</td>
+                            {typedSessions.slice(0, 4).map((s) => {
+                              const rd = Array.isArray(s.reports)
+                                ? s.reports[0]?.report_data
+                                : s.reports?.report_data
+                              const flags = rd?.flags ?? rd?.top_issues ?? []
+                              const crit = flags.filter((f) => f.severity === 'critical').length
+                              return (
+                                <td
+                                  key={s.id}
+                                  className={cn(
+                                    'py-2.5 px-2.5 font-bold',
+                                    crit > 0 ? 'text-rose-400' : 'text-emerald-400'
+                                  )}
+                                >
+                                  {rd ? `${crit}건` : '-'}
+                                </td>
+                              )
+                            })}
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                ) : (
+                  <div className="bg-[#161820] rounded-2xl border border-white/10 p-4 sm:p-5 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Layers size={18} className="text-[#F59E0B] shrink-0" />
+                      <p className="text-xs sm:text-sm text-[#CBD5E1] break-keep">
+                        비교 중인 다른 브랜드도 등록하면 이곳에 <strong className="text-white">브랜드별 나란히 비교 표</strong>가 생성됩니다.
+                      </p>
+                    </div>
+                    <Link
+                      href="/pricing"
+                      className="text-xs font-bold text-[#F59E0B] hover:text-[#FBBF24] shrink-0"
+                    >
+                      3브랜드 패스 →
+                    </Link>
+                  </div>
+                )}
+
                 {typedSessions.map((session, index) => {
                   const reportData = Array.isArray(session.reports)
                     ? session.reports[0]?.report_data

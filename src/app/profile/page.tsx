@@ -23,15 +23,19 @@ export default async function ProfilePage() {
     .select('id, is_premium')
     .eq('user_id', user.id)
 
+  const prefs = (profile?.preferences as Record<string, string | number> | null) ?? {}
+  const extraCredits = Number(prefs.extra_session_credits ?? 0)
+  const premiumCredits = Number(prefs.premium_credits ?? 0)
+
   const sessionCount = sessions?.length || 0
-  const isPremium = sessions?.some((s) => s.is_premium) || false
+  const isPremium = sessions?.some((s) => s.is_premium) || premiumCredits > 0
 
   const isKakao =
     user.app_metadata?.provider === 'kakao' ||
     user.identities?.some((id) => id.provider === 'kakao')
   const name = user.user_metadata?.full_name || user.user_metadata?.name || '카카오 사용자'
   const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture
-  const basicRemaining = Math.max(1 - sessionCount, 0)
+  const basicRemaining = Math.max(1 - sessionCount, 0) + extraCredits
 
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
@@ -135,7 +139,11 @@ export default async function ProfilePage() {
                 <div className="text-xs text-[#F59E0B] font-medium tabular-nums">
                   1회 5,000원
                 </div>
-                {isPremium ? (
+                {premiumCredits > 0 ? (
+                  <span className="text-sm font-bold text-[#F59E0B] tabular-nums">
+                    잔여 {premiumCredits}회
+                  </span>
+                ) : isPremium ? (
                   <span className="text-sm font-bold text-[#F59E0B]">활성화됨</span>
                 ) : (
                   <Link

@@ -7,14 +7,12 @@ import type {
   FollowupQuestion,
   FinalVerdict,
   Brand,
-  RiskFlagType,
-  RiskSeverity,
 } from '@/types'
 import { formatKRW } from '@/types'
-import { nanoid } from 'nanoid'
+import { parseKoreanAmountToWon } from '@/lib/document-parser/extractor'
 
 // ============================================================
-// 리스크 계산 엔진
+// 리스크 계산 엔진 (설문 + AI 문서 추출 20개 필드 통합 교차 검증)
 // ============================================================
 
 export interface UserSituation {
@@ -30,8 +28,8 @@ export interface UserSituation {
 export interface RiskEngineInput {
   sessionId: string
   questions: Question[]
-  answers: Record<string, QuestionAnswer>         // question_id → answer
-  answersByKey: Record<string, QuestionAnswer>    // question_key → answer
+  answers: Record<string, QuestionAnswer>
+  answersByKey: Record<string, QuestionAnswer>
   extractions: DocumentExtraction[]
   brand: Brand
   userSituation: UserSituation
@@ -41,10 +39,10 @@ export interface RiskEngineOutput {
   result: Omit<RiskResult, 'id' | 'calculated_at'>
   flags: Omit<RiskFlag, 'id' | 'created_at'>[]
   followupQuestions: Omit<FollowupQuestion, 'id' | 'created_at'>[]
+  negotiationMessage: string
   verdict: FinalVerdict
 }
 
-// 헬퍼: 질문 키로 답변 값 가져오기
 function getAnswerValue(
   answersByKey: Record<string, QuestionAnswer>,
   key: string
@@ -59,33 +57,51 @@ function getAnswerState(
   return answersByKey[key]?.answer_state ?? 'not_checked'
 }
 
-// 헬퍼: 문서 추출값 가져오기
 function getExtraction(
   extractions: DocumentExtraction[],
   field: string
 ): DocumentExtraction | undefined {
-  return extractions.find((e) => e.field_key === field && e.confidence !== 'not_found')
+  return extractions.find(
+    (e) =>
+      e.field_key === field &&
+      e.confidence !== 'not_found' &&
+      Boolean(e.extracted_value && e.extracted_value.trim())
+  )
 }
 
-// 헬퍼: 금액 비교 (차이 비율)
 function pctDiff(a: number, b: number): number {
   if (b === 0) return 0
   return Math.abs((a - b) / b)
 }
 
-// ──────────────────────────────────────────────────────────
+function resolveCostAmount(
+  answersByKey: Record<string, QuestionAnswer>,
+  extractions: DocumentExtraction[],
+  answerKey: string,
+  extractionField: string
+): number {
+  const fromSurvey = Number(getAnswerValue(answersByKey, answerKey) ?? 0)
+  if (fromSurvey > 0) return fromSurvey
+  const ext = getExtraction(extractions, extractionField)
+  return parseKoreanAmountToWon(ext?.extracted_value) ?? 0
+}
+
+function isZeroOrExemptText(val: string | null | undefined): boolean {
+  if (!val) return true
+  const t = val.replace(/\s+/g, '')
+  return /없음|면제|무료|부과하지않|해당없음|^0원?$|^0만원?$/.test(t)
+}
 
 export class RiskEngine {
   calculate(input: RiskEngineInput): RiskEngineOutput {
     const flags = this.detectAll(input)
     const result = this.calcScores(input, flags)
     const followupQuestions = this.generateFollowupQuestions(flags, input)
+    const negotiationMessage = this.generateNegotiationMessage(flags, input)
     const verdict = this.determineVerdict(result, flags)
 
-    return { result, flags, followupQuestions, verdict }
+    return { result, flags, followupQuestions, negotiationMessage, verdict }
   }
-
-  // ── 점수 계산 ──────────────────────────────────────────
 
   private calcScores(
     input: RiskEngineInput,
@@ -104,22 +120,23 @@ export class RiskEngine {
     }
   }
 
-  /** 계약 준비도: 핵심 항목 확인 여부 종합 */
   private calcReadiness(
     input: RiskEngineInput,
     flags: Omit<RiskFlag, 'id' | 'created_at'>[]
   ): number {
     const criticalFlags = flags.filter((f) => f.severity === 'critical').length
     const warningFlags = flags.filter((f) => f.severity === 'warning').length
-    
-    let score = this.calcInfoCheck(input) // 정보 확인도를 기본 점수로 시작
-    
-    score -= criticalFlags * 20
-    score -= warningFlags * 8
+
+    let score = this.calcInfoCheck(input)
+    // 문서 추출을 통해 핵심 조항이 보완된 경우 가산점 반영
+    const confirmedDocs = input.extractions.filter((e) => e.confidence === 'confirmed').length
+    if (confirmedDocs >= 5) score = Math.min(100, score + 10)
+
+    score -= criticalFlags * 18
+    score -= warningFlags * 7
     return Math.max(0, Math.min(100, score))
   }
 
-  /** 정보 확인도: answered/total 비율 */
   private calcInfoCheck(input: RiskEngineInput): number {
     const { questions, answersByKey } = input
     if (questions.length === 0) return 0
@@ -132,25 +149,23 @@ export class RiskEngine {
       if (state === 'confirmed') {
         confirmedWeight += q.risk_weight
       } else if (state === 'unknown') {
-        confirmedWeight += q.risk_weight * 0.3  // 모름은 30% 인정
+        confirmedWeight += q.risk_weight * 0.3
       }
     }
     if (totalWeight === 0) return 0
     return Math.round((confirmedWeight / totalWeight) * 100)
   }
 
-  /** 재무 부담도: 높을수록 위험 */
   private calcFinancialBurden(input: RiskEngineInput): number {
-    const { userSituation, answersByKey } = input
+    const { userSituation, answersByKey, extractions } = input
     let burden = 0
 
-    // 자기자본 대비 투자비 비율
     const ownCapital = userSituation.own_capital ?? 0
-    const interiorCost = Number(getAnswerValue(answersByKey, 'interior_cost_confirmed') ?? 0)
-    const franchiseFee = Number(getAnswerValue(answersByKey, 'franchise_fee_confirmed') ?? 0)
-    const equipment = Number(getAnswerValue(answersByKey, 'equipment_cost_confirmed') ?? 0)
-    const deposit = Number(getAnswerValue(answersByKey, 'deposit_confirmed') ?? 0)
-    const inventory = Number(getAnswerValue(answersByKey, 'initial_inventory_cost') ?? 0)
+    const interiorCost = resolveCostAmount(answersByKey, extractions, 'interior_cost_confirmed', 'interior_cost')
+    const franchiseFee = resolveCostAmount(answersByKey, extractions, 'franchise_fee_confirmed', 'franchise_fee')
+    const equipment = resolveCostAmount(answersByKey, extractions, 'equipment_cost_confirmed', 'equipment_cost')
+    const deposit = resolveCostAmount(answersByKey, extractions, 'deposit_confirmed', 'deposit')
+    const inventory = resolveCostAmount(answersByKey, extractions, 'initial_inventory_cost', 'initial_inventory')
     const operatingFund = Number(getAnswerValue(answersByKey, 'initial_operating_fund') ?? 0)
 
     const totalInvestment = interiorCost + franchiseFee + equipment + deposit + inventory
@@ -158,36 +173,32 @@ export class RiskEngine {
 
     if (ownCapital > 0 && totalNeeded > 0) {
       const ratio = totalNeeded / ownCapital
-      if (ratio > 2.0) burden += 40       // 자기자본 2배 초과
-      else if (ratio > 1.5) burden += 25  // 1.5배 초과
-      else if (ratio > 1.0) burden += 15  // 자기자본 초과
+      if (ratio > 2.0) burden += 40
+      else if (ratio > 1.5) burden += 25
+      else if (ratio > 1.0) burden += 15
     }
 
-    // 대출 비중
     const loanPlan = userSituation.use_loan
-    if (loanPlan === 'major') burden += 25
+    if (loanPlan === 'major' || loanPlan === 'true') burden += 20
     else if (loanPlan === 'partial') burden += 10
 
-    // 월 원리금 + 생활비 vs 목표 순수익
     const monthlyLoan = userSituation.monthly_loan_payment ?? 0
     const livingCost = userSituation.monthly_living_cost ?? 0
     const targetProfit = userSituation.target_monthly_profit ?? 0
     const monthlyFixed = monthlyLoan + livingCost
 
     if (targetProfit > 0 && monthlyFixed > 0) {
-      if (monthlyFixed >= targetProfit) burden += 35  // 고정비가 목표 수익 초과
+      if (monthlyFixed >= targetProfit) burden += 35
       else if (monthlyFixed >= targetProfit * 0.7) burden += 15
     }
 
     return Math.min(100, burden)
   }
 
-  /** 본사 정보 투명성 */
   private calcHqTransparency(input: RiskEngineInput): number {
-    const { answersByKey } = input
+    const { answersByKey, extractions } = input
     let score = 0
 
-    // 1. 예상매출액 산정서 (45점)
     const stateSalesEst = getAnswerState(answersByKey, 'sales_estimate_received')
     const valSalesEst = getAnswerValue(answersByKey, 'sales_estimate_received')
     if (stateSalesEst === 'confirmed') {
@@ -195,71 +206,77 @@ export class RiskEngine {
       else if (valSalesEst === 'not_requested') score += 25
       else if (valSalesEst === 'requested_not_received') score += 15
       else if (valSalesEst === 'unknown') score += 10
+    } else if (getExtraction(extractions, 'average_sales')) {
+      score += 35
     }
 
-    // 2. 매출 산정 기준 (35점)
     const stateDoc = getAnswerState(answersByKey, 'hq_sales_doc_received')
     const valDoc = getAnswerValue(answersByKey, 'hq_sales_doc_received')
     if (stateDoc === 'confirmed') {
       if (valDoc === 'yes') score += 35
       else if (valDoc === 'no') score += 20
       else if (valDoc === 'unknown') score += 15
+    } else if (extractions.some((e) => e.confidence === 'confirmed')) {
+      score += 25
     }
 
-    // 3. 영업지역 (20점)
     const stateTerritory = getAnswerState(answersByKey, 'hq_claimed_territory')
     const valTerritory = getAnswerValue(answersByKey, 'hq_claimed_territory')
     if (stateTerritory === 'confirmed') {
       if (valTerritory && valTerritory !== 'unknown') score += 20
       else score += 10
+    } else if (getExtraction(extractions, 'territory')) {
+      score += 20
     }
 
     return Math.max(0, Math.min(100, score))
   }
 
-  /** 계약조건 확인도 */
   private calcContractCheck(input: RiskEngineInput): number {
-    const { answersByKey } = input
-    const contractKeys = [
-      'contract_term', 'renewal_conditions', 'early_termination',
-      'territory_in_contract', 'remodeling_obligation',
-      'non_compete_clause', 'transfer_restriction',
+    const { answersByKey, extractions } = input
+    const pairs: Array<[string, string | null]> = [
+      ['contract_term', 'contract_term'],
+      ['renewal_conditions', 'renewal_conditions'],
+      ['early_termination', 'termination_conditions'],
+      ['territory_in_contract', 'territory'],
+      ['remodeling_obligation', 'remodeling_obligation'],
+      ['non_compete_clause', null],
+      ['transfer_restriction', null],
     ]
     let confirmedCount = 0
-    for (const key of contractKeys) {
-      const state = getAnswerState(answersByKey, key)
-      if (state === 'confirmed') confirmedCount++
+    for (const [qKey, extField] of pairs) {
+      const state = getAnswerState(answersByKey, qKey)
+      const hasExt = extField ? Boolean(getExtraction(extractions, extField)) : false
+      if (state === 'confirmed' || hasExt) confirmedCount++
     }
-    return Math.round((confirmedCount / contractKeys.length) * 100)
+    return Math.round((confirmedCount / pairs.length) * 100)
   }
 
-  /** 매출정보 확인도 */
   private calcSalesCheck(input: RiskEngineInput): number {
-    const { answersByKey } = input
+    const { answersByKey, extractions } = input
     let score = 0
-    const checks: Array<[string, number]> = [
-      ['disclosure_avg_sales', 25],
-      ['sales_estimate_received', 25],
-      ['sales_includes_all_stores', 15],
-      ['top_store_concentration', 15],
-      ['sales_calculation_period', 10],
-      ['sales_store_count', 10],
+    const checks: Array<[string, number, string | null]> = [
+      ['disclosure_avg_sales', 25, 'average_sales'],
+      ['sales_estimate_received', 25, null],
+      ['sales_includes_all_stores', 15, null],
+      ['top_store_concentration', 15, null],
+      ['sales_calculation_period', 10, null],
+      ['sales_store_count', 10, 'store_count'],
     ]
-    for (const [key, weight] of checks) {
+    for (const [key, weight, extField] of checks) {
       const state = getAnswerState(answersByKey, key)
       const val = getAnswerValue(answersByKey, key)
-      if (state === 'confirmed' || (val && val !== 'unknown' && val !== 'not_checked')) {
+      const hasExt = extField ? Boolean(getExtraction(extractions, extField)) : false
+      if (state === 'confirmed' || (val && val !== 'unknown' && val !== 'not_checked') || hasExt) {
         score += weight
       }
     }
     return Math.min(100, score)
   }
 
-  /** 운영 적합도 */
   private calcOperationFit(input: RiskEngineInput): number {
     const { userSituation } = input
-    let score = 70  // 기본값
-
+    let score = 70
     if (userSituation.has_experience === true) score += 15
     else if (userSituation.has_experience === false) score -= 10
 
@@ -269,7 +286,6 @@ export class RiskEngine {
     return Math.max(0, Math.min(100, score))
   }
 
-  /** 전체 미확인 위험 (높을수록 위험) */
   private calcMissingRisk(
     input: RiskEngineInput,
     flags: Omit<RiskFlag, 'id' | 'created_at'>[]
@@ -282,35 +298,31 @@ export class RiskEngine {
       if (state === 'not_checked') risk += q.risk_weight
       else if (state === 'unknown') risk += q.missing_weight
     }
-    // critical 플래그 추가 가중치
     const criticalCount = flags.filter((f) => f.severity === 'critical').length
     risk += criticalCount * 5
-    // 0~100 정규화 (최대 가정: 모든 질문 미확인)
     const maxRisk = questions.reduce((s, q) => s + q.risk_weight, 0) + 30
     return Math.min(100, Math.round((risk / maxRisk) * 100))
   }
-
-  // ── 불일치 및 위험 탐지 ────────────────────────────────
 
   private detectAll(input: RiskEngineInput): Omit<RiskFlag, 'id' | 'created_at'>[] {
     return [
       ...this.detectSalesDiscrepancy(input),
       ...this.detectRoyaltyDiscrepancy(input),
       ...this.detectInteriorDiscrepancy(input),
+      ...this.detectDocumentClauseRisks(input),
       ...this.detectFinancialRisk(input),
       ...this.detectMissingCritical(input),
       ...this.detectOwnerVerification(input),
     ]
   }
 
-  /** 불일치 1: 본사 구두 매출 vs 정보공개서 매출 */
+  /** 불일치 1: 본사 구두 매출 vs 정보공개서/문서 매출 */
   private detectSalesDiscrepancy(input: RiskEngineInput): Omit<RiskFlag, 'id' | 'created_at'>[] {
     const flags: Omit<RiskFlag, 'id' | 'created_at'>[] = []
     const hqSales = Number(getAnswerValue(input.answersByKey, 'hq_claimed_monthly_sales') ?? 0)
     const docSales = Number(getAnswerValue(input.answersByKey, 'disclosure_avg_sales') ?? 0)
     const extractedSales = getExtraction(input.extractions, 'average_sales')
 
-    // 사용자 입력 간 비교
     if (hqSales > 0 && docSales > 0) {
       const diff = pctDiff(hqSales, docSales)
       if (diff >= 0.15) {
@@ -319,25 +331,27 @@ export class RiskEngine {
           flag_type: 'discrepancy',
           severity: diff >= 0.3 ? 'critical' : 'warning',
           title: '본사 설명 매출과 정보공개서 매출 차이 발견',
-          description: `본사 담당자가 설명한 월 평균 매출(${formatKRW(hqSales)})과 정보공개서에 기재된 평균 매출(${formatKRW(docSales)}) 사이에 ${Math.round(diff * 100)}% 차이가 있습니다. 계약 전 본사에 차이의 원인을 확인하세요.`,
+          description: `본사 담당자가 설명한 월 평균 매출(${formatKRW(hqSales)})과 정보공개서 평균 매출(${formatKRW(docSales)}) 사이에 ${Math.round(diff * 100)}% 차이가 있습니다. 산정 기준 매장 수와 기간을 서면으로 확인하세요.`,
           related_question_ids: [],
           related_doc_fields: ['average_sales'],
         })
       }
     }
 
-    // 문서 추출값과 사용자 입력 비교
     if (extractedSales?.extracted_value && hqSales > 0) {
-      const extractedNum = Number(extractedSales.extracted_value.replace(/[^0-9]/g, ''))
-      if (extractedNum > 0) {
-        const diff = pctDiff(hqSales, extractedNum)
+      const extractedMonthly = parseKoreanAmountToWon(extractedSales.extracted_value, {
+        normalizeMonthly: true,
+      })
+      if (extractedMonthly && extractedMonthly > 0) {
+        const diff = pctDiff(hqSales, extractedMonthly)
         if (diff >= 0.15) {
+          const pageLabel = extractedSales.source_page ? ` (${extractedSales.source_page}p)` : ''
           flags.push({
             session_id: input.sessionId,
             flag_type: 'discrepancy',
             severity: diff >= 0.3 ? 'critical' : 'warning',
-            title: '본사 설명 매출과 업로드 문서 수치 차이',
-            description: `본사 담당자가 설명한 매출과 업로드된 문서에서 추출된 수치 간에 ${Math.round(diff * 100)}% 차이가 있습니다. 추출 출처: ${extractedSales.source_text?.substring(0, 80) ?? '문서'}.`,
+            title: '본사 설명 매출과 업로드 서류 수치 불일치',
+            description: `상담 시 안내받은 월 매출(${formatKRW(hqSales)})과 업로드 문서 기재 수치(${extractedSales.extracted_value}, 월 환산 약 ${formatKRW(extractedMonthly)}) 간에 ${Math.round(diff * 100)}% 차이가 확인됩니다.${pageLabel}`,
             related_question_ids: [],
             related_doc_fields: ['average_sales'],
           })
@@ -348,34 +362,42 @@ export class RiskEngine {
     return flags
   }
 
-  /** 불일치 2: 본사 구두 "로열티 없음" vs 계약서 로열티 존재 */
+  /** 불일치 2: 본사 구두 "로열티 없음" vs 계약서/문서 로열티 존재 */
   private detectRoyaltyDiscrepancy(input: RiskEngineInput): Omit<RiskFlag, 'id' | 'created_at'>[] {
     const flags: Omit<RiskFlag, 'id' | 'created_at'>[] = []
     const hqRoyalty = getAnswerValue(input.answersByKey, 'hq_claimed_royalty')
     const contractRoyalty = getAnswerValue(input.answersByKey, 'royalty_confirmed')
     const extractedRoyalty = getExtraction(input.extractions, 'royalty')
 
-    // 구두 없음 → 계약서 확인 내용 있음
-    if (hqRoyalty === 'none' && contractRoyalty && String(contractRoyalty).trim() !== '') {
+    if (
+      hqRoyalty === 'none' &&
+      contractRoyalty &&
+      !isZeroOrExemptText(String(contractRoyalty))
+    ) {
       flags.push({
         session_id: input.sessionId,
         flag_type: 'discrepancy',
         severity: 'critical',
-        title: '로열티 관련 설명과 계약서 내용 차이 발견',
-        description: '본사 담당자가 로열티가 없다고 설명했으나, 계약서 또는 문서에서 로열티 관련 내용이 확인됩니다. 계약 전 본사에 정확한 조건을 확인하세요.',
+        title: '로열티 설명과 계약서 내용 불일치',
+        description:
+          '본사 상담에서는 로열티가 없다고 안내받았으나, 계약 조건에는 로열티 조항이 확인됩니다. 실제 부과 기준과 면제 특약 명시 여부를 반드시 확인하세요.',
         related_question_ids: [],
         related_doc_fields: ['royalty'],
       })
     }
 
-    // 구두 없음 → 문서 추출 로열티 있음
-    if (hqRoyalty === 'none' && extractedRoyalty?.confidence !== 'not_found') {
+    if (
+      hqRoyalty === 'none' &&
+      extractedRoyalty &&
+      !isZeroOrExemptText(extractedRoyalty.extracted_value)
+    ) {
+      const pageLabel = extractedRoyalty.source_page ? ` (${extractedRoyalty.source_page}p)` : ''
       flags.push({
         session_id: input.sessionId,
         flag_type: 'discrepancy',
         severity: 'critical',
-        title: '로열티: 본사 설명과 업로드 문서 차이',
-        description: `본사는 로열티가 없다고 설명했으나, 업로드된 문서에서 로열티 관련 항목이 발견되었습니다. 출처: ${extractedRoyalty?.source_text?.substring(0, 80) ?? '문서'}.`,
+        title: '로열티: 구두 "없음" 설명과 업로드 서류 불일치',
+        description: `상담 시 로열티 없음으로 안내받았으나, 업로드 서류에서 "${extractedRoyalty.extracted_value}" 조항이 발견되었습니다${pageLabel}. 원문: ${extractedRoyalty.source_text?.substring(0, 100) ?? '문서 참조'}`,
         related_question_ids: [],
         related_doc_fields: ['royalty'],
       })
@@ -384,11 +406,12 @@ export class RiskEngine {
     return flags
   }
 
-  /** 불일치 3: 본사 인테리어 설명 vs 견적서 */
+  /** 불일치 3: 본사 인테리어 설명 vs 견적서 / 업로드 문서 */
   private detectInteriorDiscrepancy(input: RiskEngineInput): Omit<RiskFlag, 'id' | 'created_at'>[] {
     const flags: Omit<RiskFlag, 'id' | 'created_at'>[] = []
     const hqInterior = Number(getAnswerValue(input.answersByKey, 'hq_claimed_interior_cost') ?? 0)
     const confirmedInterior = Number(getAnswerValue(input.answersByKey, 'interior_cost_confirmed') ?? 0)
+    const extractedInterior = getExtraction(input.extractions, 'interior_cost')
 
     if (hqInterior > 0 && confirmedInterior > 0) {
       const diff = pctDiff(confirmedInterior, hqInterior)
@@ -397,10 +420,122 @@ export class RiskEngine {
           session_id: input.sessionId,
           flag_type: 'discrepancy',
           severity: diff >= 0.4 ? 'critical' : 'warning',
-          title: '인테리어 비용: 본사 설명과 견적서 차이',
-          description: `본사가 설명한 인테리어 비용(${formatKRW(hqInterior)})과 확인된 견적서 금액(${formatKRW(confirmedInterior)}) 사이에 ${Math.round(diff * 100)}% 차이가 있습니다. 견적서를 공식 문서로 받아 내역을 확인하세요.`,
+          title: '인테리어 비용: 상담 설명과 견적서 차이',
+          description: `상담 시 안내받은 인테리어 비용(${formatKRW(hqInterior)})과 견적서 금액(${formatKRW(confirmedInterior)}) 사이에 ${Math.round(diff * 100)}% 차이가 있습니다. 별도 공사(철거·전기증설·냉난방) 제외 여부를 확인하세요.`,
           related_question_ids: [],
           related_doc_fields: ['interior_cost'],
+        })
+      }
+    }
+
+    if (hqInterior > 0 && extractedInterior?.extracted_value) {
+      const extWon = parseKoreanAmountToWon(extractedInterior.extracted_value)
+      if (extWon && extWon > 0) {
+        const diff = pctDiff(extWon, hqInterior)
+        if (diff >= 0.2) {
+          flags.push({
+            session_id: input.sessionId,
+            flag_type: 'discrepancy',
+            severity: diff >= 0.4 ? 'critical' : 'warning',
+            title: '인테리어 비용: 상담 안내와 업로드 서류 차이',
+            description: `상담 안내 금액(${formatKRW(hqInterior)})과 업로드 문서상 인테리어 비용(${extractedInterior.extracted_value}) 간에 ${Math.round(diff * 100)}% 차이가 발견되었습니다.`,
+            related_question_ids: [],
+            related_doc_fields: ['interior_cost'],
+          })
+        }
+      }
+    }
+
+    return flags
+  }
+
+  /** 업로드된 서류(20개 추출 필드) 기반 계약·운영 주의 조항 탐지 */
+  private detectDocumentClauseRisks(input: RiskEngineInput): Omit<RiskFlag, 'id' | 'created_at'>[] {
+    const flags: Omit<RiskFlag, 'id' | 'created_at'>[] = []
+    const { extractions, answersByKey, sessionId } = input
+    if (extractions.length === 0) return flags
+
+    // 가맹비 불일치
+    const hqFee = Number(getAnswerValue(answersByKey, 'hq_claimed_franchise_fee') ?? 0)
+    const extFee = getExtraction(extractions, 'franchise_fee')
+    if (hqFee > 0 && extFee?.extracted_value) {
+      const extFeeWon = parseKoreanAmountToWon(extFee.extracted_value)
+      if (extFeeWon && extFeeWon > 0 && pctDiff(extFeeWon, hqFee) >= 0.2) {
+        flags.push({
+          session_id: sessionId,
+          flag_type: 'discrepancy',
+          severity: 'warning',
+          title: '가맹비: 구두 안내 금액과 서류 기재 금액 차이',
+          description: `상담 시 들은 가맹비(${formatKRW(hqFee)})와 문서상 가맹비(${extFee.extracted_value})에 차이가 있습니다. 프로모션 면제 조건이 계약서 특약에 적혀 있는지 확인하세요.`,
+          related_question_ids: [],
+          related_doc_fields: ['franchise_fee'],
+        })
+      }
+    }
+
+    // 중도해지 및 위약금 조항
+    const extTerm = getExtraction(extractions, 'termination_conditions')
+    if (extTerm?.extracted_value) {
+      const text = `${extTerm.extracted_value} ${extTerm.source_text ?? ''}`
+      const highPenalty = /위약벌|잔여.*(50|60|70|80|100)%|전액|반환하지\s*아니/.test(text)
+      flags.push({
+        session_id: sessionId,
+        flag_type: 'contract_risk',
+        severity: highPenalty ? 'critical' : 'warning',
+        title: highPenalty
+          ? '계약서 중도해지·위약금 고부담 조항 주의'
+          : '서류상 중도해지 위약금 산정 기준 확인',
+        description: `업로드 서류에서 확인된 해지/위약금 조건: "${extTerm.extracted_value}"${extTerm.source_page ? ` (${extTerm.source_page}p)` : ''}. 영업 부진으로 인한 해지 시 예상 손해배상액을 구체적인 숫자로 시뮬레이션해 보세요.`,
+        related_question_ids: [],
+        related_doc_fields: ['termination_conditions'],
+      })
+    }
+
+    // 점포 리뉴얼(환경개선) 의무
+    const extRemodel = getExtraction(extractions, 'remodeling_obligation')
+    if (extRemodel?.extracted_value && !isZeroOrExemptText(extRemodel.extracted_value)) {
+      flags.push({
+        session_id: sessionId,
+        flag_type: 'contract_risk',
+        severity: 'warning',
+        title: '인테리어 리뉴얼(환경개선) 요구 조항 확인',
+        description: `문서상 리뉴얼 조건: "${extRemodel.extracted_value}". 가맹사업법상 법정 본사 분담 비율(20%~40%)이 계약서에 명시되어 있는지 대조하세요.`,
+        related_question_ids: [],
+        related_doc_fields: ['remodeling_obligation'],
+      })
+    }
+
+    // 필수구입품목(물류 마진)
+    const extPurchase = getExtraction(extractions, 'required_purchase')
+    if (extPurchase?.extracted_value && !isZeroOrExemptText(extPurchase.extracted_value)) {
+      flags.push({
+        session_id: sessionId,
+        flag_type: 'contract_risk',
+        severity: 'info',
+        title: '필수구입품목 및 물류 조건 점검',
+        description: `문서 확인 내용: "${extPurchase.extracted_value}". 시중 구매 가능 공산품까지 본사 강제 구매 품목으로 묶여 있는지 품목표를 확인하세요.`,
+        related_question_ids: [],
+        related_doc_fields: ['required_purchase'],
+      })
+    }
+
+    // 폐점률 점검 (가맹점 수 대비 폐점 수)
+    const extStores = getExtraction(extractions, 'store_count')
+    const extClosures = getExtraction(extractions, 'closure_count')
+    if (extStores?.extracted_value && extClosures?.extracted_value) {
+      const storeNum = Number(extStores.extracted_value.replace(/[^0-9]/g, ''))
+      const closureMatch = extClosures.extracted_value.match(/\d+/)
+      const closureNum = closureMatch ? Number(closureMatch[0]) : 0
+      if (storeNum > 0 && closureNum > 0 && closureNum / (storeNum + closureNum) >= 0.1) {
+        const rate = Math.round((closureNum / (storeNum + closureNum)) * 100)
+        flags.push({
+          session_id: sessionId,
+          flag_type: 'contract_risk',
+          severity: rate >= 18 ? 'critical' : 'warning',
+          title: `문서상 폐점·해지 비중(${rate}%) 주의`,
+          description: `전체 매장(${extStores.extracted_value}) 대비 폐점·해지(${extClosures.extracted_value}) 비중이 높게 나타납니다. 최근 명의변경(양도양수) 건수까지 포함해 실제 이탈률을 본사에 문의하세요.`,
+          related_question_ids: [],
+          related_doc_fields: ['store_count', 'closure_count'],
         })
       }
     }
@@ -408,19 +543,19 @@ export class RiskEngine {
     return flags
   }
 
-  /** 재무 위험 */
   private detectFinancialRisk(input: RiskEngineInput): Omit<RiskFlag, 'id' | 'created_at'>[] {
     const flags: Omit<RiskFlag, 'id' | 'created_at'>[] = []
-    const { userSituation, answersByKey } = input
+    const { userSituation, answersByKey, extractions } = input
 
     const ownCapital = userSituation.own_capital ?? 0
-    const interiorCost = Number(getAnswerValue(answersByKey, 'interior_cost_confirmed') ?? 0)
-    const franchiseFee = Number(getAnswerValue(answersByKey, 'franchise_fee_confirmed') ?? 0)
-    const equipment = Number(getAnswerValue(answersByKey, 'equipment_cost_confirmed') ?? 0)
+    const interiorCost = resolveCostAmount(answersByKey, extractions, 'interior_cost_confirmed', 'interior_cost')
+    const franchiseFee = resolveCostAmount(answersByKey, extractions, 'franchise_fee_confirmed', 'franchise_fee')
+    const equipment = resolveCostAmount(answersByKey, extractions, 'equipment_cost_confirmed', 'equipment_cost')
+    const deposit = resolveCostAmount(answersByKey, extractions, 'deposit_confirmed', 'deposit')
+    const inventory = resolveCostAmount(answersByKey, extractions, 'initial_inventory_cost', 'initial_inventory')
     const operatingFund = Number(getAnswerValue(answersByKey, 'initial_operating_fund') ?? 0)
-    const totalInvestment = interiorCost + franchiseFee + equipment
+    const totalInvestment = interiorCost + franchiseFee + equipment + deposit + inventory
 
-    // 자기자본 < 총 투자비 + 운영자금
     if (ownCapital > 0 && totalInvestment > 0) {
       const totalNeeded = totalInvestment + operatingFund
       if (totalNeeded > ownCapital) {
@@ -428,15 +563,14 @@ export class RiskEngine {
           session_id: input.sessionId,
           flag_type: 'financial_risk',
           severity: totalNeeded > ownCapital * 1.5 ? 'critical' : 'warning',
-          title: '자기자본이 총 필요 금액보다 부족',
-          description: `현재 확인된 초기 투자비와 운영자금 합계(${formatKRW(totalNeeded)})가 자기자본(${formatKRW(ownCapital)})을 초과합니다. 부족분 ${formatKRW(totalNeeded - ownCapital)}에 대한 자금 계획을 확인하세요.`,
+          title: '자기자본 대비 초기 필요 자금 초과',
+          description: `확인된 초기 투자비와 예비 운영자금 합계(${formatKRW(totalNeeded)})가 보유 자기자본(${formatKRW(ownCapital)})을 ${formatKRW(totalNeeded - ownCapital)} 초과합니다.`,
           related_question_ids: [],
           related_doc_fields: [],
         })
       }
     }
 
-    // 월 원리금 + 생활비 > 목표 순수익
     const monthlyLoan = userSituation.monthly_loan_payment ?? 0
     const livingCost = userSituation.monthly_living_cost ?? 0
     const targetProfit = userSituation.target_monthly_profit ?? 0
@@ -447,8 +581,8 @@ export class RiskEngine {
           session_id: input.sessionId,
           flag_type: 'financial_risk',
           severity: 'critical',
-          title: '월 고정 지출이 목표 순수익 초과',
-          description: `월 대출 원리금(${formatKRW(monthlyLoan)})과 생활비(${formatKRW(livingCost)}) 합계(${formatKRW(monthlyFixed)})가 목표 월 순수익(${formatKRW(targetProfit)})과 같거나 초과합니다. 실제 수익이 목표보다 낮을 경우 자금 부족이 발생할 수 있습니다.`,
+          title: '월 고정 지출이 목표 순수익 이상',
+          description: `월 대출 원리금(${formatKRW(monthlyLoan)})과 생활비(${formatKRW(livingCost)}) 합계(${formatKRW(monthlyFixed)})가 목표 월 순수익(${formatKRW(targetProfit)}) 이상입니다.`,
           related_question_ids: [],
           related_doc_fields: [],
         })
@@ -458,38 +592,42 @@ export class RiskEngine {
     return flags
   }
 
-  /** 핵심 미확인 항목 */
   private detectMissingCritical(input: RiskEngineInput): Omit<RiskFlag, 'id' | 'created_at'>[] {
     const flags: Omit<RiskFlag, 'id' | 'created_at'>[] = []
-    const { answersByKey } = input
+    const { answersByKey, extractions } = input
 
-    const criticalItems: Array<{ key: string; title: string; description: string }> = [
+    const criticalItems: Array<{
+      key: string
+      extField?: string
+      title: string
+      description: string
+    }> = [
       {
         key: 'sales_estimate_received',
         title: '예상매출액 산정서를 받지 못했거나 요청하지 않음',
-        description: '예상매출액 산정서는 가맹사업법상 의무 제공 문서입니다. 계약 전 반드시 본사에 요청하세요.',
+        description: '예상매출액 산정서는 가맹사업법상 의무 제공 문서입니다. 계약 전 반드시 본사에 서면 교부를 요청하세요.',
       },
       {
         key: 'early_termination',
+        extField: 'termination_conditions',
         title: '중도해지 조건을 확인하지 않음',
         description: '중도해지 위약금과 조건은 향후 사업 중단 시 큰 영향을 미칩니다. 계약서에서 반드시 확인하세요.',
       },
       {
         key: 'territory_in_contract',
+        extField: 'territory',
         title: '영업지역 계약서 명시 여부를 확인하지 않음',
-        description: '구두 약속과 달리 계약서에 영업지역이 없으면 법적 보호를 받을 수 없습니다.',
+        description: '구두 약속과 달리 계약서 도면에 영업지역이 없으면 법적 보호를 받을 수 없습니다.',
       },
     ]
 
     for (const item of criticalItems) {
+      if (item.extField && getExtraction(extractions, item.extField)) continue
       const state = getAnswerState(answersByKey, item.key)
       const val = getAnswerValue(answersByKey, item.key)
       const isMissing =
-        state !== 'not_checked' && (
-          state === 'unknown' ||
-          val === 'not_requested' ||
-          val === 'unknown'
-        )
+        state !== 'not_checked' &&
+        (state === 'unknown' || val === 'not_requested' || val === 'unknown')
 
       if (isMissing) {
         flags.push({
@@ -507,7 +645,6 @@ export class RiskEngine {
     return flags
   }
 
-  /** 실제 점주 확인 미이행 */
   private detectOwnerVerification(input: RiskEngineInput): Omit<RiskFlag, 'id' | 'created_at'>[] {
     const flags: Omit<RiskFlag, 'id' | 'created_at'>[] = []
     const state = getAnswerState(input.answersByKey, 'actual_owner_contacted')
@@ -518,8 +655,9 @@ export class RiskEngine {
         session_id: input.sessionId,
         flag_type: 'missing_critical',
         severity: 'critical',
-        title: '실제 가맹점주와 대화하지 않음',
-        description: '실제 점주와의 대화는 본사 설명과 현실의 차이를 가장 직접적으로 확인할 수 있는 방법입니다. 계약 전 최소 2~3명의 현직 점주와 대화해보세요.',
+        title: '실제 가맹점주와 직접 대화하지 않음',
+        description:
+          '본사가 소개해 준 매장이 아닌, 정보공개서 목록에서 직접 고른 현직 점주 최소 2~3명과 대화해 실제 순수익과 물류 단가를 확인하세요.',
         related_question_ids: [],
         related_doc_fields: [],
       })
@@ -527,8 +665,6 @@ export class RiskEngine {
 
     return flags
   }
-
-  // ── 최종 판단 ─────────────────────────────────────────
 
   private determineVerdict(
     result: Omit<RiskResult, 'id' | 'calculated_at'>,
@@ -542,18 +678,14 @@ export class RiskEngine {
     return 'mostly_confirmed'
   }
 
-  // ── 본사에 물어볼 질문 자동 생성 ────────────────────────
-
   generateFollowupQuestions(
     flags: Omit<RiskFlag, 'id' | 'created_at'>[],
     input: RiskEngineInput
   ): Omit<FollowupQuestion, 'id' | 'created_at'>[] {
     const questions: Omit<FollowupQuestion, 'id' | 'created_at'>[] = []
     const { answersByKey, sessionId } = input
-
     let priority = 1
 
-    // 매출 불일치 → 질문 생성
     const salesDiscrepancy = flags.find(
       (f) => f.flag_type === 'discrepancy' && f.title.includes('매출')
     )
@@ -562,109 +694,110 @@ export class RiskEngine {
       const docSales = Number(getAnswerValue(answersByKey, 'disclosure_avg_sales') ?? 0)
       questions.push({
         session_id: sessionId,
-        question_text: `상담 과정에서 안내받은 월 평균 매출(${formatKRW(hqSales)})과 정보공개서에 기재된 평균 매출(${formatKRW(docSales)}) 수치가 다른 이유가 무엇인지 설명 부탁드립니다.`,
-        context: '본사 구두 설명과 정보공개서 수치 간 차이가 확인되었습니다.',
-        priority: priority++,
-        is_answered: false,
-      })
-      questions.push({
-        session_id: sessionId,
-        question_text: '각 매출 수치의 산정 기준(기간, 대상 매장 수, 포함 여부)을 확인할 수 있는 자료를 요청드립니다.',
-        context: '매출 산정 근거 자료 요청',
+        question_text:
+          hqSales > 0 && docSales > 0
+            ? `상담 과정에서 안내받은 월 평균 매출(${formatKRW(hqSales)})과 정보공개서 평균 매출(${formatKRW(docSales)}) 수치가 다른 이유와 산정 기준 매장을 서면으로 설명 부탁드립니다.`
+            : '상담 시 안내받은 예상 매출과 서류상 평균 매출 수치에 차이가 있습니다. 산정 근거 자료(대상 매장 수·기간)를 서면으로 요청드립니다.',
+        context: '본사 구두 설명과 공식 서류 매출 수치 간 차이 확인',
         priority: priority++,
         is_answered: false,
       })
     }
 
-    // 로열티 불일치
     const royaltyDiscrepancy = flags.find(
       (f) => f.flag_type === 'discrepancy' && f.title.includes('로열티')
     )
     if (royaltyDiscrepancy) {
       questions.push({
         session_id: sessionId,
-        question_text: '상담 시 로열티가 없다고 안내받았으나, 계약 관련 문서에서 로열티 관련 조항이 확인됩니다. 실제 계약 조건에서 로열티가 존재하는지, 있다면 금액 또는 비율과 납부 방식을 정확히 알려주세요.',
-        context: '로열티 관련 본사 설명과 문서 내용 불일치',
+        question_text:
+          '상담 시 로열티가 없다고 안내받았으나 서류상 로열티 조항이 확인됩니다. 면제 조건이라면 계약서 특약사항에 "계약 기간 전체 로열티 면제"를 명시해 수정 계약서로 보내주실 수 있나요?',
+        context: '로열티 구두 설명과 서류 내용 불일치',
         priority: priority++,
         is_answered: false,
       })
     }
 
-    // 인테리어 불일치
     const interiorDiscrepancy = flags.find(
       (f) => f.flag_type === 'discrepancy' && f.title.includes('인테리어')
     )
     if (interiorDiscrepancy) {
       questions.push({
         session_id: sessionId,
-        question_text: '안내받은 인테리어 예상 비용과 실제 견적서 금액 사이에 차이가 있습니다. 견적서 금액 기준의 공식 항목별 내역서를 제공해주실 수 있나요?',
-        context: '인테리어 비용 설명과 견적서 차이',
+        question_text:
+          '안내받은 인테리어 비용과 서류/견적서 금액 사이에 차이가 있습니다. 철거·전기증설·냉난방·간판을 모두 포함한 최종 확정 견적서(세부 단가표 포함)를 제공해 주실 수 있나요?',
+        context: '인테리어 비용 차액 및 별도 공사 확인',
         priority: priority++,
         is_answered: false,
       })
     }
 
-    // 예상매출액 산정서 미수령
     const salesEstimate = getAnswerValue(answersByKey, 'sales_estimate_received')
     if (salesEstimate !== 'received') {
       questions.push({
         session_id: sessionId,
-        question_text: '예상매출액 산정서를 아직 받지 못했습니다. 계약 체결 전 예상매출액 산정서를 공식적으로 교부해주시기 바랍니다.',
-        context: '가맹사업법상 의무 서류인 예상매출액 산정서 요청',
+        question_text:
+          '계약 체결 14일 전까지 정보공개서와 인근 가맹점 현황문서, 예상매출액 산정서를 서면(또는 이메일)으로 교부해 주시기 바랍니다.',
+        context: '가맹사업법상 의무 서류 사전 수령',
         priority: priority++,
         is_answered: false,
       })
     }
 
-    // 영업지역 미확인
     const territory = getAnswerValue(answersByKey, 'territory_in_contract')
     if (territory === 'not_checked' || !territory) {
       questions.push({
         session_id: sessionId,
-        question_text: '계약서상 영업지역(상권 보호) 조항의 정확한 내용과 범위, 동일 브랜드의 추가 출점 관련 조건을 확인하고 싶습니다. 관련 계약서 조항을 설명해주세요.',
-        context: '영업지역 보호 조건 확인 필요',
+        question_text:
+          '계약서 별지 도면에 보호받는 영업지역 경계(반경 m)가 정확히 표시되는지, 직영점이나 배달 전용 매장 입점도 제한되는지 확인 부탁드립니다.',
+        context: '영업지역 보호 범위 및 예외 조항 확인',
         priority: priority++,
         is_answered: false,
       })
     }
 
-    // 중도해지 미확인
-    const earlyTermination = getAnswerValue(answersByKey, 'early_termination')
-    if (earlyTermination === 'not_checked' || !earlyTermination) {
-      questions.push({
-        session_id: sessionId,
-        question_text: '계약 기간 중 가맹점이 중도 해지를 요청할 수 있는 조건과 이 경우 발생하는 위약금의 계산 방식을 구체적으로 알고 싶습니다.',
-        context: '중도해지 조건 및 위약금 확인',
-        priority: priority++,
-        is_answered: false,
-      })
+    questions.push({
+      session_id: sessionId,
+      question_text:
+        '계약 중도 해지 시 영업 위약금과 시설 위약금의 구체적인 산정 공식, 그리고 필수구입품목(물류) 중 시중 구매가 허용되는 품목 범위를 서면으로 확인하고 싶습니다.',
+      context: '중도해지 위약금 및 필수품목 구속 조건 명확화',
+      priority: priority++,
+      is_answered: false,
+    })
+
+    return questions.slice(0, 8)
+  }
+
+  /** 실제 탐지된 불일치·위험 항목을 바탕으로 본사 담당자에게 바로 보낼 카톡/문자 초안 생성 */
+  generateNegotiationMessage(
+    flags: Omit<RiskFlag, 'id' | 'created_at'>[],
+    input: RiskEngineInput
+  ): string {
+    const consultant = input.brand?.consultant_name?.trim() || '담당자님'
+    const brandName = input.brand?.brand_name?.trim() || '브랜드'
+    const discrepancies = flags.filter((f) => f.flag_type === 'discrepancy')
+    const contractRisks = flags.filter((f) => f.flag_type === 'contract_risk')
+    const criticalMissing = flags.filter((f) => f.flag_type === 'missing_critical')
+
+    const bulletLines: string[] = []
+
+    for (const d of discrepancies.slice(0, 3)) {
+      bulletLines.push(`• ${d.title}: ${d.description}`)
+    }
+    for (const c of contractRisks.slice(0, 2)) {
+      bulletLines.push(`• ${c.title}: ${c.description}`)
+    }
+    if (bulletLines.length === 0) {
+      for (const m of criticalMissing.slice(0, 2)) {
+        bulletLines.push(`• ${m.title}: 계약 서명 전 서면 자료로 확인 부탁드립니다.`)
+      }
+    }
+    if (bulletLines.length === 0) {
+      bulletLines.push(
+        '• 상담 시 안내해 주신 초기 창업비용 세부 내역(별도 공사 포함 여부)과 로열티·위약금 기준을 계약서 특약 및 서면 자료로 한 번 더 확인 부탁드립니다.'
+      )
     }
 
-    // 필수 확인 공통 질문 (항상 추가하여 퀄리티 향상)
-    questions.push({
-      session_id: sessionId,
-      question_text: '계약 중도 해지 시 영업 위약금과 시설 위약금의 구체적인 산정 방식(비율)을 서면으로 확인하고 싶습니다.',
-      context: '중도해지 관련 위약금 명확화',
-      priority: priority++,
-      is_answered: false,
-    })
-
-    questions.push({
-      session_id: sessionId,
-      question_text: '최근 1년 이내에 본사와 가맹점 간의 분쟁(공정위 신고, 소송 등)이 발생한 건수가 있다면 대략적인 사유를 알려주세요.',
-      context: '본사 투명성 및 가맹점 관리 실태 파악',
-      priority: priority++,
-      is_answered: false,
-    })
-
-    questions.push({
-      session_id: sessionId,
-      question_text: '오픈 이후 본사 슈퍼바이저(SV)의 정기적인 방문 빈도와 구체적인 매장 운영 지원 매뉴얼이 있다면 확인하고 싶습니다.',
-      context: '사후 관리 및 운영 지원 확인',
-      priority: priority++,
-      is_answered: false,
-    })
-
-    return questions.slice(0, 10)  // 최대 10개
+    return `${consultant}, 안녕하세요. ${brandName} 가맹계약 검토 중인 예비 창업자입니다.\n보내주신 자료와 계약 조건을 꼼꼼히 확인하다가 서명 전에 아래 사항을 서면(카톡 또는 이메일)으로 명확히 확인받고 싶어 연락드립니다.\n\n${bulletLines.join('\n')}\n\n구두 설명과 계약서 문구가 다를 경우 계약서 기준으로 효력이 발생한다고 하여, 위 내용이 반영된 자료나 특약 문구를 회신해 주시면 검토 후 진행하겠습니다. 감사합니다.`
   }
 }

@@ -11,6 +11,7 @@ import { AlertTriangle, HelpCircle, FileText, Home, ShieldAlert, ArrowLeft } fro
 import ShareButton from '@/components/report/ShareButton'
 import PremiumUpsell from '@/components/report/PremiumUpsell'
 import PremiumReportView from '@/components/report/PremiumReportView'
+import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
 import { CopyButton } from '@/components/report/CopyButton'
 
 interface Props {
@@ -170,6 +171,7 @@ export default async function ReportPage({ params }: Props) {
             brandName={reportData.brand?.brand_name || '브랜드'}
             sessionId={sessionId}
             readinessScore={readinessScore}
+            reportData={reportData}
           />
         </div>
       )}
@@ -433,7 +435,22 @@ export default async function ReportPage({ params }: Props) {
         )}
 
         {/* 프리미엄 업셀 */}
-        {!isPremiumCompleted && <PremiumUpsell sessionId={sessionId} />}
+        {!isPremiumCompleted && (
+          <PremiumUpsell
+            sessionId={sessionId}
+            brandName={reportData.brand?.brand_name || '이 브랜드'}
+            criticalCount={criticalFlags.length}
+            warningCount={warningFlags.length}
+          />
+        )}
+
+        {/* 전문가 계약 검토 · 정책자금 연결 리드 카드 */}
+        <ConsultationLeadCard
+          sessionId={sessionId}
+          brandName={reportData.brand?.brand_name || '검토 브랜드'}
+          hasFinancialGap={uniqueFlags.some((f) => f.flag_type === 'financial_risk')}
+          existingLeads={reportData.lead_requests ?? []}
+        />
 
         {/* 면책 고지 */}
         <div className="bg-[#13151C] print:bg-slate-50 border border-white/10 print:border-slate-200 rounded-2xl p-5 text-xs text-[#9CA3AF] print:text-slate-600 leading-relaxed break-keep">

@@ -251,15 +251,40 @@ export interface UserSituation {
   monthly_living_cost: number | null
 }
 
+export interface UploadedDocumentSummary {
+  id: string
+  doc_type: DocumentType
+  original_filename: string
+  created_at: string
+  extraction_count: number
+}
+
+export interface ConsultationLead {
+  id: string
+  lead_type: 'legal_review' | 'policy_loan'
+  contact_name: string
+  contact_phone: string
+  note?: string
+  brand_name: string
+  readiness_score: number
+  created_at: string
+}
+
 /** 리포트 데이터 전체 구조 */
 export interface ReportData {
   brand: Brand
-  risk_result: RiskResult
+  risk_result: Omit<RiskResult, 'id' | 'calculated_at'> & Partial<Pick<RiskResult, 'id' | 'calculated_at'>>
+  flags?: RiskFlag[]
   top_issues: RiskFlag[]
   discrepancies: RiskFlag[]
   missing_items: RiskFlag[]
   followup_questions: FollowupQuestion[]
   document_extractions: Record<string, DocumentExtraction[]>
+  uploaded_documents?: UploadedDocumentSummary[]
+  negotiation_message?: string
+  reanalysis_count?: number
+  premium_started_at?: string
+  lead_requests?: ConsultationLead[]
   user_situation: UserSituation
   verdict: FinalVerdict
   generated_at: string

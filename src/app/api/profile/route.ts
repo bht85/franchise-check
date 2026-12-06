@@ -3,18 +3,27 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export async function POST(req: NextRequest) {
   const supabase = await createSupabaseServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
   if (!user) return new Response('Unauthorized', { status: 401 })
 
   const { preferences } = await req.json()
 
-  // user_profiles는 trigger로 자동 생성되거나 없을 수 있으므로 upsert 사용
+  const { data: existing } = await supabase
+    .from('user_profiles')
+    .select('preferences')
+    .eq('user_id', user.id)
+    .maybeSingle()
+
+  const mergedPreferences = {
+    ...((existing?.preferences as Record<string, unknown> | null) ?? {}),
+    ...((preferences as Record<string, unknown> | null) ?? {}),
+  }
+
   const { error } = await supabase
     .from('user_profiles')
-    .upsert(
-      { user_id: user.id, preferences },
-      { onConflict: 'user_id' }
-    )
+    .upsert({ user_id: user.id, preferences: mergedPreferences }, { onConflict: 'user_id' })
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
