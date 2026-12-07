@@ -274,10 +274,34 @@ export interface ConsultationLead {
   created_at: string
 }
 
+export interface ScoreBreakdownItem {
+  label: string
+  detail: string
+  delta: number
+  kind: 'base' | 'bonus' | 'deduction'
+}
+
+export interface ScoreExplanation {
+  totalScore: number
+  confirmedCount: number
+  ftcAutoCount: number
+  unknownCount: number
+  uncheckedCount: number
+  totalQuestions: number
+  potentialMaxScore: number
+  brandBenchmarkGrade?: {
+    grade: 'excellent' | 'average' | 'caution'
+    label: string
+    summary: string
+  } | null
+  items: ScoreBreakdownItem[]
+}
+
 /** 리포트 데이터 전체 구조 */
 export interface ReportData {
   brand: Brand
   risk_result: Omit<RiskResult, 'id' | 'calculated_at'> & Partial<Pick<RiskResult, 'id' | 'calculated_at'>>
+  score_explanation?: ScoreExplanation
   flags?: RiskFlag[]
   top_issues: RiskFlag[]
   discrepancies: RiskFlag[]
@@ -296,6 +320,7 @@ export interface ReportData {
     categoryLarge?: string
     categoryMedium?: string
     storeCount: number
+    directStoreCount?: number | null
     newCount?: number
     transferCount?: number
     closureCount: number
@@ -370,26 +395,26 @@ export const VERDICT_CONFIG: Record<FinalVerdict, {
   bgColor: string
 }> = {
   need_more_info: {
-    title: '현재 정보만으로 계약 진행 전 추가 확인 필요',
-    description: '주요 항목들이 아직 확인되지 않았습니다. 계약서에 서명하기 전에 아래 미확인 항목을 먼저 점검하세요.',
-    color: 'text-red-600',
-    bgColor: 'bg-red-50',
+    title: '계약 서명 전 미확인 필수 항목 추가 점검 필요',
+    description: '브랜드의 공식 지표와는 별개로, 아직 예상매출액 산정서·계약서 핵심 조항·현직 점주 확인이 완료되지 않았습니다. 도장을 찍기 전 아래 미확인 항목부터 점검하세요.',
+    color: 'text-amber-600',
+    bgColor: 'bg-amber-50',
   },
   mostly_confirmed: {
-    title: '상당 부분 확인되었으나 일부 핵심사항 확인 필요',
-    description: '대부분의 정보는 확인되었으나 일부 핵심 항목에서 추가 확인이 필요합니다.',
+    title: '상당 부분 확인됨 · 일부 주의 항목 최종 점검 권장',
+    description: '주요 정보는 확인되었으나 일부 비용·계약 항목에서 추가 확인이 필요합니다.',
     color: 'text-orange-600',
     bgColor: 'bg-orange-50',
   },
   well_confirmed: {
-    title: '주요 사항이 비교적 확인됨',
-    description: '현재 입력된 정보 기준으로 주요 확인사항이 비교적 잘 확인된 상태입니다.\n단, 이는 브랜드의 품질 평가가 아니라 현재 확인 수준의 평가입니다.',
+    title: '주요 계약 조건 및 공식 데이터 확인 수준 양호',
+    description: '현재 입력된 정보와 공정위 공식 데이터 기준으로 주요 확인사항이 비교적 잘 점검된 상태입니다.',
     color: 'text-green-600',
     bgColor: 'bg-green-50',
   },
   expert_consultation: {
-    title: '전문가 상담을 권장할 정도의 고위험 항목 존재',
-    description: '입력된 정보에서 중요한 불일치 또는 고위험 항목이 발견되었습니다. 계약 전 전문가(가맹거래사, 변호사)의 검토를 권장합니다.',
+    title: '중요 수치 불일치 또는 고위험 조건 발견 · 전문가 검토 권장',
+    description: '본사 설명과 공식 서류 간 큰 수치 차이 또는 고위험 계약·재무 조건이 확인되었습니다. 계약 서명 전 가맹거래사 또는 변호사 검토를 권장합니다.',
     color: 'text-red-700',
     bgColor: 'bg-red-100',
   },

@@ -53,11 +53,19 @@ export default function SurveyPageClient({
     hydrateSession(sessionId, initialAnswers, keyMap)
   }, [sessionId, initialQuestions, initialAnswers, hydrateSession])
 
+  const autoSkippedCount = useMemo(() => {
+    return initialQuestions.filter((q) => {
+      const a = activeAnswers[q.id]
+      return a?.source_type === 'disclosure_doc' && a.answer_state === 'confirmed'
+    }).length
+  }, [initialQuestions, activeAnswers])
+
   const engine = useMemo(
     () =>
       new QuestionEngine({
         questions: initialQuestions,
         answers: activeAnswers,
+        skipDisclosureAutoFilled: true,
       }),
     [initialQuestions, activeAnswers]
   )
@@ -67,6 +75,7 @@ export default function SurveyPageClient({
     const queue = new QuestionEngine({
       questions: initialQuestions,
       answers: initialMap,
+      skipDisclosureAutoFilled: true,
     }).buildQueue()
 
     const firstUnanswered = queue.find((q) => {
@@ -75,6 +84,16 @@ export default function SurveyPageClient({
     })
     return firstUnanswered ?? queue[0] ?? null
   })
+
+  useEffect(() => {
+    if (engine.buildQueue().length === 0) {
+      router.replace(
+        stepNumber != null
+          ? `/session/${sessionId}?completed=${stepNumber}&hub=1`
+          : `/session/${sessionId}?hub=1`
+      )
+    }
+  }, [engine, router, sessionId, stepNumber])
 
   const progress = currentQuestion
     ? engine.getProgress(currentQuestion.id)
@@ -194,9 +213,16 @@ export default function SurveyPageClient({
             <ArrowLeft size={15} />
             나가기
           </button>
-          <span className="text-xs sm:text-sm font-bold text-white truncate text-center min-w-0">
-            {categoryInfo ? categoryInfo.label : progress.stepLabel}
-          </span>
+          <div className="flex flex-col items-center min-w-0">
+            <span className="text-xs sm:text-sm font-bold text-white truncate text-center min-w-0">
+              {categoryInfo ? categoryInfo.label : progress.stepLabel}
+            </span>
+            {autoSkippedCount > 0 && (
+              <span className="text-[10px] font-semibold text-emerald-400 truncate">
+                공정위 공식 데이터 {autoSkippedCount}문항 자동 반영(생략됨)
+              </span>
+            )}
+          </div>
           <span className="text-xs font-bold text-[#F59E0B] shrink-0 tabular-nums">
             {String(progress.current).padStart(2, '0')} / {String(progress.total).padStart(2, '0')}
           </span>

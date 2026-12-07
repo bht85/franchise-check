@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getCachedActiveQuestions } from '@/lib/supabase/queries'
 import { RiskEngine } from '@/lib/risk-engine'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
+import { syncFtcOfficialAnswersForSession } from '@/lib/ftc-auto-answers'
 import { checkRateLimit, isValidUuid, verifySameOrigin } from '@/lib/security'
 import type {
   QuestionAnswer,
@@ -124,7 +125,19 @@ export async function POST(req: NextRequest) {
     })
   }
 
-  const aList = (answersResult.data ?? []) as QuestionAnswer[]
+  const brandObj = session.brand as { brand_name?: string; hq_name?: string } | null
+  const ftcSummary = brandObj?.brand_name
+    ? await findFtcBrandRecord(brandObj.brand_name, brandObj.hq_name).catch(() => null)
+    : null
+
+  const rawAList = (answersResult.data ?? []) as QuestionAnswer[]
+  const aList = await syncFtcOfficialAnswersForSession({
+    sessionId: session_id,
+    ftc: ftcSummary,
+    allQuestions: qList,
+    existingAnswers: rawAList,
+  })
+
   const answersMap: Record<string, QuestionAnswer> = {}
   const answersByKeyMap: Record<string, QuestionAnswer> = {}
   const keyMap: Record<string, string> = {}
@@ -155,11 +168,6 @@ export async function POST(req: NextRequest) {
     target_monthly_profit: Number(answersByKeyMap['target_monthly_profit']?.answer_value || 0),
   }
 
-  const brandObj = session.brand as { brand_name?: string; hq_name?: string } | null
-  const ftcSummary = brandObj?.brand_name
-    ? await findFtcBrandRecord(brandObj.brand_name, brandObj.hq_name).catch(() => null)
-    : null
-
   const engine = new RiskEngine()
 
   try {
@@ -184,6 +192,7 @@ export async function POST(req: NextRequest) {
     const reportData: ReportData = {
       brand: session.brand,
       risk_result: output.result,
+      score_explanation: output.scoreExplanation,
       flags: typedFlags,
       top_issues: typedFlags.filter((f) => f.severity === 'critical'),
       discrepancies: typedFlags.filter((f) => f.flag_type === 'discrepancy'),
@@ -202,6 +211,7 @@ export async function POST(req: NextRequest) {
             categoryLarge: ftcSummary.categoryLarge,
             categoryMedium: ftcSummary.categoryMedium,
             storeCount: ftcSummary.storeCount,
+            directStoreCount: ftcSummary.directStoreCount,
             newCount: ftcSummary.newCount,
             transferCount: ftcSummary.transferCount,
             closureCount: ftcSummary.closureCount,

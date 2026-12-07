@@ -40,11 +40,13 @@ export default function FtcBenchmarkSection({ ftc }: { ftc: FtcSummaryData }) {
           <p className="text-base sm:text-lg font-extrabold text-[#F8FAFC] print:text-slate-900 tabular-nums">
             {ftc.storeCount.toLocaleString()}개
           </p>
-          {typeof ftc.newCount === 'number' && (
-            <p className="text-[11px] text-[#717784] print:text-slate-500 tabular-nums mt-0.5">
-              신규 +{ftc.newCount.toLocaleString()}개
-            </p>
-          )}
+          <p className="text-[11px] text-[#717784] print:text-slate-500 tabular-nums mt-0.5">
+            {typeof ftc.directStoreCount === 'number'
+              ? `직영 ${ftc.directStoreCount}개${typeof ftc.newCount === 'number' ? ` · 신규 +${ftc.newCount}` : ''}`
+              : typeof ftc.newCount === 'number'
+              ? `신규 +${ftc.newCount.toLocaleString()}개`
+              : '가맹점 기준'}
+          </p>
         </div>
 
         <div className="bg-[#0B0C10] print:bg-slate-50 border border-white/8 print:border-slate-200 rounded-xl p-3">

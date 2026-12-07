@@ -91,6 +91,11 @@ export default function CategoryHubClient({
       const questions = activeQueue.filter((q) => q.step_number === cat.step)
       const totalCount = questions.length
       const answeredCount = questions.filter((q) => answersMap[q.id] !== undefined).length
+      const ftcAutoCount = questions.filter(
+        (q) =>
+          answersMap[q.id]?.source_type === 'disclosure_doc' &&
+          answersMap[q.id]?.answer_state === 'confirmed'
+      ).length
       const completionPct = totalCount > 0 ? Math.round((answeredCount / totalCount) * 100) : 0
 
       const totalWeight = questions.reduce((s, q) => s + q.risk_weight, 0)
@@ -108,7 +113,7 @@ export default function CategoryHubClient({
       }, 0)
       const score = totalWeight > 0 ? Math.round((scoredWeight / totalWeight) * 100) : 0
 
-      return { ...cat, totalCount, answeredCount, completionPct, score }
+      return { ...cat, totalCount, answeredCount, ftcAutoCount, completionPct, score }
     })
   }, [initialQuestions, answersMap])
 
@@ -219,7 +224,9 @@ export default function CategoryHubClient({
                   {ftcSummary.storeCount.toLocaleString()}개
                 </p>
                 <p className="text-[11px] text-[#717784] mt-0.5">
-                  신규 +{ftcSummary.newCount} · 양도양수 {ftcSummary.transferCount}
+                  {typeof ftcSummary.directStoreCount === 'number'
+                    ? `직영 ${ftcSummary.directStoreCount}개 · 신규 +${ftcSummary.newCount}`
+                    : `신규 +${ftcSummary.newCount} · 양도양수 ${ftcSummary.transferCount}`}
                 </p>
               </div>
               <div className="bg-[#161820] border border-white/8 rounded-xl p-3">
@@ -312,9 +319,14 @@ export default function CategoryHubClient({
                 <p className="font-bold text-white group-hover:text-[#F59E0B] transition-colors text-sm leading-tight mb-1">
                   {cat.label}
                 </p>
-                <p className="text-xs text-[#9CA3AF] leading-snug mb-4 min-h-[32px] break-keep">
+                <p className="text-xs text-[#9CA3AF] leading-snug mb-2.5 min-h-[32px] break-keep">
                   {cat.desc}
                 </p>
+                {cat.ftcAutoCount > 0 && (
+                  <p className="text-[11px] font-semibold text-emerald-400 mb-2.5">
+                    공정위 공식 데이터 {cat.ftcAutoCount}건 자동 반영됨
+                  </p>
+                )}
 
                 <div className="w-full bg-white/10 rounded-full h-1.5 mb-2 mt-auto overflow-hidden">
                   <div

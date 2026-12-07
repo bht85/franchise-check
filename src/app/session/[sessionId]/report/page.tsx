@@ -13,6 +13,7 @@ import PremiumUpsell from '@/components/report/PremiumUpsell'
 import PremiumReportView from '@/components/report/PremiumReportView'
 import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
 import FtcBenchmarkSection from '@/components/report/FtcBenchmarkSection'
+import ScoreBreakdownSection from '@/components/report/ScoreBreakdownSection'
 import { CopyButton } from '@/components/report/CopyButton'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
 
@@ -189,9 +190,16 @@ export default async function ReportPage({ params }: Props) {
       {/* 리포트 요약 헤더 */}
       <div className="bg-[#13151C] border-b border-white/10 print:bg-white print:border-slate-200">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 text-center">
-          <p className="text-xs font-black tracking-wider text-[#F59E0B] mb-3 uppercase">
-            FRANCHISE CHECK REPORT
+          <p className="text-xs font-black tracking-wider text-[#F59E0B] mb-2 uppercase">
+            나의 계약 서명 준비도 리포트
           </p>
+          {reportData.score_explanation?.brandBenchmarkGrade && (
+            <div className="mb-3">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/12 text-emerald-300 border border-emerald-500/30 print:bg-emerald-50 print:text-emerald-800">
+                {reportData.brand?.brand_name} {reportData.score_explanation.brandBenchmarkGrade.label}
+              </span>
+            </div>
+          )}
           {session.status === 'in_progress' && (
             <div className="inline-flex items-center gap-1.5 mb-3 px-3 py-1 bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30 text-xs font-semibold rounded-full print:bg-amber-50 print:text-amber-800">
               <AlertTriangle size={13} />
@@ -200,7 +208,7 @@ export default async function ReportPage({ params }: Props) {
           )}
           {reportData.brand?.brand_name && (
             <p className="text-sm font-semibold text-[#9CA3AF] print:text-slate-600 mb-2">
-              {reportData.brand.brand_name}
+              {reportData.brand.brand_name} · 내 현재 확인 준비도
             </p>
           )}
           <div className="text-6xl sm:text-8xl font-extrabold text-[#F8FAFC] print:text-slate-900 leading-none mb-5 tabular-nums tracking-tight">
@@ -253,6 +261,14 @@ export default async function ReportPage({ params }: Props) {
             </div>
           ))}
         </div>
+
+        {/* 점수 산출 근거 영수증 */}
+        {reportData.score_explanation && (
+          <ScoreBreakdownSection
+            explanation={reportData.score_explanation}
+            brandName={reportData.brand?.brand_name}
+          />
+        )}
 
         {/* 공정위 공식 데이터 & 동종 업종 평균 비교 */}
         {resolvedFtc && <FtcBenchmarkSection ftc={resolvedFtc} />}

@@ -3,6 +3,8 @@ export const dynamic = 'force-dynamic'
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getCachedActiveQuestions } from '@/lib/supabase/queries'
+import { findFtcBrandRecord } from '@/lib/ftc-api'
+import { syncFtcOfficialAnswersForSession } from '@/lib/ftc-auto-answers'
 import SurveyPageClient from '@/components/survey/SurveyPageClient'
 import type { QuestionAnswer } from '@/types'
 
@@ -40,12 +42,23 @@ export default async function SurveyPage({ params, searchParams }: Props) {
     redirect('/dashboard')
   }
 
+  const brand = sessionResult.data.brand as { brand_name?: string; hq_name?: string } | null
+  const ftcSummary = brand?.brand_name
+    ? await findFtcBrandRecord(brand.brand_name, brand.hq_name).catch(() => null)
+    : null
+
   const questions =
     stepNumber != null && !Number.isNaN(stepNumber)
       ? allQuestions.filter((q) => q.step_number === stepNumber)
       : allQuestions
 
-  const finalAnswers = [...((answersResult.data ?? []) as QuestionAnswer[])]
+  const syncedAnswers = await syncFtcOfficialAnswersForSession({
+    sessionId,
+    ftc: ftcSummary,
+    allQuestions,
+    existingAnswers: (answersResult.data ?? []) as QuestionAnswer[],
+  })
+  const finalAnswers = [...syncedAnswers]
   const prefs = profileResult.data?.preferences as Record<string, string> | undefined
 
   if (prefs && allQuestions.length > 0) {

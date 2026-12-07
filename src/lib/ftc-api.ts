@@ -16,11 +16,15 @@ export interface FtcIndustryBenchmark {
 
 export interface FtcBrandSummary {
   year: string
+  brandMnno?: string
   brandName: string
   hqName: string
   categoryLarge: string
   categoryMedium: string
+  majorProducts?: string
+  businessStartDate?: string
   storeCount: number
+  directStoreCount?: number | null
   newCount: number
   endCount: number
   cancelCount: number
@@ -66,6 +70,16 @@ interface RawFntnItem {
   smtnAmt?: number
 }
 
+interface RawRlsBrandItem {
+  jngBizCrtraYr?: string
+  brandMnno?: string
+  jnghdqrtrsMnno?: string
+  brandNm?: string
+  corpNm?: string
+  majrGdsNm?: string
+  jngBizStrtDate?: string
+}
+
 interface FtcCatalogBundle {
   generatedAt: number
   records: FtcBrandSummary[]
@@ -75,7 +89,7 @@ interface FtcCatalogBundle {
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const FTC_TARGET_YEAR = '2025'
 const STORAGE_BUCKET = 'documents'
-const STORAGE_CACHE_PATH = '_system/ftc_catalog_2025_v2.json'
+const STORAGE_CACHE_PATH = '_system/ftc_catalog_2025_v3.json'
 
 // 한국 소비자들이 자주 검색하는 프랜차이즈 약칭·오타 → 공정위 공식 등록명 매핑
 const KOREAN_BRAND_ALIASES: Record<string, string[]> = {
@@ -148,6 +162,7 @@ const KOREAN_BRAND_ALIASES: Record<string, string[]> = {
 const globalForFtc = globalThis as typeof globalThis & {
   __ftcBundleCache?: { bundle: FtcCatalogBundle; expiresAt: number }
   __ftcBundleInFlight?: Promise<FtcCatalogBundle>
+  __ftcDirectStoreCache?: Map<string, number>
 }
 
 function getEncodedServiceKey(): string | null {
@@ -168,10 +183,15 @@ function stripParentheses(value: string): string {
   return value.replace(/\([^)]*\)/g, '').trim()
 }
 
-async function fetchAllFtcPages<T>(baseUrl: string, year: string, encodedKey: string): Promise<T[]> {
+async function fetchAllFtcPages<T>(
+  baseUrl: string,
+  year: string,
+  encodedKey: string,
+  yearParamName: 'yr' | 'jngBizCrtraYr' = 'yr'
+): Promise<T[]> {
   const pageSize = 5000
   const buildUrl = (pageNo: number) =>
-    `${baseUrl}?serviceKey=${encodedKey}&pageNo=${pageNo}&numOfRows=${pageSize}&resultType=json&yr=${year}`
+    `${baseUrl}?serviceKey=${encodedKey}&pageNo=${pageNo}&numOfRows=${pageSize}&resultType=json&${yearParamName}=${year}`
 
   const firstRes = await fetch(buildUrl(1), {
     cache: 'no-store',
@@ -303,17 +323,25 @@ async function fetchFreshFtcBundle(): Promise<FtcCatalogBundle> {
     return { generatedAt: Date.now(), records: [], benchmarks: {} }
   }
 
-  const [frcsItems, fntnItems] = await Promise.all([
+  const [frcsItems, fntnItems, rlsItems] = await Promise.all([
     fetchAllFtcPages<RawFrcsItem>(
       'https://apis.data.go.kr/1130000/FftcBrandFrcsStatsService/getBrandFrcsStats',
       FTC_TARGET_YEAR,
-      encodedKey
+      encodedKey,
+      'yr'
     ),
     fetchAllFtcPages<RawFntnItem>(
       'https://apis.data.go.kr/1130000/FftcBrandFntnStatsService/getBrandFntnStats',
       FTC_TARGET_YEAR,
-      encodedKey
+      encodedKey,
+      'yr'
     ),
+    fetchAllFtcPages<RawRlsBrandItem>(
+      'https://apis.data.go.kr/1130000/FftcBrandRlsInfo2_Service/getBrandinfo',
+      FTC_TARGET_YEAR,
+      encodedKey,
+      'jngBizCrtraYr'
+    ).catch(() => [] as RawRlsBrandItem[]),
   ])
 
   const fntnMap = new Map<string, RawFntnItem>()
@@ -327,6 +355,17 @@ async function fetchFreshFtcBundle(): Promise<FtcCatalogBundle> {
     }
   }
 
+  const rlsMap = new Map<string, RawRlsBrandItem>()
+  const rlsByBrandMap = new Map<string, RawRlsBrandItem>()
+  for (const item of rlsItems) {
+    const b = normalizeText(item.brandNm ?? '')
+    const c = normalizeText(item.corpNm ?? '')
+    if (b) {
+      rlsMap.set(`${b}::${c}`, item)
+      if (!rlsByBrandMap.has(b)) rlsByBrandMap.set(b, item)
+    }
+  }
+
   const records: FtcBrandSummary[] = []
   for (const item of frcsItems) {
     const brandName = (item.brandNm ?? '').trim()
@@ -336,6 +375,7 @@ async function fetchFreshFtcBundle(): Promise<FtcCatalogBundle> {
     const bKey = normalizeText(brandName)
     const cKey = normalizeText(hqName)
     const fntn = fntnMap.get(`${bKey}::${cKey}`) ?? fntnByBrandMap.get(bKey)
+    const rls = rlsMap.get(`${bKey}::${cKey}`) ?? rlsByBrandMap.get(bKey)
 
     const storeCount = Number(item.frcsCnt ?? 0)
     const newCount = Number(item.newFrcsRgsCnt ?? 0)
@@ -358,10 +398,13 @@ async function fetchFreshFtcBundle(): Promise<FtcCatalogBundle> {
 
     records.push({
       year: String(item.yr ?? FTC_TARGET_YEAR),
+      brandMnno: rls?.brandMnno?.trim() || undefined,
       brandName,
       hqName,
       categoryLarge: (item.indutyLclasNm ?? '').trim(),
       categoryMedium: (item.indutyMlsfcNm ?? '').trim(),
+      majorProducts: rls?.majrGdsNm?.trim() || undefined,
+      businessStartDate: rls?.jngBizStrtDate?.trim() || undefined,
       storeCount,
       newCount,
       endCount,
@@ -549,6 +592,45 @@ export async function searchFtcBrands(
   return scored.slice(0, limit).map((s) => attachBenchmark(s.item, benchmarks))
 }
 
+/**
+ * 공정위 가맹점 및 직영점 현황 API(FftcBrandFrcsDropInfo3_Service)에서 브랜드 관리번호 기준 직영점 수(dmsCnt) 조회
+ */
+export async function fetchFtcDirectStoreCount(brandMnno?: string): Promise<number | null> {
+  if (!brandMnno) return null
+  if (!globalForFtc.__ftcDirectStoreCache) {
+    globalForFtc.__ftcDirectStoreCache = new Map()
+  }
+  const cached = globalForFtc.__ftcDirectStoreCache.get(brandMnno)
+  if (cached !== undefined) return cached
+
+  const encodedKey = getEncodedServiceKey()
+  if (!encodedKey) return null
+
+  try {
+    const url = `https://apis.data.go.kr/1130000/FftcBrandFrcsDropInfo3_Service/getbrandFrcsDmsstus2?serviceKey=${encodedKey}&pageNo=1&numOfRows=25&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&brandMnno=${encodeURIComponent(brandMnno)}`
+    const res = await fetch(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!res.ok) return null
+    const json = (await res.json()) as {
+      resultCode?: string
+      items?: Array<{ areaNm?: string; dmsCnt?: number }>
+    }
+    if (json.resultCode !== '00' || !Array.isArray(json.items)) return null
+
+    const totalRow = json.items.find((x) => x.areaNm === '전체')
+    const directCount = totalRow
+      ? Number(totalRow.dmsCnt ?? 0)
+      : json.items.reduce((sum, x) => sum + Number(x.dmsCnt ?? 0), 0)
+
+    globalForFtc.__ftcDirectStoreCache.set(brandMnno, directCount)
+    return directCount
+  } catch {
+    return null
+  }
+}
+
 export async function findFtcBrandRecord(
   brandName: string,
   hqName?: string | null
@@ -561,6 +643,8 @@ export async function findFtcBrandRecord(
   const { records, benchmarks } = await getFtcBundle()
   if (records.length === 0) return null
 
+  let matched: FtcBrandSummary | null = null
+
   if (targetHq) {
     const exactBoth = records.find((item) => {
       const b = normalizeText(item.brandName)
@@ -571,19 +655,30 @@ export async function findFtcBrandRecord(
         (h === targetHq || h.includes(targetHq) || targetHq.includes(h))
       )
     })
-    if (exactBoth) return attachBenchmark(exactBoth, benchmarks)
+    if (exactBoth) matched = attachBenchmark(exactBoth, benchmarks)
   }
 
-  const exactMatches = records
-    .filter((item) => {
-      const b = normalizeText(item.brandName)
-      const c = normalizeText(stripParentheses(item.brandName))
-      return b === targetBrand || c === targetCore
-    })
-    .sort((a, b) => b.storeCount - a.storeCount)
-  if (exactMatches[0]) return attachBenchmark(exactMatches[0], benchmarks)
+  if (!matched) {
+    const exactMatches = records
+      .filter((item) => {
+        const b = normalizeText(item.brandName)
+        const c = normalizeText(stripParentheses(item.brandName))
+        return b === targetBrand || c === targetCore
+      })
+      .sort((a, b) => b.storeCount - a.storeCount)
+    if (exactMatches[0]) matched = attachBenchmark(exactMatches[0], benchmarks)
+  }
 
-  // 약칭·토큰 기반 최적 검색 매칭
-  const fuzzy = await searchFtcBrands(brandName, 1)
-  return fuzzy[0] ?? null
+  if (!matched) {
+    const fuzzy = await searchFtcBrands(brandName, 1)
+    matched = fuzzy[0] ?? null
+  }
+
+  if (!matched) return null
+
+  const directStoreCount = await fetchFtcDirectStoreCount(matched.brandMnno)
+  return {
+    ...matched,
+    directStoreCount,
+  }
 }

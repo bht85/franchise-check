@@ -6,6 +6,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { VERDICT_CONFIG, getScoreLevel, formatKRW } from '@/types'
 import type { ReportData, RiskFlag } from '@/types'
 import FtcBenchmarkSection from '@/components/report/FtcBenchmarkSection'
+import ScoreBreakdownSection from '@/components/report/ScoreBreakdownSection'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
 
 interface Props {
@@ -110,6 +111,14 @@ export default async function SharedReportPage({ params }: Props) {
       </div>
 
       <div className="max-w-xl mx-auto px-4 py-6 space-y-5">
+        {/* 점수 산출 근거 영수증 */}
+        {reportData.score_explanation && (
+          <ScoreBreakdownSection
+            explanation={reportData.score_explanation}
+            brandName={reportData.brand?.brand_name}
+          />
+        )}
+
         {/* 공정위 공식 데이터 & 동종 업종 평균 비교 */}
         {resolvedFtc && <FtcBenchmarkSection ftc={resolvedFtc} />}
 

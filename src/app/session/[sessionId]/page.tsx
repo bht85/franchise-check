@@ -8,6 +8,7 @@ import { getCachedActiveQuestions } from '@/lib/supabase/queries'
 import CategoryHubClient from '@/components/survey/CategoryHubClient'
 import BrandNewsSection from '@/components/survey/BrandNewsSection'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
+import { syncFtcOfficialAnswersForSession } from '@/lib/ftc-auto-answers'
 import type { QuestionAnswer } from '@/types'
 
 interface Props {
@@ -45,8 +46,19 @@ export default async function SessionHubPage({ params, searchParams }: Props) {
   }
 
   const brand = session.brand as { brand_name: string; hq_name: string } | null
+  const brandName = brand?.brand_name ?? ''
+  const ftcSummary = brandName
+    ? await findFtcBrandRecord(brandName, brand?.hq_name).catch(() => null)
+    : null
+
   const typedQuestions = allQuestions.filter((q) => HUB_STEPS.has(q.step_number))
-  const typedAnswers = (answersResult.data ?? []) as QuestionAnswer[]
+  const rawAnswers = (answersResult.data ?? []) as QuestionAnswer[]
+  const typedAnswers = await syncFtcOfficialAnswersForSession({
+    sessionId,
+    ftc: ftcSummary,
+    allQuestions,
+    existingAnswers: rawAnswers,
+  })
 
   const quickCheckQuestions = typedQuestions.filter((q) => q.is_quick_check)
   const answersMap: Record<string, QuestionAnswer> = {}
@@ -68,10 +80,6 @@ export default async function SessionHubPage({ params, searchParams }: Props) {
   }
 
   const justCompletedStep = completed ? parseInt(completed, 10) : null
-  const brandName = brand?.brand_name ?? ''
-  const ftcSummary = brandName
-    ? await findFtcBrandRecord(brandName, brand?.hq_name).catch(() => null)
-    : null
 
   return (
     <CategoryHubClient

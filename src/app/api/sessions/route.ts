@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import { getCachedActiveQuestions } from '@/lib/supabase/queries'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
+import { buildFtcOfficialAnswerRows } from '@/lib/ftc-auto-answers'
 import { checkRateLimit, sanitizeText, verifySameOrigin } from '@/lib/security'
 import type { SourceType } from '@/types'
 
@@ -186,32 +187,10 @@ export async function POST(req: NextRequest) {
     addPrefill('monthly_loan_payment', monthlyLoanNum, 'self_verified')
   }
 
-  // 공정위 공식 등록 데이터가 있는 브랜드는 사용자가 일일이 정보공개서를 뒤지지 않도록 7개 공식 지표 선반영
+  // 공정위 공식 등록 데이터가 있는 브랜드는 10개 공식 지표(가맹비·교육비·보증금·매출·산정기간·산정매장·직영점·가맹점수·신규·폐점) 자동 확정 (중복 설문 생략)
   if (ftc) {
-    if (ftc.franchiseFeeWon > 0) {
-      addPrefill('franchise_fee_confirmed', ftc.franchiseFeeWon, 'disclosure_doc')
-    }
-    if (ftc.educationFeeWon > 0) {
-      addPrefill('education_fee_confirmed', ftc.educationFeeWon, 'disclosure_doc')
-    }
-    if (ftc.depositWon > 0) {
-      addPrefill('deposit_confirmed', ftc.depositWon, 'disclosure_doc')
-    }
-    if (ftc.monthlyAvgSalesWon > 0) {
-      addPrefill('disclosure_avg_sales', ftc.monthlyAvgSalesWon, 'disclosure_doc')
-    }
-    if (ftc.storeCount > 0) {
-      addPrefill(
-        'total_store_count',
-        `${ftc.storeCount.toLocaleString()}개 (${ftc.year} 공정위 기준)`,
-        'disclosure_doc'
-      )
-      addPrefill('new_stores_last_year', `${ftc.newCount.toLocaleString()}개`, 'disclosure_doc')
-      addPrefill(
-        'closed_stores_last_year',
-        `${ftc.closureCount.toLocaleString()}개 (해지 ${ftc.cancelCount}·종료 ${ftc.endCount})`,
-        'disclosure_doc'
-      )
+    for (const ftcRow of buildFtcOfficialAnswerRows(ftc, questions)) {
+      addPrefill(ftcRow.question_key, ftcRow.answer_value, ftcRow.source_type)
     }
   }
 

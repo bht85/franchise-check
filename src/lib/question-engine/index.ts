@@ -8,11 +8,13 @@ import { STEP_LABELS } from '@/types'
 export interface QuestionEngineOptions {
   questions: Question[]
   answers: Record<string, QuestionAnswer>  // question_id → answer
+  skipDisclosureAutoFilled?: boolean       // 공정위 API로 이미 공식 확인된 중복 질문은 설문 카드에서 자동 생략
 }
 
 export class QuestionEngine {
   private questions: Question[]
   private answers: Record<string, QuestionAnswer>
+  private skipDisclosureAutoFilled: boolean
 
   constructor(options: QuestionEngineOptions) {
     this.questions = [...options.questions].sort((a, b) => {
@@ -20,6 +22,7 @@ export class QuestionEngine {
       return a.order_in_step - b.order_in_step
     })
     this.answers = options.answers
+    this.skipDisclosureAutoFilled = options.skipDisclosureAutoFilled ?? false
   }
 
   /** 답변이 업데이트될 때 엔진 상태를 갱신 */
@@ -35,6 +38,12 @@ export class QuestionEngine {
    * - conditions가 있으면 하나라도 만족해야 표시 (OR 조건)
    */
   private shouldShow(question: Question): boolean {
+    if (this.skipDisclosureAutoFilled) {
+      const autoAns = this.getAnswerByQuestionId(question.id)
+      if (autoAns?.source_type === 'disclosure_doc' && autoAns.answer_state === 'confirmed') {
+        return false
+      }
+    }
     if (!question.conditions || question.conditions.length === 0) {
       return true
     }

@@ -7,6 +7,8 @@ import type {
   FollowupQuestion,
   FinalVerdict,
   Brand,
+  ScoreBreakdownItem,
+  ScoreExplanation,
 } from '@/types'
 import { formatKRW } from '@/types'
 import { parseKoreanAmountToWon } from '@/lib/document-parser/extractor'
@@ -39,6 +41,7 @@ export interface RiskEngineInput {
 
 export interface RiskEngineOutput {
   result: Omit<RiskResult, 'id' | 'calculated_at'>
+  scoreExplanation: ScoreExplanation
   flags: Omit<RiskFlag, 'id' | 'created_at'>[]
   followupQuestions: Omit<FollowupQuestion, 'id' | 'created_at'>[]
   negotiationMessage: string
@@ -129,21 +132,30 @@ function estimateTotalInvestment(input: RiskEngineInput): number {
 export class RiskEngine {
   calculate(input: RiskEngineInput): RiskEngineOutput {
     const flags = this.detectAll(input)
-    const result = this.calcScores(input, flags)
+    const scoreExplanation = this.buildScoreExplanation(input, flags)
+    const result = this.calcScores(input, flags, scoreExplanation.totalScore)
     const followupQuestions = this.generateFollowupQuestions(flags, input)
     const negotiationMessage = this.generateNegotiationMessage(flags, input)
     const verdict = this.determineVerdict(result, flags)
 
-    return { result, flags, followupQuestions, negotiationMessage, verdict }
+    return {
+      result,
+      scoreExplanation,
+      flags,
+      followupQuestions,
+      negotiationMessage,
+      verdict,
+    }
   }
 
   private calcScores(
     input: RiskEngineInput,
-    flags: Omit<RiskFlag, 'id' | 'created_at'>[]
+    flags: Omit<RiskFlag, 'id' | 'created_at'>[],
+    readinessScore: number
   ): Omit<RiskResult, 'id' | 'calculated_at'> {
     return {
       session_id: input.sessionId,
-      readiness_score: this.calcReadiness(input, flags),
+      readiness_score: readinessScore,
       info_check_score: this.calcInfoCheck(input),
       financial_burden_score: this.calcFinancialBurden(input),
       hq_transparency_score: this.calcHqTransparency(input),
@@ -154,21 +166,202 @@ export class RiskEngine {
     }
   }
 
-  private calcReadiness(
+  private buildBrandBenchmarkGrade(
+    ftc?: FtcBrandSummary | null
+  ): ScoreExplanation['brandBenchmarkGrade'] {
+    if (!ftc) return null
+    const bench = ftc.industryBenchmark
+    const salesDiffPct =
+      bench && bench.avgMonthlySalesWon > 0 && ftc.monthlyAvgSalesWon > 0
+        ? Math.round(
+            ((ftc.monthlyAvgSalesWon - bench.avgMonthlySalesWon) / bench.avgMonthlySalesWon) * 100
+          )
+        : null
+
+    const parts: string[] = [`전국 ${ftc.storeCount.toLocaleString()}개점`]
+    if (ftc.monthlyAvgSalesWon > 0) {
+      parts.push(
+        `월매출 ${formatKRW(ftc.monthlyAvgSalesWon)}${
+          salesDiffPct !== null
+            ? ` (업종평균 ${salesDiffPct >= 0 ? `+${salesDiffPct}` : salesDiffPct}%)`
+            : ''
+        }`
+      )
+    }
+    parts.push(
+      `해지·종료율 ${ftc.closureRatePct}%${
+        bench ? ` (업종평균 ${bench.avgClosureRatePct}%)` : ''
+      }`
+    )
+    const summary = parts.join(' · ')
+
+    if (
+      ftc.closureRatePct >= 12 ||
+      (salesDiffPct !== null && salesDiffPct <= -25)
+    ) {
+      return {
+        grade: 'caution',
+        label: '공정위 공식 지표 주의 구간',
+        summary,
+      }
+    }
+
+    if (
+      ftc.closureRatePct <= 5 &&
+      ((salesDiffPct !== null && salesDiffPct >= 10) || ftc.storeCount >= 300)
+    ) {
+      return {
+        grade: 'excellent',
+        label: '공정위 공식 지표 양호 (업종 평균 상회)',
+        summary,
+      }
+    }
+
+    return {
+      grade: 'average',
+      label: '공정위 공식 지표 업종 평균 수준',
+      summary,
+    }
+  }
+
+  /**
+   * 투명한 점수 산출 근거 생성 (이중 과도 감점 제거 + 항목별 가감점 영수증 제공)
+   */
+  private buildScoreExplanation(
     input: RiskEngineInput,
     flags: Omit<RiskFlag, 'id' | 'created_at'>[]
-  ): number {
-    const criticalFlags = flags.filter((f) => f.severity === 'critical').length
-    const warningFlags = flags.filter((f) => f.severity === 'warning').length
+  ): ScoreExplanation {
+    const activeQs = input.questions.filter((q) => q.is_active)
+    let confirmedCount = 0
+    let ftcAutoCount = 0
+    let unknownCount = 0
+    let uncheckedCount = 0
 
-    let score = this.calcInfoCheck(input)
-    // 문서 추출을 통해 핵심 조항이 보완된 경우 가산점 반영
+    for (const q of activeQs) {
+      const ans = input.answersByKey[q.question_key]
+      const state = ans?.answer_state ?? 'not_checked'
+      const val = ans?.answer_value
+      if (state === 'confirmed' && !isUnverifiedChoice(val)) {
+        confirmedCount++
+        if (ans?.source_type === 'disclosure_doc') ftcAutoCount++
+      } else if (state === 'unknown' || (state === 'confirmed' && isUnverifiedChoice(val))) {
+        unknownCount++
+      } else {
+        uncheckedCount++
+      }
+    }
+
+    const baseScore = this.calcInfoCheck(input)
+    const items: ScoreBreakdownItem[] = [
+      {
+        label: '기본 항목 확인 점수',
+        detail: `전체 ${activeQs.length}개 점검 항목 중 ${confirmedCount}개 확인 완료${
+          ftcAutoCount > 0 ? ` (공정위 공식 데이터 ${ftcAutoCount}개 자동 반영)` : ''
+        }${unknownCount > 0 ? ` · 미확인 답변 ${unknownCount}개 부분 반영` : ''}`,
+        delta: baseScore,
+        kind: 'base',
+      },
+    ]
+
+    let running = baseScore
+
     const confirmedDocs = input.extractions.filter((e) => e.confidence === 'confirmed').length
-    if (confirmedDocs >= 5) score = Math.min(100, score + 10)
+    if (confirmedDocs >= 5) {
+      items.push({
+        label: '서류 원문 AI 대조 가산점',
+        detail: `업로드 서류에서 핵심 계약·비용 조항 ${confirmedDocs}건 원문 확인`,
+        delta: 8,
+        kind: 'bonus',
+      })
+      running += 8
+    }
 
-    score -= criticalFlags * 18
-    score -= warningFlags * 7
-    return Math.max(0, Math.min(100, score))
+    // 1) 본사 설명 vs 공식/서류 불일치 감점
+    const discrepancyFlags = flags.filter((f) => f.flag_type === 'discrepancy')
+    let substantivePenalty = 0
+    if (discrepancyFlags.length > 0) {
+      const rawDed = discrepancyFlags.reduce(
+        (sum, f) => sum + (f.severity === 'critical' ? 14 : 7),
+        0
+      )
+      const ded = Math.min(28, rawDed)
+      substantivePenalty += ded
+      running -= ded
+      items.push({
+        label: `본사 설명 · 공식 수치 불일치 (${discrepancyFlags.length}건)`,
+        detail: discrepancyFlags.map((f) => f.title).join(' / '),
+        delta: -ded,
+        kind: 'deduction',
+      })
+    }
+
+    // 2) 계약 조건 · 해지율 위험 감점
+    const contractFlags = flags.filter((f) => f.flag_type === 'contract_risk')
+    if (contractFlags.length > 0) {
+      const rawDed = contractFlags.reduce(
+        (sum, f) => sum + (f.severity === 'critical' ? 12 : f.severity === 'warning' ? 5 : 0),
+        0
+      )
+      const ded = Math.min(24, rawDed)
+      if (ded > 0) {
+        substantivePenalty += ded
+        running -= ded
+        items.push({
+          label: `계약 조항 · 폐점률 주의 (${contractFlags.length}건)`,
+          detail: contractFlags.map((f) => f.title).join(' / '),
+          delta: -ded,
+          kind: 'deduction',
+        })
+      }
+    }
+
+    // 3) 자기자본 대비 창업비 초과 / 고정비 부담 감점
+    const financialFlags = flags.filter((f) => f.flag_type === 'financial_risk')
+    if (financialFlags.length > 0) {
+      const rawDed = financialFlags.reduce(
+        (sum, f) => sum + (f.severity === 'critical' ? 10 : f.severity === 'warning' ? 5 : 0),
+        0
+      )
+      const ded = Math.min(18, rawDed)
+      if (ded > 0) {
+        substantivePenalty += ded
+        running -= ded
+        items.push({
+          label: `자본 · 수익 구조 부담 (${financialFlags.length}건)`,
+          detail: financialFlags.map((f) => f.title).join(' / '),
+          delta: -ded,
+          kind: 'deduction',
+        })
+      }
+    }
+
+    // 4) 계약 서명 전 필수 실사(산정서·영업지역·현직 점주) 미완료 감점 (과도한 -18점 이중 감점 대신 건당 -3점 적용)
+    const missingCriticalFlags = flags.filter((f) => f.flag_type === 'missing_critical')
+    if (missingCriticalFlags.length > 0) {
+      const ded = Math.min(12, missingCriticalFlags.length * 3)
+      running -= ded
+      items.push({
+        label: `서명 전 필수 실사 미완료 (${missingCriticalFlags.length}건)`,
+        detail: missingCriticalFlags.map((f) => f.title).join(' / '),
+        delta: -ded,
+        kind: 'deduction',
+      })
+    }
+
+    const totalScore = Math.max(0, Math.min(100, running))
+    const potentialMaxScore = Math.max(totalScore, Math.min(100, 100 - substantivePenalty))
+
+    return {
+      totalScore,
+      confirmedCount,
+      ftcAutoCount,
+      unknownCount,
+      uncheckedCount,
+      totalQuestions: activeQs.length,
+      potentialMaxScore,
+      brandBenchmarkGrade: this.buildBrandBenchmarkGrade(input.ftcSummary),
+      items,
+    }
   }
 
   private calcInfoCheck(input: RiskEngineInput): number {
@@ -898,11 +1091,23 @@ export class RiskEngine {
     result: Omit<RiskResult, 'id' | 'calculated_at'>,
     flags: Omit<RiskFlag, 'id' | 'created_at'>[]
   ): FinalVerdict {
-    const criticalCount = flags.filter((f) => f.severity === 'critical').length
+    // 단순 미확인(missing_critical)과 실제 위험/수치 불일치(discrepancy/contract_risk/financial_risk)를 엄격히 구분
+    const substantiveCriticalCount = flags.filter(
+      (f) => f.severity === 'critical' && f.flag_type !== 'missing_critical'
+    ).length
+    const missingCriticalCount = flags.filter((f) => f.flag_type === 'missing_critical').length
 
-    if (criticalCount >= 3) return 'expert_consultation'
-    if (criticalCount >= 1 || result.readiness_score < 40) return 'need_more_info'
-    if (result.readiness_score >= 80 && result.info_check_score >= 70) return 'well_confirmed'
+    if (substantiveCriticalCount >= 2) return 'expert_consultation'
+    if (
+      substantiveCriticalCount >= 1 &&
+      flags.some((f) => f.flag_type === 'discrepancy' && f.severity === 'critical')
+    ) {
+      return 'expert_consultation'
+    }
+    if (result.readiness_score < 55 || missingCriticalCount >= 1) return 'need_more_info'
+    if (result.readiness_score >= 80 && result.info_check_score >= 70 && substantiveCriticalCount === 0) {
+      return 'well_confirmed'
+    }
     return 'mostly_confirmed'
   }
 
