@@ -1,30 +1,20 @@
 export const dynamic = 'force-dynamic'
 
 import { redirect } from 'next/navigation'
-import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
+import Link from 'next/link'
+import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { isAdminUser } from '@/lib/security'
-import { Activity, FileText, TrendingUp, Sparkles, PhoneCall } from 'lucide-react'
-import type { ReportData, ConsultationLead } from '@/types'
-
-type BrandRelation = { brand_name?: string } | Array<{ brand_name?: string }> | null | undefined
-type ReportRelation =
-  | { report_data?: ReportData; verdict?: string }
-  | Array<{ report_data?: ReportData; verdict?: string }>
-  | null
-  | undefined
-
-function getBrandName(brand: BrandRelation): string {
-  if (!brand) return '알 수 없음'
-  if (Array.isArray(brand)) return brand[0]?.brand_name || '알 수 없음'
-  return brand.brand_name || '알 수 없음'
-}
-
-function getSessionScore(reports: ReportRelation): number | null {
-  if (!reports) return null
-  const first = Array.isArray(reports) ? reports[0] : reports
-  const score = first?.report_data?.risk_result?.readiness_score
-  return typeof score === 'number' ? score : null
-}
+import { loadAdminSnapshot } from '@/lib/admin-data'
+import {
+  Activity,
+  FileText,
+  TrendingUp,
+  Sparkles,
+  PhoneCall,
+  Users,
+  ArrowRight,
+  Download,
+} from 'lucide-react'
 
 export default async function AdminDashboardPage() {
   const supabase = await createSupabaseServerClient()
@@ -41,131 +31,75 @@ export default async function AdminDashboardPage() {
     redirect('/dashboard')
   }
 
-  const adminDb = createSupabaseAdminClient()
-
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-
-  const [
-    { count: totalSessions },
-    { count: todaySessions },
-    { count: premiumSessions },
-    { data: allSessions },
-    { data: recentSessions },
-    { data: allReports },
-    { data: allProfiles },
-  ] = await Promise.all([
-    adminDb.from('brand_sessions').select('*', { count: 'exact', head: true }),
-    adminDb
-      .from('brand_sessions')
-      .select('*', { count: 'exact', head: true })
-      .gte('created_at', today.toISOString()),
-    adminDb
-      .from('brand_sessions')
-      .select('*', { count: 'exact', head: true })
-      .eq('is_premium', true),
-    adminDb
-      .from('brand_sessions')
-      .select('brand_id, brand:brands(brand_name)')
-      .order('created_at', { ascending: false })
-      .limit(1000),
-    adminDb
-      .from('brand_sessions')
-      .select(
-        'id, created_at, user_id, status, is_premium, completion_pct, brand:brands(brand_name), reports(report_data, verdict)'
-      )
-      .order('created_at', { ascending: false })
-      .limit(10),
-    adminDb
-      .from('reports')
-      .select('session_id, report_data')
-      .order('created_at', { ascending: false })
-      .limit(200),
-    adminDb.from('user_profiles').select('preferences').limit(1000),
-  ])
-
-  const optInUsersCount = (allProfiles ?? []).filter((p) => {
-    const prefs = p.preferences as Record<string, unknown> | null
-    return prefs?.marketing_opt_in === true || prefs?.marketing_opt_in === 'true'
-  }).length
-
-  let privateLeads: ConsultationLead[] = []
-  try {
-    const { data: leadBlob } = await adminDb.storage
-      .from('documents')
-      .download('_system/consultation_leads_v1.json')
-    if (leadBlob) {
-      const parsed = JSON.parse(await leadBlob.text()) as { leads?: ConsultationLead[] }
-      if (Array.isArray(parsed.leads)) {
-        privateLeads = parsed.leads
-      }
-    }
-  } catch {
-    // 아직 생성된 리드 파일이 없는 경우 무시
-  }
-
-  const legacyLeads: ConsultationLead[] = (allReports ?? [])
-    .flatMap((r) => ((r.report_data as ReportData | null)?.lead_requests ?? []))
-    .filter((l) => Boolean(l.contact_phone))
-
-  const mergedLeadMap = new Map<string, ConsultationLead>()
-  for (const l of [...legacyLeads, ...privateLeads]) {
-    mergedLeadMap.set(l.id, l)
-  }
-  const allLeads: ConsultationLead[] = Array.from(mergedLeadMap.values()).sort(
-    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  )
-
-  const brandCounts: Record<string, { name: string; count: number }> = {}
-  if (allSessions) {
-    allSessions.forEach((s) => {
-      if (!s.brand_id || !s.brand) return
-      const brandName = getBrandName(s.brand as BrandRelation)
-      if (!brandCounts[s.brand_id]) {
-        brandCounts[s.brand_id] = { name: brandName, count: 0 }
-      }
-      brandCounts[s.brand_id].count++
-    })
-  }
-
-  const topBrands = Object.values(brandCounts)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 5)
+  const snapshot = await loadAdminSnapshot()
+  const {
+    totalUsers,
+    optInUsersCount,
+    capitalKnownCount,
+    totalSessions,
+    todaySessions,
+    premiumSessions,
+    allLeads,
+    topBrands,
+    recentSessions,
+  } = snapshot
 
   return (
     <div className="space-y-8">
-      <div>
-        <div className="flex items-baseline gap-2 mb-1.5">
-          <span className="text-xs font-black tracking-wider text-[#F59E0B] uppercase">
-            ADMIN OVERVIEW
-          </span>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <div className="flex items-baseline gap-2 mb-1.5">
+            <span className="text-xs font-black tracking-wider text-[#F59E0B] uppercase">
+              ADMIN OVERVIEW
+            </span>
+          </div>
+          <h2 className="text-2xl font-extrabold text-[#F8FAFC] tracking-tight">대시보드 요약</h2>
+          <p className="text-sm text-[#9CA3AF] mt-1">
+            전체 가입 회원 DB, 검증 세션 및 상담 전환 현황을 한눈에 모니터링합니다.
+          </p>
         </div>
-        <h2 className="text-2xl font-extrabold text-[#F8FAFC] tracking-tight">대시보드 요약</h2>
-        <p className="text-sm text-[#9CA3AF] mt-1">시스템의 전체 검증 세션 및 전환 현황을 모니터링합니다.</p>
+
+        <Link
+          href="/admin/members"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold text-xs sm:text-sm transition-colors shrink-0"
+        >
+          <Users size={16} />
+          수집 회원 · 창업 DB 보기 ({totalUsers}명)
+          <ArrowRight size={15} />
+        </Link>
       </div>
 
       {/* 핵심 지표 카드 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <Link
+          href="/admin/members"
+          className="bg-[#13151C] p-6 rounded-2xl border border-[#F59E0B]/30 hover:border-[#F59E0B] transition-colors flex items-center gap-4"
+        >
+          <div className="w-12 h-12 bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[#F59E0B] rounded-xl flex items-center justify-center shrink-0">
+            <Users size={22} />
+          </div>
+          <div>
+            <p className="text-xs text-[#9CA3AF] font-medium">수집 회원 (이메일 DB)</p>
+            <p className="text-2xl font-extrabold text-[#F59E0B] tabular-nums mt-0.5">
+              {totalUsers}
+              <span className="text-xs font-semibold text-[#9CA3AF] ml-1.5">
+                (자본·지역 {capitalKnownCount}명)
+              </span>
+            </p>
+          </div>
+        </Link>
+
         <div className="bg-[#13151C] p-6 rounded-2xl border border-white/10 flex items-center gap-4">
           <div className="w-12 h-12 bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[#F59E0B] rounded-xl flex items-center justify-center shrink-0">
             <FileText size={22} />
           </div>
           <div>
-            <p className="text-xs text-[#9CA3AF] font-medium">총 검증 세션</p>
+            <p className="text-xs text-[#9CA3AF] font-medium">총 검증 세션 / 오늘</p>
             <p className="text-2xl font-extrabold text-[#F8FAFC] tabular-nums mt-0.5">
-              {totalSessions || 0}
-            </p>
-          </div>
-        </div>
-
-        <div className="bg-[#13151C] p-6 rounded-2xl border border-white/10 flex items-center gap-4">
-          <div className="w-12 h-12 bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[#F59E0B] rounded-xl flex items-center justify-center shrink-0">
-            <Activity size={22} />
-          </div>
-          <div>
-            <p className="text-xs text-[#9CA3AF] font-medium">오늘 생성된 세션</p>
-            <p className="text-2xl font-extrabold text-[#F8FAFC] tabular-nums mt-0.5">
-              {todaySessions || 0}
+              {totalSessions}
+              <span className="text-xs font-semibold text-[#9CA3AF] ml-1.5">
+                (+{todaySessions} 오늘)
+              </span>
             </p>
           </div>
         </div>
@@ -176,8 +110,8 @@ export default async function AdminDashboardPage() {
           </div>
           <div>
             <p className="text-xs text-[#9CA3AF] font-medium">AI 서류 스캔 세션</p>
-            <p className="text-2xl font-extrabold text-[#F59E0B] tabular-nums mt-0.5">
-              {premiumSessions || 0}
+            <p className="text-2xl font-extrabold text-[#F8FAFC] tabular-nums mt-0.5">
+              {premiumSessions}
             </p>
           </div>
         </div>
@@ -198,14 +132,25 @@ export default async function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* 전문가 검토 & 정책자금 리드 목록 */}
+      {/* 전문가 검토 & 정책자금 & 인테리어 리드 목록 */}
       <div className="bg-[#13151C] rounded-2xl border border-white/10 p-6">
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
           <h3 className="font-bold text-[#F8FAFC] flex items-center gap-2">
             <PhoneCall size={18} className="text-[#F59E0B]" />
-            전문가 계약 검토 · 정책자금 상담 신청 리드
+            전문가 계약 검토 · 정책자금 · 인테리어 상담 리드
           </h3>
-          <span className="text-xs text-[#9CA3AF] tabular-nums">총 {allLeads.length}건</span>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-[#9CA3AF] tabular-nums">총 {allLeads.length}건</span>
+            {allLeads.length > 0 && (
+              <a
+                href="/api/admin/export?type=leads"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#F59E0B] hover:text-[#FBBF24]"
+              >
+                <Download size={13} />
+                CSV
+              </a>
+            )}
+          </div>
         </div>
         {allLeads.length === 0 ? (
           <p className="text-sm text-[#717784] py-4 text-center">아직 접수된 상담 신청 리드가 없습니다.</p>
@@ -216,7 +161,7 @@ export default async function AdminDashboardPage() {
                 <tr>
                   <th className="px-4 py-3 rounded-l-lg">구분</th>
                   <th className="px-4 py-3">브랜드 / 점수</th>
-                  <th className="px-4 py-3">신청자 / 연락처</th>
+                  <th className="px-4 py-3">신청자 연락처</th>
                   <th className="px-4 py-3">희망 지역 · 시기 · 자본</th>
                   <th className="px-4 py-3">메모</th>
                   <th className="px-4 py-3 rounded-r-lg">신청 일시</th>
@@ -284,46 +229,43 @@ export default async function AdminDashboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {recentSessions?.map((session) => {
-                  const score = getSessionScore(session.reports as ReportRelation)
-                  return (
-                    <tr key={session.id} className="border-b border-white/8 last:border-0">
-                      <td className="px-4 py-4 font-semibold text-[#F8FAFC]">
-                        <div className="flex items-center gap-2">
-                          <span>{getBrandName(session.brand as BrandRelation)}</span>
-                          {session.is_premium && (
-                            <span className="text-[10px] font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30 px-1.5 py-0.5 rounded">
-                              PRO
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-4 text-[#9CA3AF] tabular-nums text-xs">
-                        {new Date(session.created_at).toLocaleString('ko-KR')}
-                      </td>
-                      <td className="px-4 py-4">
-                        <div className="flex items-center gap-2">
-                          {session.status === 'completed' ? (
-                            <span className="px-2.5 py-1 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 rounded-full text-xs font-semibold">
-                              완료
-                            </span>
-                          ) : (
-                            <span className="px-2.5 py-1 bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30 rounded-full text-xs font-semibold">
-                              진행중
-                            </span>
-                          )}
-                          <span className="text-xs text-[#717784] tabular-nums">
-                            {session.completion_pct ?? 0}%
+                {recentSessions.map((session) => (
+                  <tr key={session.id} className="border-b border-white/8 last:border-0">
+                    <td className="px-4 py-4 font-semibold text-[#F8FAFC]">
+                      <div className="flex items-center gap-2">
+                        <span>{session.brandName}</span>
+                        {session.is_premium && (
+                          <span className="text-[10px] font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30 px-1.5 py-0.5 rounded">
+                            PRO
                           </span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-4 text-[#D1D5DB] font-semibold tabular-nums">
-                        {score !== null ? `${score}점` : '-'}
-                      </td>
-                    </tr>
-                  )
-                })}
-                {(!recentSessions || recentSessions.length === 0) && (
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-4 text-[#9CA3AF] tabular-nums text-xs">
+                      {new Date(session.created_at).toLocaleString('ko-KR')}
+                    </td>
+                    <td className="px-4 py-4">
+                      <div className="flex items-center gap-2">
+                        {session.status === 'completed' ? (
+                          <span className="px-2.5 py-1 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 rounded-full text-xs font-semibold">
+                            완료
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-1 bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30 rounded-full text-xs font-semibold">
+                            진행중
+                          </span>
+                        )}
+                        <span className="text-xs text-[#717784] tabular-nums">
+                          {session.completion_pct}%
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4 text-[#D1D5DB] font-semibold tabular-nums">
+                      {session.score !== null ? `${session.score}점` : '-'}
+                    </td>
+                  </tr>
+                ))}
+                {recentSessions.length === 0 && (
                   <tr>
                     <td colSpan={4} className="px-4 py-8 text-center text-[#717784]">
                       데이터가 없습니다.
@@ -339,7 +281,7 @@ export default async function AdminDashboardPage() {
         <div className="bg-[#13151C] rounded-2xl border border-white/10 p-6">
           <h3 className="font-bold text-[#F8FAFC] flex items-center gap-2 mb-6">
             <TrendingUp size={18} className="text-[#F59E0B]" />
-            인기 검증 브랜드 TOP 5
+            인기 검증 브랜드 TOP 6
           </h3>
           <ul className="space-y-3">
             {topBrands.map((b, idx) => (
