@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import {
   Calculator,
@@ -11,8 +11,13 @@ import {
   Check,
   AlertTriangle,
   RotateCcw,
+  Search,
+  Loader2,
+  Building2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type { FtcBrandSummary } from '@/lib/ftc-api'
+import { formatKRW } from '@/types'
 
 type ToolTab = 'bep' | 'startup' | 'delivery'
 
@@ -142,6 +147,47 @@ function NumberSliderField({
 export default function FreeToolsClient() {
   const [activeTab, setActiveTab] = useState<ToolTab>('bep')
   const [copied, setCopied] = useState(false)
+
+  // 공정위 공식 브랜드 수치 불러오기 상태
+  const [ftcQuery, setFtcQuery] = useState('')
+  const [ftcResults, setFtcResults] = useState<FtcBrandSummary[]>([])
+  const [ftcSearching, setFtcSearching] = useState(false)
+  const [showFtcDropdown, setShowFtcDropdown] = useState(false)
+  const [appliedFtcBrand, setAppliedFtcBrand] = useState<FtcBrandSummary | null>(null)
+  const ftcBoxRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const q = ftcQuery.trim()
+    if (!q) {
+      return
+    }
+    const timer = setTimeout(async () => {
+      setFtcSearching(true)
+      try {
+        const res = await fetch(`/api/ftc/brands/search?q=${encodeURIComponent(q)}&limit=7`)
+        if (res.ok) {
+          const data = (await res.json()) as { brands?: FtcBrandSummary[] }
+          setFtcResults(data.brands ?? [])
+          setShowFtcDropdown(true)
+        }
+      } catch {
+        setFtcResults([])
+      } finally {
+        setFtcSearching(false)
+      }
+    }, 260)
+    return () => clearTimeout(timer)
+  }, [ftcQuery])
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (ftcBoxRef.current && !ftcBoxRef.current.contains(e.target as Node)) {
+        setShowFtcDropdown(false)
+      }
+    }
+    document.addEventListener('mousedown', onOutside)
+    return () => document.removeEventListener('mousedown', onOutside)
+  }, [])
 
   // ── 1) 실수익 · 원금회수(BEP) 상태 (단위: 만원, %) ──
   const [monthlySales, setMonthlySales] = useState(3500)
@@ -273,8 +319,124 @@ export default function FreeToolsClient() {
     )
   }
 
+  const applyFtcToCalculators = (item: FtcBrandSummary) => {
+    setAppliedFtcBrand(item)
+    setFtcQuery(item.brandName)
+    setShowFtcDropdown(false)
+
+    if (item.monthlyAvgSalesWon > 0) {
+      setMonthlySales(Math.round(item.monthlyAvgSalesWon / 10000))
+    }
+    if (item.totalStartupCostWon > 0) {
+      const totalMan = Math.round(item.totalStartupCostWon / 10000)
+      setInitialInvest(totalMan)
+      const baseFeeMan = Math.round(
+        (item.franchiseFeeWon + item.educationFeeWon + item.depositWon) / 10000
+      )
+      setHqBaseFees(baseFeeMan)
+      const etcFacilityMan = Math.max(500, totalMan - baseFeeMan - storePyeong * interiorPerPyeong)
+      setEquipmentCost(etcFacilityMan)
+    }
+  }
+
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
+      {/* 공정위 공식 브랜드 수치 즉시 불러오기 바 */}
+      <div
+        ref={ftcBoxRef}
+        className="relative bg-[#13151C] border border-[#F59E0B]/35 rounded-2xl p-4 sm:p-5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-[#F59E0B] flex items-center gap-1.5 mb-0.5">
+              <Building2 size={14} />
+              공정거래위원회 {appliedFtcBrand?.year ?? '2025'}년 공식 브랜드 데이터 불러오기
+            </p>
+            <p className="text-xs text-[#9CA3AF] break-keep">
+              실제 프랜차이즈를 검색해 선택하면 공식 월평균 매출과 창업비가 계산기에 바로 입력됩니다.
+            </p>
+          </div>
+          <div className="relative w-full sm:w-80 shrink-0">
+            <Search
+              size={15}
+              className="text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            />
+            <input
+              type="text"
+              placeholder="브랜드명 검색 (예: 컴포즈, 교촌)"
+              value={ftcQuery}
+              onFocus={() => ftcResults.length > 0 && setShowFtcDropdown(true)}
+              onChange={(e) => {
+                const next = e.target.value
+                setFtcQuery(next)
+                if (!next.trim()) {
+                  setFtcResults([])
+                  setShowFtcDropdown(false)
+                }
+              }}
+              className="w-full bg-[#0B0C10] border border-white/15 focus:border-[#F59E0B] rounded-xl pl-9 pr-9 py-2.5 text-sm text-white outline-none placeholder:text-[#6B7280]"
+            />
+            {ftcSearching && (
+              <Loader2
+                size={15}
+                className="animate-spin text-[#F59E0B] absolute right-3 top-1/2 -translate-y-1/2"
+              />
+            )}
+          </div>
+        </div>
+
+        {showFtcDropdown && ftcResults.length > 0 && (
+          <div className="absolute right-4 sm:right-5 left-4 sm:left-auto sm:w-[420px] top-[calc(100%-6px)] z-30 bg-[#161820] border border-white/15 rounded-xl shadow-2xl divide-y divide-white/8 max-h-72 overflow-y-auto">
+            {ftcResults.map((item, idx) => (
+              <button
+                key={`${item.brandName}-${item.hqName}-${idx}`}
+                type="button"
+                onClick={() => applyFtcToCalculators(item)}
+                className="w-full text-left px-4 py-3 hover:bg-white/6 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-white truncate">{item.brandName}</p>
+                  <p className="text-xs text-[#9CA3AF] truncate">
+                    {item.hqName} · 매장 {item.storeCount.toLocaleString()}개
+                  </p>
+                </div>
+                <div className="text-right shrink-0 tabular-nums">
+                  <p className="text-xs font-bold text-[#F59E0B]">
+                    {item.monthlyAvgSalesWon > 0
+                      ? `월 ${formatKRW(item.monthlyAvgSalesWon)}`
+                      : '매출 미공개'}
+                  </p>
+                  <p className="text-[11px] text-[#9CA3AF]">
+                    {item.totalStartupCostWon > 0
+                      ? `창업 ${formatKRW(item.totalStartupCostWon)}`
+                      : ''}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {appliedFtcBrand && (
+          <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs tabular-nums">
+            <span className="font-bold text-white">{appliedFtcBrand.brandName} 적용됨</span>
+            <span className="text-[#9CA3AF]">
+              매장 <strong className="text-white">{appliedFtcBrand.storeCount.toLocaleString()}개</strong> (해지·종료 {appliedFtcBrand.closureRatePct}%)
+            </span>
+            {appliedFtcBrand.monthlyAvgSalesWon > 0 && (
+              <span className="text-[#9CA3AF]">
+                공식 월평균 <strong className="text-[#F59E0B]">{formatKRW(appliedFtcBrand.monthlyAvgSalesWon)}</strong>
+              </span>
+            )}
+            {appliedFtcBrand.totalStartupCostWon > 0 && (
+              <span className="text-[#9CA3AF]">
+                공식 창업비 합계 <strong className="text-white">{formatKRW(appliedFtcBrand.totalStartupCostWon)}</strong>
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* 상단 3종 탭 선택기 */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         {[

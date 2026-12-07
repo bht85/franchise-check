@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getCachedActiveQuestions } from '@/lib/supabase/queries'
 import { RiskEngine } from '@/lib/risk-engine'
+import { findFtcBrandRecord } from '@/lib/ftc-api'
 import type {
   QuestionAnswer,
   DocumentExtraction,
@@ -137,6 +138,11 @@ export async function POST(req: NextRequest) {
     target_monthly_profit: Number(answersByKeyMap['target_monthly_profit']?.answer_value || 0),
   }
 
+  const brandObj = session.brand as { brand_name?: string; hq_name?: string } | null
+  const ftcSummary = brandObj?.brand_name
+    ? await findFtcBrandRecord(brandObj.brand_name, brandObj.hq_name).catch(() => null)
+    : null
+
   const engine = new RiskEngine()
 
   try {
@@ -148,6 +154,7 @@ export async function POST(req: NextRequest) {
       extractions: flatExtractions,
       brand: session.brand,
       userSituation,
+      ftcSummary,
     })
 
     const typedFlags = output.flags as RiskFlag[]
@@ -170,6 +177,18 @@ export async function POST(req: NextRequest) {
       negotiation_message: output.negotiationMessage,
       reanalysis_count: nextReanalysisCount,
       premium_started_at: premiumStartedAt,
+      ftc_summary: ftcSummary
+        ? {
+            year: ftcSummary.year,
+            brandName: ftcSummary.brandName,
+            hqName: ftcSummary.hqName,
+            storeCount: ftcSummary.storeCount,
+            closureCount: ftcSummary.closureCount,
+            closureRatePct: ftcSummary.closureRatePct,
+            monthlyAvgSalesWon: ftcSummary.monthlyAvgSalesWon,
+            totalStartupCostWon: ftcSummary.totalStartupCostWon,
+          }
+        : null,
       user_situation: userSituation,
       verdict: output.verdict,
       generated_at: nowIso,

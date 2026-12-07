@@ -1,9 +1,20 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  AlertCircle,
+  Search,
+  Building2,
+  Loader2,
+  X,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { formatKRW } from '@/types'
+import type { FtcBrandSummary } from '@/lib/ftc-api'
 
 export default function NewSessionClient() {
   const router = useRouter()
@@ -16,6 +27,58 @@ export default function NewSessionClient() {
     consultation_date: '',
     consultant_name: '',
   })
+
+  const [ftcQuery, setFtcQuery] = useState('')
+  const [ftcResults, setFtcResults] = useState<FtcBrandSummary[]>([])
+  const [isSearching, setIsSearching] = useState(false)
+  const [showDropdown, setShowDropdown] = useState(false)
+  const [selectedFtc, setSelectedFtc] = useState<FtcBrandSummary | null>(null)
+  const searchBoxRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const trimmed = ftcQuery.trim()
+    if (trimmed.length < 1) {
+      return
+    }
+    const timer = setTimeout(async () => {
+      setIsSearching(true)
+      try {
+        const res = await fetch(`/api/ftc/brands/search?q=${encodeURIComponent(trimmed)}&limit=8`)
+        if (res.ok) {
+          const data = (await res.json()) as { brands?: FtcBrandSummary[] }
+          setFtcResults(data.brands ?? [])
+          setShowDropdown(true)
+        }
+      } catch {
+        setFtcResults([])
+      } finally {
+        setIsSearching(false)
+      }
+    }, 260)
+    return () => clearTimeout(timer)
+  }, [ftcQuery])
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setShowDropdown(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    return () => document.removeEventListener('mousedown', handleOutside)
+  }, [])
+
+  const handleSelectFtcBrand = (item: FtcBrandSummary) => {
+    setSelectedFtc(item)
+    setForm((prev) => ({
+      ...prev,
+      brand_name: item.brandName,
+      hq_name: item.hqName || prev.hq_name,
+    }))
+    setFtcQuery(item.brandName)
+    setShowDropdown(false)
+    setError(null)
+  }
 
   const handleChange = (key: keyof typeof form, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -81,15 +144,139 @@ export default function NewSessionClient() {
               <span className="text-sm font-black tracking-wider text-[#F59E0B] tabular-nums">
                 NEW CHECK
               </span>
-              <span className="text-xs text-[#717784]">기본 브랜드 등록</span>
+              <span className="text-xs text-[#717784]">공정위 공식 데이터 자동 조회</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#F8FAFC] tracking-tight mb-2 break-keep">
               어떤 프랜차이즈를{' '}
               <span className="text-[#F59E0B]">계약 검토</span> 중이신가요?
             </h1>
             <p className="text-sm sm:text-base text-[#9CA3AF] break-keep">
-              브랜드 이름과 본사 정보만 입력하면 바로 진단을 시작할 수 있습니다.
+              브랜드 이름을 검색하면 공정거래위원회 정보공개서 본사명·가맹점 수·평균 매출이 자동으로 불러와집니다.
             </p>
+          </div>
+
+          {/* 공정위 공식 브랜드 검색 카드 */}
+          <div
+            ref={searchBoxRef}
+            className="relative bg-[#13151C] rounded-2xl border border-[#F59E0B]/35 p-5 sm:p-6"
+          >
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <label htmlFor="ftc_search" className="text-xs font-bold text-[#F59E0B] flex items-center gap-1.5">
+                <Search size={14} />
+                공정거래위원회 등록 브랜드 검색 (2025년 공식 데이터)
+              </label>
+              {selectedFtc && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFtc(null)
+                    setFtcQuery('')
+                  }}
+                  className="text-xs text-[#9CA3AF] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <X size={13} /> 선택 해제
+                </button>
+              )}
+            </div>
+
+            <div className="relative">
+              <input
+                id="ftc_search"
+                type="text"
+                placeholder="예: 컴포즈, 메가엠지씨, 교촌, 비에이치씨..."
+                value={ftcQuery}
+                onFocus={() => ftcResults.length > 0 && setShowDropdown(true)}
+                onChange={(e) => {
+                  const next = e.target.value
+                  setFtcQuery(next)
+                  if (!next.trim()) {
+                    setFtcResults([])
+                    setShowDropdown(false)
+                  }
+                }}
+                className="w-full bg-[#0B0C10] border border-white/15 focus:border-[#F59E0B] rounded-xl pl-4 pr-10 py-3 text-sm sm:text-base text-white outline-none placeholder:text-[#6B7280]"
+              />
+              {isSearching && (
+                <Loader2
+                  size={16}
+                  className="animate-spin text-[#F59E0B] absolute right-3.5 top-1/2 -translate-y-1/2"
+                />
+              )}
+            </div>
+
+            {/* 자동완성 드롭다운 */}
+            {showDropdown && ftcResults.length > 0 && (
+              <div className="absolute left-5 right-5 top-[calc(100%-8px)] z-30 bg-[#161820] border border-white/15 rounded-xl shadow-2xl divide-y divide-white/8 max-h-72 overflow-y-auto">
+                {ftcResults.map((item, idx) => (
+                  <button
+                    key={`${item.brandName}-${item.hqName}-${idx}`}
+                    type="button"
+                    onClick={() => handleSelectFtcBrand(item)}
+                    className="w-full text-left px-4 py-3 hover:bg-white/6 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-white truncate">{item.brandName}</p>
+                      <p className="text-xs text-[#9CA3AF] truncate mt-0.5">
+                        {item.hqName} · {item.categoryMedium || item.categoryLarge}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0 tabular-nums">
+                      <p className="text-xs font-bold text-[#F59E0B]">
+                        매장 {item.storeCount.toLocaleString()}개
+                      </p>
+                      <p className="text-[11px] text-[#9CA3AF]">
+                        {item.monthlyAvgSalesWon > 0
+                          ? `월평균 ${formatKRW(item.monthlyAvgSalesWon)}`
+                          : '매출 미공개'}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* 선택된 공정위 공식 지표 미리보기 */}
+            {selectedFtc && (
+              <div className="mt-4 bg-[#0B0C10]/80 border border-white/10 rounded-xl p-4">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <span className="text-xs font-bold text-[#F59E0B] flex items-center gap-1.5">
+                    <Building2 size={13} />
+                    공정위 {selectedFtc.year}년 공식 등록 요약
+                  </span>
+                  <span className="text-[11px] text-[#9CA3AF]">
+                    {selectedFtc.categoryLarge} / {selectedFtc.categoryMedium}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
+                  <div className="bg-[#161820] rounded-lg p-2.5 border border-white/8">
+                    <p className="text-[#9CA3AF] mb-0.5">가맹점 수</p>
+                    <p className="font-bold text-white">{selectedFtc.storeCount.toLocaleString()}개</p>
+                  </div>
+                  <div className="bg-[#161820] rounded-lg p-2.5 border border-white/8">
+                    <p className="text-[#9CA3AF] mb-0.5">해지·종료(이탈)</p>
+                    <p className="font-bold text-white">
+                      {selectedFtc.closureCount}개 ({selectedFtc.closureRatePct}%)
+                    </p>
+                  </div>
+                  <div className="bg-[#161820] rounded-lg p-2.5 border border-white/8">
+                    <p className="text-[#9CA3AF] mb-0.5">공식 월평균 매출</p>
+                    <p className="font-bold text-[#F59E0B]">
+                      {selectedFtc.monthlyAvgSalesWon > 0
+                        ? formatKRW(selectedFtc.monthlyAvgSalesWon)
+                        : '미공개'}
+                    </p>
+                  </div>
+                  <div className="bg-[#161820] rounded-lg p-2.5 border border-white/8">
+                    <p className="text-[#9CA3AF] mb-0.5">공식 창업비 합계</p>
+                    <p className="font-bold text-white">
+                      {selectedFtc.totalStartupCostWon > 0
+                        ? formatKRW(selectedFtc.totalStartupCostWon)
+                        : '미공개'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="bg-[#13151C] rounded-2xl border border-white/10 p-6 sm:p-8 space-y-5">
@@ -100,11 +287,10 @@ export default function NewSessionClient() {
               <input
                 id="brand_name"
                 type="text"
-                placeholder="예: 컴포즈커피"
+                placeholder="검색 목록에 없는 신규 브랜드는 직접 입력해 주세요"
                 value={form.brand_name}
                 onChange={(e) => handleChange('brand_name', e.target.value)}
                 className={fieldClass}
-                autoFocus
               />
             </div>
 
@@ -161,15 +347,15 @@ export default function NewSessionClient() {
               <li className="flex items-start gap-2.5">
                 <CheckCircle2 size={16} className="text-[#F59E0B] shrink-0 mt-0.5" />
                 <span className="break-keep">
-                  <strong className="text-[#F8FAFC] font-semibold">빠른 진단 (약 3분):</strong>{' '}
-                  핵심 9개 문항으로 현재 계약 준비도를 먼저 확인합니다.
+                  <strong className="text-[#F8FAFC] font-semibold">공정위 자동 대조:</strong>{' '}
+                  공식 정보공개서 매출·창업비와 본사 상담사의 설명 차이를 자동으로 계산해 드립니다.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
                 <CheckCircle2 size={16} className="text-[#F59E0B] shrink-0 mt-0.5" />
                 <span className="break-keep">
-                  <strong className="text-[#F8FAFC] font-semibold">카테고리 정밀 점검:</strong>{' '}
-                  6개 영역을 원하는 순서대로 점검하며, 모르는 항목은 비워두고 넘어갈 수 있습니다.
+                  <strong className="text-[#F8FAFC] font-semibold">카드뉴스형 간편 진단:</strong>{' '}
+                  카드를 좌우로 스와이프해 3분 만에 빠르게 점검하고 모르는 항목은 비워둘 수 있습니다.
                 </span>
               </li>
             </ul>

@@ -16,10 +16,12 @@ import {
   BarChart3,
   X,
   Loader2,
+  Building2,
 } from 'lucide-react'
-import type { Question, QuestionAnswer } from '@/types'
+import { formatKRW, type Question, type QuestionAnswer } from '@/types'
 import { QuestionEngine } from '@/lib/question-engine'
 import QuickResultTeaser from '@/components/survey/QuickResultTeaser'
+import type { FtcBrandSummary } from '@/lib/ftc-api'
 
 const CATEGORIES = [
   { index: '01', step: 1, label: '나의 창업 상황', icon: Wallet, desc: '자금 규모, 경험, 운영 방식' },
@@ -47,6 +49,7 @@ interface Props {
   sessionId: string
   brandName: string
   hqName: string
+  ftcSummary?: FtcBrandSummary | null
   initialQuestions: Question[]
   initialAnswers: QuestionAnswer[]
   justCompletedStep: number | null
@@ -58,6 +61,7 @@ export default function CategoryHubClient({
   sessionId,
   brandName,
   hqName,
+  ftcSummary,
   initialQuestions,
   initialAnswers,
   justCompletedStep,
@@ -186,6 +190,72 @@ export default function CategoryHubClient({
             </p>
           </div>
         </div>
+
+        {/* 공정거래위원회 공식 정보공개서 지표 */}
+        {ftcSummary && (
+          <div className="bg-[#13151C] rounded-2xl border border-[#F59E0B]/30 p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-2">
+                <Building2 size={16} className="text-[#F59E0B]" />
+                <h2 className="text-sm sm:text-base font-bold text-white">
+                  공정거래위원회 {ftcSummary.year}년 공식 등록 수치
+                </h2>
+              </div>
+              <span className="text-xs text-[#9CA3AF]">
+                {ftcSummary.categoryLarge} · {ftcSummary.categoryMedium}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
+              <div className="bg-[#161820] border border-white/8 rounded-xl p-3">
+                <p className="text-[#9CA3AF] mb-1">공식 가맹점 수</p>
+                <p className="text-base font-extrabold text-white">
+                  {ftcSummary.storeCount.toLocaleString()}개
+                </p>
+                <p className="text-[11px] text-[#717784] mt-0.5">
+                  신규 +{ftcSummary.newCount} · 양도양수 {ftcSummary.transferCount}
+                </p>
+              </div>
+              <div className="bg-[#161820] border border-white/8 rounded-xl p-3">
+                <p className="text-[#9CA3AF] mb-1">해지·종료 (이탈)</p>
+                <p
+                  className={`text-base font-extrabold ${
+                    ftcSummary.closureRatePct >= 12 ? 'text-rose-400' : 'text-white'
+                  }`}
+                >
+                  {ftcSummary.closureCount}개 ({ftcSummary.closureRatePct}%)
+                </p>
+                <p className="text-[11px] text-[#717784] mt-0.5">
+                  종료 {ftcSummary.endCount} · 해지 {ftcSummary.cancelCount}
+                </p>
+              </div>
+              <div className="bg-[#161820] border border-white/8 rounded-xl p-3">
+                <p className="text-[#9CA3AF] mb-1">공식 월평균 매출</p>
+                <p className="text-base font-extrabold text-[#F59E0B]">
+                  {ftcSummary.monthlyAvgSalesWon > 0
+                    ? formatKRW(ftcSummary.monthlyAvgSalesWon)
+                    : '미공개'}
+                </p>
+                <p className="text-[11px] text-[#717784] mt-0.5">
+                  {ftcSummary.annualAvgSalesWon > 0
+                    ? `연 ${formatKRW(ftcSummary.annualAvgSalesWon)}`
+                    : '신규/기준 미만'}
+                </p>
+              </div>
+              <div className="bg-[#161820] border border-white/8 rounded-xl p-3">
+                <p className="text-[#9CA3AF] mb-1">등록 창업비 합계</p>
+                <p className="text-base font-extrabold text-white">
+                  {ftcSummary.totalStartupCostWon > 0
+                    ? formatKRW(ftcSummary.totalStartupCostWon)
+                    : '미공개'}
+                </p>
+                <p className="text-[11px] text-[#717784] mt-0.5">
+                  가맹 {formatKRW(ftcSummary.franchiseFeeWon)} · 보증 {formatKRW(ftcSummary.depositWon)}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {showTeaser && <QuickResultTeaser questions={initialQuestions} answers={initialAnswers} />}
 

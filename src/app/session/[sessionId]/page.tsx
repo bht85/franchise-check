@@ -7,6 +7,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getCachedActiveQuestions } from '@/lib/supabase/queries'
 import CategoryHubClient from '@/components/survey/CategoryHubClient'
 import BrandNewsSection from '@/components/survey/BrandNewsSection'
+import { findFtcBrandRecord } from '@/lib/ftc-api'
 import type { QuestionAnswer } from '@/types'
 
 interface Props {
@@ -68,12 +69,16 @@ export default async function SessionHubPage({ params, searchParams }: Props) {
 
   const justCompletedStep = completed ? parseInt(completed, 10) : null
   const brandName = brand?.brand_name ?? ''
+  const ftcSummary = brandName
+    ? await findFtcBrandRecord(brandName, brand?.hq_name).catch(() => null)
+    : null
 
   return (
     <CategoryHubClient
       sessionId={sessionId}
       brandName={brandName}
       hqName={brand?.hq_name ?? ''}
+      ftcSummary={ftcSummary}
       initialQuestions={typedQuestions}
       initialAnswers={typedAnswers}
       justCompletedStep={Number.isNaN(justCompletedStep) ? null : justCompletedStep}

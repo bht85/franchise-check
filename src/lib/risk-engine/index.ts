@@ -10,6 +10,7 @@ import type {
 } from '@/types'
 import { formatKRW } from '@/types'
 import { parseKoreanAmountToWon } from '@/lib/document-parser/extractor'
+import type { FtcBrandSummary } from '@/lib/ftc-api'
 
 // ============================================================
 // 리스크 계산 엔진 (설문 + AI 문서 추출 20개 필드 통합 교차 검증)
@@ -33,6 +34,7 @@ export interface RiskEngineInput {
   extractions: DocumentExtraction[]
   brand: Brand
   userSituation: UserSituation
+  ftcSummary?: FtcBrandSummary | null
 }
 
 export interface RiskEngineOutput {
@@ -309,6 +311,7 @@ export class RiskEngine {
       ...this.detectSalesDiscrepancy(input),
       ...this.detectRoyaltyDiscrepancy(input),
       ...this.detectInteriorDiscrepancy(input),
+      ...this.detectFtcOfficialRisks(input),
       ...this.detectDocumentClauseRisks(input),
       ...this.detectFinancialRisk(input),
       ...this.detectMissingCritical(input),
@@ -357,6 +360,58 @@ export class RiskEngine {
           })
         }
       }
+    }
+
+    // 공정위 공식 정보공개서 평균 매출 vs 본사 구두 설명 비교
+    const ftcMonthly = input.ftcSummary?.monthlyAvgSalesWon ?? 0
+    if (ftcMonthly > 0 && hqSales > 0) {
+      const diff = pctDiff(hqSales, ftcMonthly)
+      if (hqSales > ftcMonthly && diff >= 0.15) {
+        flags.push({
+          session_id: input.sessionId,
+          flag_type: 'discrepancy',
+          severity: diff >= 0.3 ? 'critical' : 'warning',
+          title: `본사 설명 매출이 공정위 공식 평균보다 ${Math.round(diff * 100)}% 높음`,
+          description: `상담 시 들은 월 예상 매출(${formatKRW(hqSales)})은 공정거래위원회 ${input.ftcSummary?.year}년 공식 등록 월평균 매출(${formatKRW(ftcMonthly)})보다 ${Math.round(diff * 100)}% 높습니다. 본사가 상위 매장을 기준으로 설명했는지 산정 근거를 확인하세요.`,
+          related_question_ids: [],
+          related_doc_fields: ['average_sales'],
+        })
+      }
+    }
+
+    return flags
+  }
+
+  /** 공정거래위원회 공식 데이터 기반 추가 리스크 점검 */
+  private detectFtcOfficialRisks(input: RiskEngineInput): Omit<RiskFlag, 'id' | 'created_at'>[] {
+    const flags: Omit<RiskFlag, 'id' | 'created_at'>[] = []
+    const ftc = input.ftcSummary
+    if (!ftc) return flags
+
+    const totalBase = ftc.storeCount + ftc.closureCount
+    if (totalBase >= 10 && ftc.closureRatePct >= 12) {
+      flags.push({
+        session_id: input.sessionId,
+        flag_type: 'contract_risk',
+        severity: ftc.closureRatePct >= 20 ? 'critical' : 'warning',
+        title: `공정위 공식 자료상 높은 해지·종료율 (${ftc.closureRatePct}%)`,
+        description: `공정거래위원회 ${ftc.year}년 공식 기준 전체 매장(${ftc.storeCount.toLocaleString()}개) 대비 계약해지·종료 매장이 ${ftc.closureCount}개(${ftc.closureRatePct}%)입니다. 폐점 사유와 양도양수(${ftc.transferCount}건) 비중을 점주들과 직접 확인하세요.`,
+        related_question_ids: [],
+        related_doc_fields: ['store_count', 'closure_count'],
+      })
+    }
+
+    const hqFee = Number(getAnswerValue(input.answersByKey, 'hq_claimed_franchise_fee') ?? 0)
+    if (hqFee > 0 && ftc.franchiseFeeWon > 0 && pctDiff(ftc.franchiseFeeWon, hqFee) >= 0.2) {
+      flags.push({
+        session_id: input.sessionId,
+        flag_type: 'discrepancy',
+        severity: 'warning',
+        title: '본사 안내 가맹비와 공정위 등록 가맹비 차이',
+        description: `상담 시 안내받은 가맹비(${formatKRW(hqFee)})와 공정위 등록 가맹비(${formatKRW(ftc.franchiseFeeWon)})에 차이가 있습니다. 한시 면제 조건이라면 특약 명시를 확인하세요.`,
+        related_question_ids: [],
+        related_doc_fields: ['franchise_fee'],
+      })
     }
 
     return flags

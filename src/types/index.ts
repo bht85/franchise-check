@@ -285,6 +285,16 @@ export interface ReportData {
   reanalysis_count?: number
   premium_started_at?: string
   lead_requests?: ConsultationLead[]
+  ftc_summary?: {
+    year: string
+    brandName: string
+    hqName: string
+    storeCount: number
+    closureCount: number
+    closureRatePct: number
+    monthlyAvgSalesWon: number
+    totalStartupCostWon: number
+  } | null
   user_situation: UserSituation
   verdict: FinalVerdict
   generated_at: string
