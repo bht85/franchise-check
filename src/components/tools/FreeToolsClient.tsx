@@ -18,7 +18,6 @@ import {
 import { cn } from '@/lib/utils'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
 import { formatKRW } from '@/types'
-import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
 
 type ToolTab = 'bep' | 'startup' | 'delivery'
 
@@ -384,6 +383,10 @@ export default function FreeToolsClient() {
       cancelled = true
     }
   }, [])
+
+  const verifyBrandHref = appliedFtcBrand
+    ? `/session/new?brand=${encodeURIComponent(appliedFtcBrand.brandName)}&hq=${encodeURIComponent(appliedFtcBrand.hqName)}`
+    : '/session/new'
 
   return (
     <div className="space-y-6">
@@ -752,7 +755,7 @@ export default function FreeToolsClient() {
               </button>
 
               <Link
-                href="/session/new"
+                href={verifyBrandHref}
                 className="w-full py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold text-sm flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
               >
                 본사 예상 매출이 진짜인지 무료 검증하기
@@ -908,7 +911,7 @@ export default function FreeToolsClient() {
               </button>
 
               <Link
-                href="/session/new"
+                href={verifyBrandHref}
                 className="w-full py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold text-sm flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
               >
                 내 자본금으로 안전한지 계약 검증하기
@@ -1053,7 +1056,7 @@ export default function FreeToolsClient() {
               </button>
 
               <Link
-                href="/session/new"
+                href={verifyBrandHref}
                 className="w-full py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold text-sm flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
               >
                 프랜차이즈 물류 마진·계약조건 점검하기
@@ -1063,15 +1066,6 @@ export default function FreeToolsClient() {
           </div>
         </div>
       )}
-
-      {/* 계산기 결과 기반 비로그인 무료 상담·비교견적 연결 */}
-      <ConsultationLeadCard
-        sourceChannel="tools"
-        brandName={appliedFtcBrand?.brandName || '무료 계산기 시뮬레이션'}
-        defaultCapitalMan={
-          activeTab === 'startup' ? startupResult.realCashNeeded : initialInvest
-        }
-      />
     </div>
   )
 }

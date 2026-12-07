@@ -3,7 +3,6 @@ import { nanoid } from 'nanoid'
 import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import {
   checkRateLimit,
-  getClientIp,
   isValidUuid,
   sanitizeText,
   verifySameOrigin,
@@ -49,9 +48,11 @@ export async function POST(req: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const clientIp = getClientIp(req)
-  const rlKey = user ? `leads-user:${user.id}` : `leads-ip:${clientIp}`
-  const rl = checkRateLimit(rlKey, user ? 8 : 5, 5 * 60_000)
+  if (!user) {
+    return NextResponse.json({ error: '로그인 후 브랜드 검증 리포트에서 신청할 수 있습니다.' }, { status: 401 })
+  }
+
+  const rl = checkRateLimit(`leads-user:${user.id}`, 8, 5 * 60_000)
   if (!rl.allowed) {
     return NextResponse.json(
       { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
@@ -73,8 +74,8 @@ export async function POST(req: NextRequest) {
 
   const rawSessionId = body.session_id
   const hasSessionId = typeof rawSessionId === 'string' && rawSessionId.trim().length > 0
-  if (hasSessionId && !isValidUuid(rawSessionId)) {
-    return NextResponse.json({ error: '유효하지 않은 세션 ID입니다.' }, { status: 400 })
+  if (!hasSessionId || !isValidUuid(rawSessionId)) {
+    return NextResponse.json({ error: '유효한 검증 리포트 세션에서만 신청할 수 있습니다.' }, { status: 400 })
   }
 
   const leadType = body.lead_type as LeadType
@@ -82,19 +83,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: '올바르지 않은 신청 유형입니다.' }, { status: 400 })
   }
 
-  const rawChannel = String(body.source_channel ?? (hasSessionId ? 'report' : 'landing')) as LeadSourceChannel
+  const rawChannel = String(body.source_channel ?? 'report') as LeadSourceChannel
   const sourceChannel: LeadSourceChannel = ALLOWED_CHANNELS.has(rawChannel)
     ? rawChannel
-    : hasSessionId
-    ? 'report'
-    : 'landing'
+    : 'report'
 
   const contactName = sanitizeText(body.contact_name, 40)
   const rawPhone = sanitizeText(body.contact_phone, 25)
   const contactPhone = normalizeKoreanPhone(rawPhone)
   const targetRegion = sanitizeText(body.target_region, 60)
   const openTimeline = sanitizeText(body.open_timeline, 30)
-  const note = sanitizeText(body.note, 300)
+  const contactMethod = sanitizeText(body.contact_method, 30)
+  const rawNote = sanitizeText(body.note, 260)
+  const note =
+    contactMethod && rawNote && !rawNote.startsWith('[')
+      ? `[${contactMethod}] ${rawNote}`
+      : rawNote || (contactMethod ? `[${contactMethod}]` : '')
   const inputBrandName = sanitizeText(body.brand_name, 80)
   const consentAgreed = body.consent_agreed === true
 
@@ -120,42 +124,37 @@ export async function POST(req: NextRequest) {
   let verifiedReportId: string | null = null
   let verifiedReportData: ReportData | null = null
 
-  // 세션 기반(리포트 페이지) 요청은 소유권 확인 및 리포트 데이터 연동
-  if (hasSessionId) {
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-    const sessionId = String(rawSessionId).trim()
-    const [{ data: session }, { data: report }] = await Promise.all([
-      supabase
-        .from('brand_sessions')
-        .select('id, user_id, brand:brands(brand_name)')
-        .eq('id', sessionId)
-        .eq('user_id', user.id)
-        .single(),
-      supabase
-        .from('reports')
-        .select('id, report_data')
-        .eq('session_id', sessionId)
-        .single(),
-    ])
+  // 세션 기반(리포트 페이지) 소유권 확인 및 리포트 데이터 연동
+  const sessionId = String(rawSessionId).trim()
+  const [{ data: session }, { data: report }] = await Promise.all([
+    supabase
+      .from('brand_sessions')
+      .select('id, user_id, brand:brands(brand_name)')
+      .eq('id', sessionId)
+      .eq('user_id', user.id)
+      .single(),
+    supabase
+      .from('reports')
+      .select('id, report_data')
+      .eq('session_id', sessionId)
+      .single(),
+  ])
 
-    if (!session || !report) {
-      return NextResponse.json({ error: '리포트를 찾을 수 없습니다.' }, { status: 404 })
-    }
+  if (!session || !report) {
+    return NextResponse.json({ error: '리포트를 찾을 수 없습니다.' }, { status: 404 })
+  }
 
-    verifiedReportId = report.id
-    verifiedReportData = report.report_data as ReportData
-    const brandObj = Array.isArray(session.brand) ? session.brand[0] : session.brand
-    brandName =
-      (brandObj as { brand_name?: string } | null)?.brand_name ??
-      verifiedReportData.brand?.brand_name ??
-      brandName
-    readinessScore = verifiedReportData.risk_result?.readiness_score ?? 0
-    const ownCapWon = Number(verifiedReportData.user_situation?.own_capital ?? 0)
-    if (!ownCapitalMan && ownCapWon > 0) {
-      ownCapitalMan = Math.round(ownCapWon / 10000)
-    }
+  verifiedReportId = report.id
+  verifiedReportData = report.report_data as ReportData
+  const brandObj = Array.isArray(session.brand) ? session.brand[0] : session.brand
+  brandName =
+    (brandObj as { brand_name?: string } | null)?.brand_name ??
+    verifiedReportData.brand?.brand_name ??
+    brandName
+  readinessScore = verifiedReportData.risk_result?.readiness_score ?? 0
+  const ownCapWon = Number(verifiedReportData.user_situation?.own_capital ?? 0)
+  if (!ownCapitalMan && ownCapWon > 0) {
+    ownCapitalMan = Math.round(ownCapWon / 10000)
   }
 
   // 비공개 Storage 내 리드 파일 조회 + 최근 7일 동일 전화번호·유형 중복 차단 (유효 DB 품질 유지)
