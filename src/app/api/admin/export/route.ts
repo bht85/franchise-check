@@ -18,6 +18,19 @@ function toCsvLines(rows: Array<Array<string | number | boolean | null | undefin
   return '\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n')
 }
 
+const LEAD_TYPE_LABEL: Record<string, string> = {
+  legal_review: '가맹거래사 검토',
+  policy_loan: '정책자금 진단',
+  interior_quote: '인테리어 비교견적',
+  store_setup: '오픈패키지(POS·세무)',
+}
+
+const CHANNEL_LABEL: Record<string, string> = {
+  landing: '메인 조회',
+  tools: '무료 계산기',
+  report: '검증 리포트',
+}
+
 export async function GET(req: NextRequest) {
   const supabase = await createSupabaseServerClient()
   const {
@@ -47,34 +60,41 @@ export async function GET(req: NextRequest) {
     filename = `fc-check-leads-${dateStamp}.csv`
     const header = [
       '신청유형',
+      '유입경로',
       '브랜드명',
       '준비도점수',
       '성함',
       '연락처',
       '희망지역',
       '오픈시기',
-      '보유자본(만원)',
-      '메모',
+      '가용예산(만원)',
+      '유효DB검증',
+      '동의버전',
       '개인정보동의일시',
+      '메모',
       '신청일시',
     ]
-    const body = snapshot.allLeads.map((l) => [
-      l.lead_type === 'legal_review'
-        ? '가맹거래사 검토'
-        : l.lead_type === 'interior_quote'
-        ? '인테리어 비교견적'
-        : '정책자금 진단',
-      l.brand_name,
-      l.readiness_score,
-      l.contact_name,
-      l.contact_phone,
-      l.target_region ?? '',
-      l.open_timeline ?? '',
-      l.own_capital_man ?? '',
-      l.note ?? '',
-      l.consent_given_at ?? '',
-      l.created_at,
-    ])
+    const body = snapshot.allLeads.map((l) => {
+      const isCompleteLead = Boolean(
+        l.contact_name && l.contact_phone && l.target_region && l.consent_given_at
+      )
+      return [
+        LEAD_TYPE_LABEL[l.lead_type] ?? l.lead_type,
+        CHANNEL_LABEL[l.source_channel ?? 'report'] ?? '검증 리포트',
+        l.brand_name,
+        l.readiness_score,
+        l.contact_name,
+        l.contact_phone,
+        l.target_region ?? '',
+        l.open_timeline ?? '',
+        l.own_capital_man ?? '',
+        isCompleteLead ? '유효(지역·동의완료)' : '보완필요',
+        l.consent_version ?? '2026-12-v1',
+        l.consent_given_at ?? '',
+        l.note ?? '',
+        l.created_at,
+      ]
+    })
     csv = toCsvLines([header, ...body])
   } else {
     const isOptInOnly = exportType === 'members_optin'

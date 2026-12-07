@@ -159,50 +159,70 @@ export default async function AdminDashboardPage() {
             <table className="w-full text-sm text-left">
               <thead className="text-xs text-[#9CA3AF] bg-[#161820] border-b border-white/10">
                 <tr>
-                  <th className="px-4 py-3 rounded-l-lg">구분</th>
+                  <th className="px-4 py-3 rounded-l-lg">구분 · 경로</th>
                   <th className="px-4 py-3">브랜드 / 점수</th>
                   <th className="px-4 py-3">신청자 연락처</th>
-                  <th className="px-4 py-3">희망 지역 · 시기 · 자본</th>
-                  <th className="px-4 py-3">메모</th>
+                  <th className="px-4 py-3">희망 지역 · 시기 · 예산</th>
+                  <th className="px-4 py-3">동의 증적 / 메모</th>
                   <th className="px-4 py-3 rounded-r-lg">신청 일시</th>
                 </tr>
               </thead>
               <tbody>
-                {allLeads.slice(0, 30).map((lead) => (
-                  <tr key={lead.id} className="border-b border-white/8 last:border-0">
-                    <td className="px-4 py-3.5">
-                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30">
-                        {lead.lead_type === 'legal_review'
-                          ? '가맹거래사 검토'
-                          : lead.lead_type === 'interior_quote'
-                          ? '인테리어 비교견적'
-                          : '정책자금 진단'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 font-semibold text-[#F8FAFC] tabular-nums">
-                      {lead.brand_name}{' '}
-                      <span className="text-xs text-[#9CA3AF]">({lead.readiness_score}점)</span>
-                    </td>
-                    <td className="px-4 py-3.5 text-[#D1D5DB] tabular-nums">
-                      {lead.contact_name} · {lead.contact_phone}
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-[#CBD5E1] tabular-nums">
-                      {[
-                        lead.target_region,
-                        lead.open_timeline,
-                        lead.own_capital_man ? `자본 ${lead.own_capital_man.toLocaleString()}만` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ') || '-'}
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-[#9CA3AF] max-w-[200px] truncate">
-                      {lead.note || '-'}
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-[#717784] tabular-nums">
-                      {new Date(lead.created_at).toLocaleString('ko-KR')}
-                    </td>
-                  </tr>
-                ))}
+                {allLeads.slice(0, 30).map((lead) => {
+                  const typeLabel =
+                    lead.lead_type === 'legal_review'
+                      ? '가맹거래사 검토'
+                      : lead.lead_type === 'interior_quote'
+                      ? '인테리어 비교견적'
+                      : lead.lead_type === 'store_setup'
+                      ? '오픈패키지(POS·세무)'
+                      : '정책자금 진단'
+                  const channelLabel =
+                    lead.source_channel === 'landing'
+                      ? '메인 조회'
+                      : lead.source_channel === 'tools'
+                      ? '무료 계산기'
+                      : '리포트'
+                  return (
+                    <tr key={lead.id} className="border-b border-white/8 last:border-0">
+                      <td className="px-4 py-3.5">
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30 whitespace-nowrap">
+                            {typeLabel}
+                          </span>
+                          <span className="text-[10px] text-[#717784] pl-1">{channelLabel}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 font-semibold text-[#F8FAFC] tabular-nums">
+                        {lead.brand_name}{' '}
+                        {lead.readiness_score > 0 && (
+                          <span className="text-xs text-[#9CA3AF]">({lead.readiness_score}점)</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-[#D1D5DB] tabular-nums">
+                        {lead.contact_name} · {lead.contact_phone}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-[#CBD5E1] tabular-nums">
+                        {[
+                          lead.target_region,
+                          lead.open_timeline,
+                          lead.own_capital_man ? `예산 ${lead.own_capital_man.toLocaleString()}만` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || '-'}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-[#9CA3AF] max-w-[210px] truncate">
+                        {lead.consent_given_at ? (
+                          <span className="text-emerald-400 font-semibold mr-1">[동의완료]</span>
+                        ) : null}
+                        {lead.note || '-'}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-[#717784] tabular-nums">
+                        {new Date(lead.created_at).toLocaleString('ko-KR')}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

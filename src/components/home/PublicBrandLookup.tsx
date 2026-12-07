@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { formatKRW } from '@/types'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
+import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
 
 const POPULAR_BRANDS = [
   '메가커피',
@@ -481,6 +482,20 @@ export default function PublicBrandLookup() {
                 <ArrowRight size={15} />
               </Link>
             </div>
+          </div>
+
+          {/* 비로그인 방문자도 선택 브랜드 조건으로 바로 무료 견적·자금·오픈패키지 상담 연결 */}
+          <div className="pt-3 border-t border-white/10">
+            <ConsultationLeadCard
+              sourceChannel="landing"
+              brandName={selected.brandName}
+              defaultCapitalMan={
+                selected.totalStartupCostWon > 0
+                  ? Math.round(selected.totalStartupCostWon / 10000)
+                  : undefined
+              }
+              compact
+            />
           </div>
         </div>
       ) : null}

@@ -18,6 +18,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
 import { formatKRW } from '@/types'
+import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
 
 type ToolTab = 'bep' | 'startup' | 'delivery'
 
@@ -1062,6 +1063,15 @@ export default function FreeToolsClient() {
           </div>
         </div>
       )}
+
+      {/* 계산기 결과 기반 비로그인 무료 상담·비교견적 연결 */}
+      <ConsultationLeadCard
+        sourceChannel="tools"
+        brandName={appliedFtcBrand?.brandName || '무료 계산기 시뮬레이션'}
+        defaultCapitalMan={
+          activeTab === 'startup' ? startupResult.realCashNeeded : initialInvest
+        }
+      />
     </div>
   )
 }

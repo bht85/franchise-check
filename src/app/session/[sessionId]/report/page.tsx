@@ -473,10 +473,16 @@ export default async function ReportPage({ params }: Props) {
           />
         )}
 
-        {/* 전문가 계약 검토 · 정책자금 · 인테리어 비교견적 연결 리드 카드 */}
+        {/* 전문가 계약 검토 · 정책자금 · 인테리어 · 오픈패키지 연결 리드 카드 */}
         <ConsultationLeadCard
           sessionId={sessionId}
+          sourceChannel="report"
           brandName={reportData.brand?.brand_name || '검토 브랜드'}
+          defaultCapitalMan={
+            reportData.user_situation?.own_capital && reportData.user_situation.own_capital > 0
+              ? Math.round(reportData.user_situation.own_capital / 10000)
+              : undefined
+          }
           hasFinancialGap={uniqueFlags.some((f) => f.flag_type === 'financial_risk')}
           hasInteriorAlert={uniqueFlags.some(
             (f) => f.title.includes('인테리어') || f.title.includes('별도 공사')

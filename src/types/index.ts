@@ -259,9 +259,13 @@ export interface UploadedDocumentSummary {
   extraction_count: number
 }
 
+export type LeadType = 'legal_review' | 'policy_loan' | 'interior_quote' | 'store_setup'
+export type LeadSourceChannel = 'landing' | 'tools' | 'report'
+
 export interface ConsultationLead {
   id: string
-  lead_type: 'legal_review' | 'policy_loan' | 'interior_quote'
+  lead_type: LeadType
+  source_channel?: LeadSourceChannel
   contact_name: string
   contact_phone: string
   target_region?: string
@@ -270,6 +274,7 @@ export interface ConsultationLead {
   note?: string
   brand_name: string
   readiness_score: number
+  consent_version?: string
   consent_given_at?: string
   created_at: string
 }
