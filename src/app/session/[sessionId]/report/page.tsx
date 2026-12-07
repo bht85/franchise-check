@@ -12,7 +12,9 @@ import ShareButton from '@/components/report/ShareButton'
 import PremiumUpsell from '@/components/report/PremiumUpsell'
 import PremiumReportView from '@/components/report/PremiumReportView'
 import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
+import FtcBenchmarkSection from '@/components/report/FtcBenchmarkSection'
 import { CopyButton } from '@/components/report/CopyButton'
+import { findFtcBrandRecord } from '@/lib/ftc-api'
 
 interface Props {
   params: Promise<{ sessionId: string }>
@@ -111,6 +113,14 @@ export default async function ReportPage({ params }: Props) {
   }
 
   const reportData = report.report_data as ReportData
+  const resolvedFtc =
+    reportData.ftc_summary?.industryBenchmark !== undefined
+      ? reportData.ftc_summary
+      : reportData.brand?.brand_name
+      ? await findFtcBrandRecord(reportData.brand.brand_name, reportData.brand.hq_name).catch(
+          () => reportData.ftc_summary ?? null
+        )
+      : reportData.ftc_summary ?? null
   const verdict = report.verdict as string
   const verdictCfg = VERDICT_CONFIG[verdict as keyof typeof VERDICT_CONFIG]
   const riskResult = reportData.risk_result
@@ -243,6 +253,9 @@ export default async function ReportPage({ params }: Props) {
             </div>
           ))}
         </div>
+
+        {/* 공정위 공식 데이터 & 동종 업종 평균 비교 */}
+        {resolvedFtc && <FtcBenchmarkSection ftc={resolvedFtc} />}
 
         {/* 즉시 확인하세요 */}
         {criticalFlags.length > 0 && (

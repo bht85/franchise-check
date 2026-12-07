@@ -159,7 +159,7 @@ export default function QuestionCard({
       if (pendingSaveRef.current) {
         const pending = pendingSaveRef.current
         pendingSaveRef.current = null
-        onAnswer(pending.value, pending.state)
+        onAnswer(pending.value, pending.state, 'self_verified')
       }
     }, 450)
   }
@@ -167,8 +167,15 @@ export default function QuestionCard({
   const handleSelectChange = (v: string) => {
     setHasInteracted(true)
     setLocalValue(v)
-    setLocalState('confirmed')
-    onAnswer(v, 'confirmed')
+    const isUnverifiedChoice = [
+      'unknown',
+      'not_checked',
+      'not_requested',
+      'requested_not_received',
+    ].includes(v)
+    const nextState: AnswerState = isUnverifiedChoice ? 'unknown' : 'confirmed'
+    setLocalState(nextState)
+    onAnswer(v, nextState)
 
     if (hasNext) {
       if (autoAdvanceTimerRef.current) {
@@ -404,9 +411,15 @@ export default function QuestionCard({
                 )}
               </div>
 
-              <p className="text-[11px] sm:text-xs text-[#8E95A2]">
-                모르시면 비워두고 다음으로 넘기시면 미확인 목록에 자동 정리됩니다.
-              </p>
+              {currentAnswer?.source_type === 'disclosure_doc' && !hasInteracted ? (
+                <p className="text-[11px] sm:text-xs font-medium text-[#FBBF24] bg-[#F59E0B]/10 border border-[#F59E0B]/25 rounded-lg px-2.5 py-1.5">
+                  공정위 2025 공식 정보공개서 수치가 자동 반영되었습니다. 계약서 조건이 다르면 직접 수정하세요.
+                </p>
+              ) : (
+                <p className="text-[11px] sm:text-xs text-[#8E95A2]">
+                  모르시면 비워두고 다음으로 넘기시면 미확인 목록에 자동 정리됩니다.
+                </p>
+              )}
             </div>
 
             {/* 하단 고정 영역: 안내 카드 + 페이지네이션 점 + 스와이프 힌트 */}

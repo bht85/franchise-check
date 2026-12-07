@@ -247,6 +247,12 @@ const QUESTION_VISUAL_MAP: Record<
     highlightKeyword: '필수 구매 품목',
     meaningHint: '차액가맹금(필수 물품 마진) 비중이 높으면 실제 수익성이 낮아질 수 있습니다.',
   },
+  margin_disclosure_checked: {
+    theme: 'verification',
+    focusLabel: '물류 차액가맹금 점검',
+    highlightKeyword: '물류 마진(차액가맹금)',
+    meaningHint: '로열티가 없어도 필수 물류 마진이 높으면 실질 원가율이 올라 순수익이 줄어듭니다.',
+  },
 
   // STEP 5: 매출/수익 확인
   disclosure_avg_sales: {
@@ -284,6 +290,12 @@ const QUESTION_VISUAL_MAP: Record<
     focusLabel: '상위 매장 편중 확인',
     highlightKeyword: '편중되어 있는지',
     meaningHint: '일부 대형 매장 매출이 전체 평균을 끌어올리는 착시가 있는지 점검합니다.',
+  },
+  delivery_fee_profitability: {
+    theme: 'sales',
+    focusLabel: '배달 실마진 검증',
+    highlightKeyword: '실제 배달 순마진',
+    meaningHint: '배달앱 중개수수료와 점주 부담 배달비를 뺀 건당 실수익 구조를 점검합니다.',
   },
 
   // STEP 6: 계약조건 확인
@@ -334,6 +346,12 @@ const QUESTION_VISUAL_MAP: Record<
     focusLabel: '양도 및 양수 제한',
     highlightKeyword: '양도(팔기)',
     meaningHint: '매장을 타인에게 매각할 때 본사 승인 조건이나 양도 수수료가 있는지 확인합니다.',
+  },
+  promo_cost_sharing: {
+    theme: 'contract',
+    focusLabel: '할인·쿠폰 비용 분담',
+    highlightKeyword: '몇 대 몇으로 분담',
+    meaningHint: '판촉 행사나 모바일 쿠폰 비용을 점주가 과도하게 떠안는 조항인지 확인합니다.',
   },
 
   // STEP 7: 본사/가맹점 확인

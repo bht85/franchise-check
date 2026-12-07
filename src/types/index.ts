@@ -289,11 +289,26 @@ export interface ReportData {
     year: string
     brandName: string
     hqName: string
+    categoryLarge?: string
+    categoryMedium?: string
     storeCount: number
+    newCount?: number
+    transferCount?: number
     closureCount: number
     closureRatePct: number
     monthlyAvgSalesWon: number
+    franchiseFeeWon?: number
+    educationFeeWon?: number
+    depositWon?: number
+    otherStartupFeeWon?: number
     totalStartupCostWon: number
+    industryBenchmark?: {
+      categoryName: string
+      brandCount: number
+      avgMonthlySalesWon: number
+      avgClosureRatePct: number
+      avgStartupCostWon: number
+    } | null
   } | null
   user_situation: UserSituation
   verdict: FinalVerdict

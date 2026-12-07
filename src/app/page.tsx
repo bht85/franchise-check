@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight, Check, X, Calculator, Hammer, Bike } from 'lucide-react'
 import { HeroEntrance, Reveal } from '@/components/ui/MotionPrimitives'
+import PublicBrandLookup from '@/components/home/PublicBrandLookup'
 
 const COMPARISON_ITEMS = [
   {
@@ -191,6 +192,9 @@ export default function LandingPage() {
             </HeroEntrance>
           </div>
         </div>
+
+        {/* 비로그인 공정위 공식 브랜드 데이터 즉시 조회 + 동종 업종 평균 비교 */}
+        <PublicBrandLookup />
 
         {/* 비로그인 무료 실전 도구 쇼케이스 */}
         <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3.5">

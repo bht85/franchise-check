@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getRequestBaseUrl } from '@/lib/utils'
 
@@ -11,9 +12,17 @@ export async function GET(request: Request) {
     await supabase.auth.exchangeCodeForSession(code)
   }
 
-  // 로그인 성공 후 메인 대시보드로 이동
-  // Vercel / Cloudflare Tunnel 등 프록시 환경에서 localhost로 튕기는 현상 방지
   const baseUrl = getRequestBaseUrl(request)
+  const cookieStore = await cookies()
+  const savedTarget = cookieStore.get('fc_post_login_redirect')?.value
+  const safePath =
+    savedTarget && savedTarget.startsWith('/') && !savedTarget.startsWith('//')
+      ? savedTarget
+      : '/dashboard'
 
-  return NextResponse.redirect(`${baseUrl}/dashboard`)
+  const response = NextResponse.redirect(`${baseUrl}${safePath}`)
+  if (savedTarget) {
+    response.cookies.delete('fc_post_login_redirect')
+  }
+  return response
 }

@@ -97,8 +97,14 @@ export default function CategoryHubClient({
       const scoredWeight = questions.reduce((s, q) => {
         const a = answersMap[q.id]
         if (!a || a.answer_state === 'not_checked') return s
-        if (a.answer_state === 'confirmed') return s + q.risk_weight
-        return s + q.risk_weight * 0.4
+        const unverifiedVal = [
+          'unknown',
+          'not_checked',
+          'not_requested',
+          'requested_not_received',
+        ].includes(String(a.answer_value ?? ''))
+        if (a.answer_state === 'confirmed' && !unverifiedVal) return s + q.risk_weight
+        return s + q.risk_weight * 0.35
       }, 0)
       const score = totalWeight > 0 ? Math.round((scoredWeight / totalWeight) * 100) : 0
 

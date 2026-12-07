@@ -155,8 +155,13 @@ export default function FreeToolsClient() {
   const [showFtcDropdown, setShowFtcDropdown] = useState(false)
   const [appliedFtcBrand, setAppliedFtcBrand] = useState<FtcBrandSummary | null>(null)
   const ftcBoxRef = useRef<HTMLDivElement | null>(null)
+  const skipNextFtcSearchRef = useRef(false)
 
   useEffect(() => {
+    if (skipNextFtcSearchRef.current) {
+      skipNextFtcSearchRef.current = false
+      return
+    }
     const q = ftcQuery.trim()
     if (!q) {
       return
@@ -320,6 +325,7 @@ export default function FreeToolsClient() {
   }
 
   const applyFtcToCalculators = (item: FtcBrandSummary) => {
+    skipNextFtcSearchRef.current = true
     setAppliedFtcBrand(item)
     setFtcQuery(item.brandName)
     setShowFtcDropdown(false)
@@ -338,6 +344,45 @@ export default function FreeToolsClient() {
       setEquipmentCost(etcFacilityMan)
     }
   }
+
+  // URL ?brand=... 진입 시 해당 브랜드 공정위 수치 자동 반영
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const brandParam = params.get('brand')?.trim()
+    if (!brandParam) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch(`/api/ftc/brands/search?q=${encodeURIComponent(brandParam)}&limit=1`)
+        if (!res.ok || cancelled) return
+        const data = (await res.json()) as { brands?: FtcBrandSummary[] }
+        const top = data.brands?.[0]
+        if (!cancelled && top) {
+          skipNextFtcSearchRef.current = true
+          setAppliedFtcBrand(top)
+          setFtcQuery(top.brandName)
+          setShowFtcDropdown(false)
+          if (top.monthlyAvgSalesWon > 0) {
+            setMonthlySales(Math.round(top.monthlyAvgSalesWon / 10000))
+          }
+          if (top.totalStartupCostWon > 0) {
+            const totalMan = Math.round(top.totalStartupCostWon / 10000)
+            setInitialInvest(totalMan)
+            const baseFeeMan = Math.round(
+              (top.franchiseFeeWon + top.educationFeeWon + top.depositWon) / 10000
+            )
+            setHqBaseFees(baseFeeMan)
+            setEquipmentCost(Math.max(500, totalMan - baseFeeMan - 15 * 180))
+          }
+        }
+      } catch {
+        // 무시
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   return (
     <div className="space-y-6">

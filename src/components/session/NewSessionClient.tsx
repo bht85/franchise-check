@@ -34,8 +34,59 @@ export default function NewSessionClient() {
   const [showDropdown, setShowDropdown] = useState(false)
   const [selectedFtc, setSelectedFtc] = useState<FtcBrandSummary | null>(null)
   const searchBoxRef = useRef<HTMLDivElement | null>(null)
+  const skipNextSearchRef = useRef(false)
+
+  // 랜딩 페이지나 무료 계산기에서 ?brand=...&hq=... 로 넘어온 경우 자동 세팅
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const brandParam = params.get('brand')?.trim()
+    const hqParam = params.get('hq')?.trim()
+    if (!brandParam) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch(`/api/ftc/brands/search?q=${encodeURIComponent(brandParam)}&limit=1`)
+        if (!res.ok || cancelled) return
+        const data = (await res.json()) as { brands?: FtcBrandSummary[] }
+        const top = data.brands?.[0]
+        if (!cancelled) {
+          if (top) {
+            skipNextSearchRef.current = true
+            setSelectedFtc(top)
+            setFtcQuery(top.brandName)
+            setForm((prev) => ({
+              ...prev,
+              brand_name: top.brandName,
+              hq_name: top.hqName || hqParam || prev.hq_name,
+            }))
+          } else {
+            setForm((prev) => ({
+              ...prev,
+              brand_name: brandParam,
+              hq_name: hqParam || prev.hq_name,
+            }))
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setForm((prev) => ({
+            ...prev,
+            brand_name: brandParam,
+            hq_name: hqParam || prev.hq_name,
+          }))
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
+    if (skipNextSearchRef.current) {
+      skipNextSearchRef.current = false
+      return
+    }
     const trimmed = ftcQuery.trim()
     if (trimmed.length < 1) {
       return
@@ -69,6 +120,7 @@ export default function NewSessionClient() {
   }, [])
 
   const handleSelectFtcBrand = (item: FtcBrandSummary) => {
+    skipNextSearchRef.current = true
     setSelectedFtc(item)
     setForm((prev) => ({
       ...prev,

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getCachedActiveQuestions } from '@/lib/supabase/queries'
+import { findFtcBrandRecord } from '@/lib/ftc-api'
+import type { SourceType } from '@/types'
 
 // GET /api/sessions - 사용자의 세션 목록
 export async function GET() {
@@ -108,24 +110,35 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  // 프로필 기본값(자기자본, 대출계획, 월 상환액)을 초기 설문 답변으로 자동 입력
-  const questions = await getCachedActiveQuestions()
+  // 프로필 기본값(자기자본, 대출계획, 월 상환액) + 공정위 공식 정보공개서 수치 자동 입력
+  const [questions, ftc] = await Promise.all([
+    getCachedActiveQuestions(),
+    findFtcBrandRecord(brand_name, hq_name).catch(() => null),
+  ])
   const qByKey = new Map(questions.map((q) => [q.question_key, q]))
 
   const prefillRows: Array<{
     question_id: string
     answer_value: unknown
     answer_state: 'confirmed'
+    source_type?: SourceType | null
   }> = []
 
-  const ownCapitalNum = Number(prefs.own_capital || 0)
-  const ownCapQ = qByKey.get('own_capital')
-  if (ownCapitalNum > 0 && ownCapQ) {
+  const addPrefill = (key: string, value: unknown, sourceType: SourceType | null = null) => {
+    const q = qByKey.get(key)
+    if (!q) return
+    if (prefillRows.some((r) => r.question_id === q.id)) return
     prefillRows.push({
-      question_id: ownCapQ.id,
-      answer_value: ownCapitalNum,
+      question_id: q.id,
+      answer_value: value,
       answer_state: 'confirmed',
+      source_type: sourceType,
     })
+  }
+
+  const ownCapitalNum = Number(prefs.own_capital || 0)
+  if (ownCapitalNum > 0) {
+    addPrefill('own_capital', ownCapitalNum, 'self_verified')
   }
 
   const rawLoan = String(prefs.use_loan ?? '')
@@ -137,23 +150,42 @@ export async function POST(req: NextRequest) {
       : ['no', 'partial', 'major'].includes(rawLoan)
       ? rawLoan
       : ''
-  const loanPlanQ = qByKey.get('loan_plan')
-  if (mappedLoan && loanPlanQ) {
-    prefillRows.push({
-      question_id: loanPlanQ.id,
-      answer_value: mappedLoan,
-      answer_state: 'confirmed',
-    })
+  if (mappedLoan) {
+    addPrefill('loan_plan', mappedLoan, 'self_verified')
   }
 
   const monthlyLoanNum = Number(prefs.monthly_loan_payment || 0)
-  const monthlyLoanQ = qByKey.get('monthly_loan_payment')
-  if (monthlyLoanNum > 0 && mappedLoan !== 'no' && monthlyLoanQ) {
-    prefillRows.push({
-      question_id: monthlyLoanQ.id,
-      answer_value: monthlyLoanNum,
-      answer_state: 'confirmed',
-    })
+  if (monthlyLoanNum > 0 && mappedLoan !== 'no') {
+    addPrefill('monthly_loan_payment', monthlyLoanNum, 'self_verified')
+  }
+
+  // 공정위 공식 등록 데이터가 있는 브랜드는 사용자가 일일이 정보공개서를 뒤지지 않도록 7개 공식 지표 선반영
+  if (ftc) {
+    if (ftc.franchiseFeeWon > 0) {
+      addPrefill('franchise_fee_confirmed', ftc.franchiseFeeWon, 'disclosure_doc')
+    }
+    if (ftc.educationFeeWon > 0) {
+      addPrefill('education_fee_confirmed', ftc.educationFeeWon, 'disclosure_doc')
+    }
+    if (ftc.depositWon > 0) {
+      addPrefill('deposit_confirmed', ftc.depositWon, 'disclosure_doc')
+    }
+    if (ftc.monthlyAvgSalesWon > 0) {
+      addPrefill('disclosure_avg_sales', ftc.monthlyAvgSalesWon, 'disclosure_doc')
+    }
+    if (ftc.storeCount > 0) {
+      addPrefill(
+        'total_store_count',
+        `${ftc.storeCount.toLocaleString()}개 (${ftc.year} 공정위 기준)`,
+        'disclosure_doc'
+      )
+      addPrefill('new_stores_last_year', `${ftc.newCount.toLocaleString()}개`, 'disclosure_doc')
+      addPrefill(
+        'closed_stores_last_year',
+        `${ftc.closureCount.toLocaleString()}개 (해지 ${ftc.cancelCount}·종료 ${ftc.endCount})`,
+        'disclosure_doc'
+      )
+    }
   }
 
   const initialPct =
@@ -180,6 +212,7 @@ export async function POST(req: NextRequest) {
         question_id: row.question_id,
         answer_value: row.answer_value,
         answer_state: row.answer_state,
+        source_type: row.source_type ?? null,
       }))
     )
   }

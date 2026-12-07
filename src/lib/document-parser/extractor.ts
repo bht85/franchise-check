@@ -258,6 +258,64 @@ async function extractSingleChunk(
 }
 
 /**
+ * OpenAI API 장애/쿼터 초과/키 미설정 시에도 한국어 정보공개서·계약서 핵심 수치와 조항을 추출하는 규칙 기반 폴백 엔진
+ */
+export function extractFallbackFromText(text: string): DocumentExtractionResult[] {
+  const normalized = text.replace(/\r\n/g, '\n')
+  const amountExpr = '(?:\\d[\\d,.]*\\s*(?:억|천만|만|천)?\\s*(?:\\d[\\d,.]*\\s*(?:만|천)?\\s*)?원|\\d{1,3}(?:,\\d{3})+\\s*천원)'
+
+  const patterns: Partial<Record<ExtractionField, RegExp>> = {
+    brand_name: /(?:영업표지|브랜드명)\s*[:：]?\s*([^\n|]{2,30})/,
+    hq_name: /(?:상호|가맹본부명|법인명)\s*[:：]?\s*([^\n|]{2,35})/,
+    franchise_fee: new RegExp(`(?:가맹비|가입비|최초\\s*가맹금)[^\\n\\d]{0,25}(${amountExpr})`),
+    education_fee: new RegExp(`(?:교육비|교육훈련비)[^\\n\\d]{0,25}(${amountExpr})`),
+    deposit: new RegExp(`(?:보증금|계약이행보증금)[^\\n\\d]{0,25}(${amountExpr})`),
+    interior_cost: new RegExp(`(?:인테리어|내장공사|시설공사)[^\\n\\d]{0,30}(${amountExpr})`),
+    equipment_cost: new RegExp(`(?:장비|집기|설비|주방기기)[^\\n\\d]{0,30}(${amountExpr})`),
+    royalty: /(?:로열티|계속가맹금|월\s*수수료)[^\n]{0,35}?((?:월\s*)?(?:매출[^\n]{0,12}?\d+(?:\.\d+)?\s*%|\d[\d,.]*\s*(?:만|천)?\s*원|없음|면제))/,
+    advertising_fee: /(?:광고\s*분담금|판촉\s*분담금|광고비)[^\n]{0,35}?((?:매출[^\n]{0,12}?\d+(?:\.\d+)?\s*%|\d[\d,.]*\s*(?:만|천)?\s*원))/,
+    average_sales: new RegExp(`(?:평균\\s*매출액|가맹점\\s*평균\\s*매출)[^\\n\\d]{0,30}((?:연평균\\s*|월평균\\s*)?${amountExpr})`),
+    contract_term: /(?:계약\s*기간|최초\s*계약기간)[^\n\d]{0,25}(\d+\s*년)/,
+    territory: /(?:영업\s*지역)[^\n]{0,25}?(반경\s*\d+\s*m|[^\n.]{5,60})/,
+    termination_conditions: /(?:위약금|손해배상\s*예정액|중도\s*해지)[^\n]{0,80}/,
+    remodeling_obligation: /(?:환경\s*개선|리뉴얼|점포\s*환경)[^\n]{0,80}/,
+    required_purchase: /(?:필수\s*품목|필수\s*구입|차액\s*가맹금)[^\n]{0,80}/,
+  }
+
+  return EXTRACTION_FIELDS.map((field) => {
+    const regex = patterns[field]
+    if (!regex) {
+      return {
+        field_key: field,
+        extracted_value: null,
+        confidence: 'not_found' as const,
+        source_page: null,
+        source_text: null,
+      }
+    }
+    const match = normalized.match(regex)
+    if (!match) {
+      return {
+        field_key: field,
+        extracted_value: null,
+        confidence: 'not_found' as const,
+        source_page: null,
+        source_text: null,
+      }
+    }
+    const snippet = match[0].replace(/\s+/g, ' ').trim().slice(0, 120)
+    const value = (match[1] ?? match[0]).replace(/\s+/g, ' ').trim().slice(0, 80)
+    return {
+      field_key: field,
+      extracted_value: value || null,
+      confidence: value ? ('uncertain' as const) : ('not_found' as const),
+      source_page: null,
+      source_text: snippet || null,
+    }
+  })
+}
+
+/**
  * 긴 텍스트 PDF도 앞·중·뒤 구간을 병렬 스캔해 조항 누락 없이 추출
  */
 export async function extractFromDocument(
@@ -267,6 +325,11 @@ export async function extractFromDocument(
 ): Promise<DocumentExtractionResult[]> {
   if (!text || text.trim().length < 50) {
     return emptyExtractions()
+  }
+
+  const apiKey = process.env.OPENAI_API_KEY?.trim() ?? ''
+  if (!apiKey || apiKey.includes('your-') || apiKey.includes('placeholder')) {
+    return extractFallbackFromText(text)
   }
 
   try {
@@ -282,8 +345,8 @@ export async function extractFromDocument(
     )
     return mergeChunkResults(chunkResults)
   } catch (error) {
-    console.error('[DocumentExtractor] OpenAI text extraction failed:', error)
-    return emptyExtractions()
+    console.error('[DocumentExtractor] OpenAI text extraction failed, using deterministic fallback:', error)
+    return extractFallbackFromText(text)
   }
 }
 

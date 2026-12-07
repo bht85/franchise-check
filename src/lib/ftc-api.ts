@@ -1,9 +1,18 @@
 // ============================================================
-// 공정거래위원회 가맹사업 정보공개서 Open API 연동 + 24시간 캐시 어댑터
-// - FftcBrandFrcsStatsService/getBrandFrcsStats (가맹점 수·변동·평균매출)
-// - FftcBrandFntnStatsService/getBrandFntnStats (가맹비·교육비·보증금·기타·합계)
-// - 주의: 모든 금액 단위 = 천원 (x 1,000 = 원)
+// 공정거래위원회 가맹사업 정보공개서 Open API 연동 + L1(메모리)/L2(Supabase Storage) 이중 캐시
+// - 한국 소비자 약칭·별칭·다중 토큰 퍼지 검색 ("메가커피" → "메가엠지씨커피", "엽떡" → "동대문엽기떡볶이" 등)
+// - 동종 업종(중분류) 평균 매출·폐점률·창업비용 벤치마크 자동 산출
 // ============================================================
+
+import { createSupabaseAdminClient } from '@/lib/supabase/admin'
+
+export interface FtcIndustryBenchmark {
+  categoryName: string
+  brandCount: number
+  avgMonthlySalesWon: number
+  avgClosureRatePct: number
+  avgStartupCostWon: number
+}
 
 export interface FtcBrandSummary {
   year: string
@@ -26,6 +35,7 @@ export interface FtcBrandSummary {
   depositWon: number
   otherStartupFeeWon: number
   totalStartupCostWon: number
+  industryBenchmark?: FtcIndustryBenchmark | null
 }
 
 interface RawFrcsItem {
@@ -56,17 +66,88 @@ interface RawFntnItem {
   smtnAmt?: number
 }
 
-interface FtcCacheStore {
-  data: FtcBrandSummary[]
-  expiresAt: number
+interface FtcCatalogBundle {
+  generatedAt: number
+  records: FtcBrandSummary[]
+  benchmarks: Record<string, FtcIndustryBenchmark>
 }
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const FTC_TARGET_YEAR = '2025'
+const STORAGE_BUCKET = 'documents'
+const STORAGE_CACHE_PATH = '_system/ftc_catalog_2025_v2.json'
+
+// 한국 소비자들이 자주 검색하는 프랜차이즈 약칭·오타 → 공정위 공식 등록명 매핑
+const KOREAN_BRAND_ALIASES: Record<string, string[]> = {
+  메가커피: ['메가엠지씨커피', 'megamgccoffee'],
+  메가: ['메가엠지씨커피'],
+  엽떡: ['동대문엽기떡볶이', '엽기떡볶이'],
+  엽기떡볶이: ['동대문엽기떡볶이'],
+  응떡: ['응급실국물떡볶이'],
+  신전: ['신전떡볶이'],
+  할맥: ['역전할머니맥주'],
+  역전할맥: ['역전할머니맥주'],
+  맘터: ['맘스터치'],
+  싸이버거: ['맘스터치'],
+  프랭크: ['프랭크버거'],
+  파리바게트: ['파리바게뜨'],
+  빠리바게트: ['파리바게뜨'],
+  파바: ['파리바게뜨'],
+  베스킨라빈스: ['배스킨라빈스'],
+  베라: ['배스킨라빈스'],
+  배라: ['배스킨라빈스'],
+  뚜레주르: ['뚜레쥬르'],
+  서브웨이: ['써브웨이'],
+  요아정: ['요거트아이스크림의정석', '요아정'],
+  설빙: ['설빙'],
+  빽다방: ['빽다방'],
+  컴포즈: ['컴포즈커피'],
+  이디야: ['이디야커피', '이디야'],
+  투썸: ['투썸플레이스'],
+  텐퍼센트: ['텐퍼센트스페셜티커피', '텐퍼센트커피'],
+  하삼동: ['하삼동커피'],
+  더벤티: ['더벤티'],
+  매머드커피: ['매머드익스프레스', '매머드커피'],
+  매머드: ['매머드익스프레스', '매머드커피'],
+  비에이치씨: ['비에이치씨', 'bhc'],
+  bhc: ['비에이치씨', 'bhc'],
+  비비큐: ['비비큐', 'bbq'],
+  bbq: ['비비큐', 'bbq'],
+  교촌: ['교촌치킨'],
+  굽네: ['굽네치킨'],
+  푸라닭: ['푸라닭'],
+  처갓집: ['처갓집양념치킨'],
+  자담: ['자담치킨'],
+  네네: ['네네치킨'],
+  호식이: ['호식이두마리치킨'],
+  지코바: ['지코바양념치킨', '지코바'],
+  육십계: ['60계'],
+  '60계치킨': ['60계'],
+  도미노: ['도미노피자'],
+  파파존스: ['파파존스피자', '파파존스'],
+  명륜진사: ['명륜진사갈비'],
+  하남돼지: ['하남돼지집'],
+  원할머니: ['원할머니보쌈족발', '원할머니'],
+  두찜: ['두마리찜닭두찜', '두찜'],
+  탕화쿵푸: ['탕화쿵푸마라탕'],
+  홍콩반점: ['홍콩반점0410', '홍콩반점'],
+  역전우동: ['역전우동0410', '역전우동'],
+  고봉민: ['고봉민김밥인'],
+  얌샘: ['얌샘김밥'],
+  본죽: ['본죽'],
+  한솥: ['한솥도시락', '한솥'],
+  cu: ['cu', '씨유'],
+  씨유: ['cu', '씨유'],
+  gs25: ['gs25', '지에스25'],
+  지에스25: ['gs25', '지에스25'],
+  세븐일레븐: ['세븐일레븐', '7eleven'],
+  올리브영: ['올리브영'],
+  크린토피아: ['크린토피아'],
+}
 
 const globalForFtc = globalThis as typeof globalThis & {
-  __ftcCatalogCache?: FtcCacheStore
-  __ftcCatalogInFlight?: Promise<FtcBrandSummary[]>
+  __ftcBundleCache?: { bundle: FtcCatalogBundle; expiresAt: number }
+  __ftcBundleInFlight?: Promise<FtcCatalogBundle>
 }
 
 function getEncodedServiceKey(): string | null {
@@ -76,7 +157,11 @@ function getEncodedServiceKey(): string | null {
 }
 
 function normalizeText(value: string): string {
-  return value.toLowerCase().replace(/\s+/g, '').trim()
+  return value
+    .toLowerCase()
+    .replace(/\(주\)|주식회사|유한회사/g, '')
+    .replace(/[^\p{L}\p{N}]/gu, '')
+    .trim()
 }
 
 function stripParentheses(value: string): string {
@@ -108,9 +193,7 @@ async function fetchAllFtcPages<T>(baseUrl: string, year: string, encodedKey: st
   const totalCount = Number(firstJson.totalCount ?? firstJson.items.length)
   const totalPages = Math.min(Math.ceil(totalCount / pageSize), 5)
 
-  if (totalPages <= 1) {
-    return firstJson.items
-  }
+  if (totalPages <= 1) return firstJson.items
 
   const remaining = await Promise.all(
     Array.from({ length: totalPages - 1 }, (_, i) =>
@@ -129,9 +212,96 @@ async function fetchAllFtcPages<T>(baseUrl: string, year: string, encodedKey: st
   return [...firstJson.items, ...remaining.flat()]
 }
 
-async function buildFtcCatalog(): Promise<FtcBrandSummary[]> {
+function computeBenchmarks(records: FtcBrandSummary[]): Record<string, FtcIndustryBenchmark> {
+  const groups = new Map<
+    string,
+    {
+      count: number
+      salesSum: number
+      salesCount: number
+      closureRateSum: number
+      closureRateCount: number
+      startupSum: number
+      startupCount: number
+    }
+  >()
+
+  for (const r of records) {
+    const key = r.categoryMedium || r.categoryLarge
+    if (!key) continue
+    const g = groups.get(key) ?? {
+      count: 0,
+      salesSum: 0,
+      salesCount: 0,
+      closureRateSum: 0,
+      closureRateCount: 0,
+      startupSum: 0,
+      startupCount: 0,
+    }
+    g.count++
+    // 매장 5개 이상인 실질 운영 브랜드 기준으로 평균 왜곡 방지
+    if (r.monthlyAvgSalesWon > 0 && r.storeCount >= 5) {
+      g.salesSum += r.monthlyAvgSalesWon
+      g.salesCount++
+    }
+    if (r.storeCount + r.closureCount >= 5) {
+      g.closureRateSum += r.closureRatePct
+      g.closureRateCount++
+    }
+    if (r.totalStartupCostWon > 0) {
+      g.startupSum += r.totalStartupCostWon
+      g.startupCount++
+    }
+    groups.set(key, g)
+  }
+
+  const out: Record<string, FtcIndustryBenchmark> = {}
+  for (const [categoryName, g] of groups.entries()) {
+    out[categoryName] = {
+      categoryName,
+      brandCount: g.count,
+      avgMonthlySalesWon: g.salesCount > 0 ? Math.round(g.salesSum / g.salesCount) : 0,
+      avgClosureRatePct:
+        g.closureRateCount > 0
+          ? Math.round((g.closureRateSum / g.closureRateCount) * 10) / 10
+          : 0,
+      avgStartupCostWon: g.startupCount > 0 ? Math.round(g.startupSum / g.startupCount) : 0,
+    }
+  }
+  return out
+}
+
+async function readStorageSnapshot(): Promise<FtcCatalogBundle | null> {
+  try {
+    const admin = createSupabaseAdminClient()
+    const { data, error } = await admin.storage.from(STORAGE_BUCKET).download(STORAGE_CACHE_PATH)
+    if (error || !data) return null
+    const parsed = JSON.parse(await data.text()) as FtcCatalogBundle
+    if (!parsed?.records?.length) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+async function writeStorageSnapshot(bundle: FtcCatalogBundle): Promise<void> {
+  try {
+    const admin = createSupabaseAdminClient()
+    const payload = Buffer.from(JSON.stringify(bundle), 'utf-8')
+    await admin.storage.from(STORAGE_BUCKET).upload(STORAGE_CACHE_PATH, payload, {
+      contentType: 'application/json',
+      upsert: true,
+    })
+  } catch (err) {
+    console.warn('[FTC API] Storage L2 cache save skipped:', err)
+  }
+}
+
+async function fetchFreshFtcBundle(): Promise<FtcCatalogBundle> {
   const encodedKey = getEncodedServiceKey()
-  if (!encodedKey) return []
+  if (!encodedKey) {
+    return { generatedAt: Date.now(), records: [], benchmarks: {} }
+  }
 
   const [frcsItems, fntnItems] = await Promise.all([
     fetchAllFtcPages<RawFrcsItem>(
@@ -210,66 +380,165 @@ async function buildFtcCatalog(): Promise<FtcBrandSummary[]> {
     })
   }
 
-  return records
+  const benchmarks = computeBenchmarks(records)
+  return { generatedAt: Date.now(), records, benchmarks }
 }
 
-export async function getFtcCatalog(): Promise<FtcBrandSummary[]> {
+async function getFtcBundle(): Promise<FtcCatalogBundle> {
   const now = Date.now()
-  if (globalForFtc.__ftcCatalogCache && globalForFtc.__ftcCatalogCache.expiresAt > now) {
-    return globalForFtc.__ftcCatalogCache.data
+  if (globalForFtc.__ftcBundleCache && globalForFtc.__ftcBundleCache.expiresAt > now) {
+    return globalForFtc.__ftcBundleCache.bundle
   }
 
-  if (globalForFtc.__ftcCatalogInFlight) {
-    return globalForFtc.__ftcCatalogInFlight
+  if (globalForFtc.__ftcBundleInFlight) {
+    return globalForFtc.__ftcBundleInFlight
   }
 
-  globalForFtc.__ftcCatalogInFlight = buildFtcCatalog()
-    .then((data) => {
-      if (data.length > 0) {
-        globalForFtc.__ftcCatalogCache = {
-          data,
-          expiresAt: Date.now() + CACHE_TTL_MS,
-        }
+  globalForFtc.__ftcBundleInFlight = (async () => {
+    // 1) Supabase Storage L2 스냅샷 우선 확인 (콜드 스타트 100ms 이하 응답 & 정부 서버 점검 무중단)
+    const snapshot = await readStorageSnapshot()
+    if (snapshot && now - snapshot.generatedAt < CACHE_TTL_MS) {
+      globalForFtc.__ftcBundleCache = {
+        bundle: snapshot,
+        expiresAt: snapshot.generatedAt + CACHE_TTL_MS,
       }
-      return data
-    })
-    .catch((err) => {
-      console.error('[FTC API] Failed to load catalog:', err)
-      return globalForFtc.__ftcCatalogCache?.data ?? []
-    })
-    .finally(() => {
-      globalForFtc.__ftcCatalogInFlight = undefined
-    })
+      return snapshot
+    }
 
-  return globalForFtc.__ftcCatalogInFlight
+    // 2) 스냅샷이 없거나 24시간 경과 시 공공데이터포털에서 새로 받아 L2 스냅샷 갱신
+    try {
+      const fresh = await fetchFreshFtcBundle()
+      if (fresh.records.length > 0) {
+        globalForFtc.__ftcBundleCache = {
+          bundle: fresh,
+          expiresAt: now + CACHE_TTL_MS,
+        }
+        await writeStorageSnapshot(fresh)
+        return fresh
+      }
+    } catch (err) {
+      console.error('[FTC API] Fresh fetch failed, falling back to stale snapshot:', err)
+    }
+
+    // 3) 공공데이터포털 장애 시 만료된 스냅샷이라도 반환해 서비스 무중단 유지
+    if (snapshot) {
+      globalForFtc.__ftcBundleCache = {
+        bundle: snapshot,
+        expiresAt: now + 30 * 60 * 1000,
+      }
+      return snapshot
+    }
+
+    return { generatedAt: now, records: [], benchmarks: {} }
+  })().finally(() => {
+    globalForFtc.__ftcBundleInFlight = undefined
+  })
+
+  return globalForFtc.__ftcBundleInFlight
+}
+
+function attachBenchmark(
+  item: FtcBrandSummary,
+  benchmarks: Record<string, FtcIndustryBenchmark>
+): FtcBrandSummary {
+  const key = item.categoryMedium || item.categoryLarge
+  return {
+    ...item,
+    industryBenchmark: key ? benchmarks[key] ?? null : null,
+  }
+}
+
+/**
+ * 검색어 확장: 약칭("메가커피", "엽떡", "맘터" 등) + 접미사 분리("메가" + "커피") 지원
+ */
+function expandQueryCandidates(rawQuery: string): {
+  primary: string
+  exactAliases: string[]
+  partialAliases: string[]
+  subTokens: string[]
+} {
+  const primary = normalizeText(rawQuery)
+  const exactAliases = new Set<string>()
+  const partialAliases = new Set<string>()
+
+  for (const [aliasKey, targets] of Object.entries(KOREAN_BRAND_ALIASES)) {
+    const normKey = normalizeText(aliasKey)
+    if (normKey === primary) {
+      for (const t of targets) exactAliases.add(normalizeText(t))
+    } else if (normKey.length >= 3 && primary.includes(normKey)) {
+      for (const t of targets) partialAliases.add(normalizeText(t))
+    }
+  }
+
+  // 공백 분리 토큰 + 대표 업종 접미사("커피", "치킨", "떡볶이", "피자", "버거") 분리 매칭
+  const spaceTokens = rawQuery
+    .trim()
+    .split(/\s+/)
+    .map(normalizeText)
+    .filter((t) => t.length >= 1)
+
+  const suffixMatch = primary.match(/^(.{2,})(커피|치킨|떡볶이|피자|버거|김밥|국밥|맥주|족발|갈비)$/)
+  const subTokens =
+    spaceTokens.length >= 2
+      ? spaceTokens
+      : suffixMatch
+      ? [suffixMatch[1], suffixMatch[2]]
+      : []
+
+  return {
+    primary,
+    exactAliases: Array.from(exactAliases),
+    partialAliases: Array.from(partialAliases),
+    subTokens,
+  }
 }
 
 export async function searchFtcBrands(
   query: string,
   limit = 10
 ): Promise<FtcBrandSummary[]> {
-  const q = normalizeText(query)
-  if (!q) return []
+  const { primary, exactAliases, partialAliases, subTokens } = expandQueryCandidates(query)
+  if (!primary) return []
 
-  const catalog = await getFtcCatalog()
-  if (catalog.length === 0) return []
+  const { records, benchmarks } = await getFtcBundle()
+  if (records.length === 0) return []
 
   const scored: Array<{ score: number; item: FtcBrandSummary }> = []
 
-  for (const item of catalog) {
+  for (const item of records) {
     const normBrand = normalizeText(item.brandName)
     const normCore = normalizeText(stripParentheses(item.brandName))
     const normHq = normalizeText(item.hqName)
 
-    if (!normBrand.includes(q) && !normHq.includes(q)) continue
-
     let matchScore = 0
-    if (normCore === q || normBrand === q) matchScore = 1000
-    else if (normCore.startsWith(q) || normBrand.startsWith(q)) matchScore = 500
-    else if (normBrand.includes(q)) matchScore = 200
-    else matchScore = 50
 
-    // 같은 점수대에서는 가맹점 수가 많은 검증된 브랜드가 위로 오도록 가중치
+    if (normCore === primary || normBrand === primary) {
+      matchScore = 1000
+    } else if (
+      exactAliases.some((a) => normCore === a || normBrand === a || normCore.startsWith(a))
+    ) {
+      matchScore = 950
+    } else if (normCore.startsWith(primary) || normBrand.startsWith(primary)) {
+      matchScore = 600
+    } else if (
+      exactAliases.some((a) => normBrand.includes(a)) ||
+      partialAliases.some((a) => normCore === a || normBrand.includes(a))
+    ) {
+      matchScore = 500
+    } else if (
+      subTokens.length >= 2 &&
+      subTokens.every((tok) => normBrand.includes(tok))
+    ) {
+      // 예: "메가커피" → "메가"와 "커피"가 모두 들어있는 "메가엠지씨커피" 매칭
+      matchScore = 450
+    } else if (normBrand.includes(primary)) {
+      matchScore = 300
+    } else if (normHq.includes(primary)) {
+      matchScore = 80
+    }
+
+    if (matchScore === 0) continue
+
     scored.push({
       score: matchScore * 100_000 + Math.min(item.storeCount, 99_999),
       item,
@@ -277,7 +546,7 @@ export async function searchFtcBrands(
   }
 
   scored.sort((a, b) => b.score - a.score)
-  return scored.slice(0, limit).map((s) => s.item)
+  return scored.slice(0, limit).map((s) => attachBenchmark(s.item, benchmarks))
 }
 
 export async function findFtcBrandRecord(
@@ -289,40 +558,32 @@ export async function findFtcBrandRecord(
   const targetHq = hqName ? normalizeText(hqName) : ''
   if (!targetBrand) return null
 
-  const catalog = await getFtcCatalog()
-  if (catalog.length === 0) return null
+  const { records, benchmarks } = await getFtcBundle()
+  if (records.length === 0) return null
 
-  // 1) 브랜드명 + 법인명 모두 정확/핵심 일치
   if (targetHq) {
-    const exactBoth = catalog.find((item) => {
+    const exactBoth = records.find((item) => {
       const b = normalizeText(item.brandName)
       const c = normalizeText(stripParentheses(item.brandName))
       const h = normalizeText(item.hqName)
-      return (b === targetBrand || c === targetCore) && (h === targetHq || h.includes(targetHq) || targetHq.includes(h))
+      return (
+        (b === targetBrand || c === targetCore) &&
+        (h === targetHq || h.includes(targetHq) || targetHq.includes(h))
+      )
     })
-    if (exactBoth) return exactBoth
+    if (exactBoth) return attachBenchmark(exactBoth, benchmarks)
   }
 
-  // 2) 브랜드명 정확/핵심 일치 (매장수 최다)
-  const exactMatches = catalog
+  const exactMatches = records
     .filter((item) => {
       const b = normalizeText(item.brandName)
       const c = normalizeText(stripParentheses(item.brandName))
       return b === targetBrand || c === targetCore
     })
     .sort((a, b) => b.storeCount - a.storeCount)
-  if (exactMatches[0]) return exactMatches[0]
+  if (exactMatches[0]) return attachBenchmark(exactMatches[0], benchmarks)
 
-  // 3) 부분 포함 일치 (2글자 이상인 경우, 매장수 최다)
-  if (targetCore.length >= 2) {
-    const partialMatches = catalog
-      .filter((item) => {
-        const c = normalizeText(stripParentheses(item.brandName))
-        return c.includes(targetCore) || targetCore.includes(c)
-      })
-      .sort((a, b) => b.storeCount - a.storeCount)
-    if (partialMatches[0]) return partialMatches[0]
-  }
-
-  return null
+  // 약칭·토큰 기반 최적 검색 매칭
+  const fuzzy = await searchFtcBrands(brandName, 1)
+  return fuzzy[0] ?? null
 }

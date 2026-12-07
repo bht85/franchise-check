@@ -24,13 +24,19 @@ export async function proxy(request: NextRequest) {
     .getAll()
     .some((cookie) => cookie.name.startsWith('sb-'))
 
-  // 비로그인 상태가 확실한 경우 즉시 리다이렉트
+  // 비로그인 상태가 확실한 경우 즉시 리다이렉트 (쿼리 파라미터 보존)
   if (!hasSupabaseCookie) {
     if (!isAuthRoute) {
-      const url = request.nextUrl.clone()
-      url.pathname = '/login'
-      url.searchParams.set('redirect_to', pathname)
-      return NextResponse.redirect(url)
+      const targetPath = `${pathname}${request.nextUrl.search}`
+      const loginUrl = new URL('/login', request.url)
+      loginUrl.searchParams.set('redirect_to', targetPath)
+      const redirectRes = NextResponse.redirect(loginUrl)
+      redirectRes.cookies.set('fc_post_login_redirect', targetPath, {
+        path: '/',
+        maxAge: 600,
+        sameSite: 'lax',
+      })
+      return redirectRes
     }
     return NextResponse.next({
       request: { headers: request.headers },
@@ -66,10 +72,16 @@ export async function proxy(request: NextRequest) {
   const isAuthenticated = Boolean(data?.claims)
 
   if (!isAuthenticated && !isAuthRoute) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/login'
-    url.searchParams.set('redirect_to', pathname)
-    return NextResponse.redirect(url)
+    const targetPath = `${pathname}${request.nextUrl.search}`
+    const loginUrl = new URL('/login', request.url)
+    loginUrl.searchParams.set('redirect_to', targetPath)
+    const redirectRes = NextResponse.redirect(loginUrl)
+    redirectRes.cookies.set('fc_post_login_redirect', targetPath, {
+      path: '/',
+      maxAge: 600,
+      sameSite: 'lax',
+    })
+    return redirectRes
   }
 
   if (isAuthenticated && isAuthRoute) {

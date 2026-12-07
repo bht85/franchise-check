@@ -21,8 +21,13 @@ export const getCachedActiveQuestions = unstable_cache(
       console.error('[questions-cache] failed to load questions:', error)
       return []
     }
-    return (data ?? []) as Question[]
+    return ((data ?? []) as Question[]).map((q) => ({
+      ...q,
+      options: q.options
+        ? [...q.options].sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0))
+        : q.options,
+    }))
   },
-  ['active-questions-v1'],
+  ['active-questions-v2'],
   { revalidate: 300, tags: ['questions'] }
 )

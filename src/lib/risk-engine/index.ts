@@ -90,8 +90,40 @@ function resolveCostAmount(
 
 function isZeroOrExemptText(val: string | null | undefined): boolean {
   if (!val) return true
-  const t = val.replace(/\s+/g, '')
-  return /없음|면제|무료|부과하지않|해당없음|^0원?$|^0만원?$/.test(t)
+  const t = val.replace(/\s+/g, '').toLowerCase()
+  return /없음|면제|무료|부과하지않|해당없음|^none$|^0원?$|^0만원?$/.test(t)
+}
+
+function isUnverifiedChoice(val: unknown): boolean {
+  if (val === null || val === undefined || val === '') return true
+  return ['unknown', 'not_checked', 'not_requested', 'requested_not_received'].includes(
+    String(val)
+  )
+}
+
+function estimateTotalInvestment(input: RiskEngineInput): number {
+  const { answersByKey, extractions, brand, ftcSummary } = input
+  const franchiseFee = resolveCostAmount(answersByKey, extractions, 'franchise_fee_confirmed', 'franchise_fee')
+  const educationFee = resolveCostAmount(answersByKey, extractions, 'education_fee_confirmed', 'education_fee')
+  const deposit = resolveCostAmount(answersByKey, extractions, 'deposit_confirmed', 'deposit')
+  const equipment = resolveCostAmount(answersByKey, extractions, 'equipment_cost_confirmed', 'equipment_cost')
+  const posCost = Number(getAnswerValue(answersByKey, 'pos_cost_confirmed') ?? 0)
+  const inventory = resolveCostAmount(answersByKey, extractions, 'initial_inventory_cost', 'initial_inventory')
+
+  const extInterior = parseKoreanAmountToWon(getExtraction(extractions, 'interior_cost')?.extracted_value) ?? 0
+  const perPyeong = Number(getAnswerValue(answersByKey, 'interior_cost_per_pyeong') ?? 0)
+  const estimatedPyeong =
+    brand?.store_size_sqm && brand.store_size_sqm > 0
+      ? Math.max(8, Math.round(brand.store_size_sqm / 3.3058))
+      : 15
+  const interiorTotal = extInterior > 0 ? extInterior : perPyeong > 0 ? perPyeong * estimatedPyeong : 0
+
+  const itemizedSum =
+    franchiseFee + educationFee + deposit + equipment + posCost + inventory + interiorTotal
+  const hqClaimedTotal = Number(getAnswerValue(answersByKey, 'hq_claimed_total_cost') ?? 0)
+  const ftcStartupTotal = ftcSummary?.totalStartupCostWon ?? 0
+
+  return Math.max(itemizedSum, hqClaimedTotal, ftcStartupTotal)
 }
 
 export class RiskEngine {
@@ -148,9 +180,10 @@ export class RiskEngine {
       if (!q.is_active) continue
       totalWeight += q.risk_weight
       const state = getAnswerState(answersByKey, q.question_key)
-      if (state === 'confirmed') {
+      const val = getAnswerValue(answersByKey, q.question_key)
+      if (state === 'confirmed' && !isUnverifiedChoice(val)) {
         confirmedWeight += q.risk_weight
-      } else if (state === 'unknown') {
+      } else if (state === 'unknown' || (state === 'confirmed' && isUnverifiedChoice(val))) {
         confirmedWeight += q.risk_weight * 0.3
       }
     }
@@ -159,18 +192,12 @@ export class RiskEngine {
   }
 
   private calcFinancialBurden(input: RiskEngineInput): number {
-    const { userSituation, answersByKey, extractions } = input
+    const { userSituation, answersByKey } = input
     let burden = 0
 
     const ownCapital = userSituation.own_capital ?? 0
-    const interiorCost = resolveCostAmount(answersByKey, extractions, 'interior_cost_confirmed', 'interior_cost')
-    const franchiseFee = resolveCostAmount(answersByKey, extractions, 'franchise_fee_confirmed', 'franchise_fee')
-    const equipment = resolveCostAmount(answersByKey, extractions, 'equipment_cost_confirmed', 'equipment_cost')
-    const deposit = resolveCostAmount(answersByKey, extractions, 'deposit_confirmed', 'deposit')
-    const inventory = resolveCostAmount(answersByKey, extractions, 'initial_inventory_cost', 'initial_inventory')
+    const totalInvestment = estimateTotalInvestment(input)
     const operatingFund = Number(getAnswerValue(answersByKey, 'initial_operating_fund') ?? 0)
-
-    const totalInvestment = interiorCost + franchiseFee + equipment + deposit + inventory
     const totalNeeded = totalInvestment + operatingFund
 
     if (ownCapital > 0 && totalNeeded > 0) {
@@ -244,12 +271,14 @@ export class RiskEngine {
       ['remodeling_obligation', 'remodeling_obligation'],
       ['non_compete_clause', null],
       ['transfer_restriction', null],
+      ['promo_cost_sharing', null],
     ]
     let confirmedCount = 0
     for (const [qKey, extField] of pairs) {
       const state = getAnswerState(answersByKey, qKey)
+      const val = getAnswerValue(answersByKey, qKey)
       const hasExt = extField ? Boolean(getExtraction(extractions, extField)) : false
-      if (state === 'confirmed' || hasExt) confirmedCount++
+      if ((state === 'confirmed' && !isUnverifiedChoice(val)) || hasExt) confirmedCount++
     }
     return Math.round((confirmedCount / pairs.length) * 100)
   }
@@ -259,17 +288,18 @@ export class RiskEngine {
     let score = 0
     const checks: Array<[string, number, string | null]> = [
       ['disclosure_avg_sales', 25, 'average_sales'],
-      ['sales_estimate_received', 25, null],
-      ['sales_includes_all_stores', 15, null],
+      ['sales_estimate_received', 20, null],
+      ['hq_sales_is_average_of_all', 15, null],
       ['top_store_concentration', 15, null],
-      ['sales_calculation_period', 10, null],
-      ['sales_store_count', 10, 'store_count'],
+      ['delivery_fee_profitability', 15, null],
+      ['sales_calculation_period', 5, null],
+      ['sales_store_count', 5, 'store_count'],
     ]
     for (const [key, weight, extField] of checks) {
       const state = getAnswerState(answersByKey, key)
       const val = getAnswerValue(answersByKey, key)
       const hasExt = extField ? Boolean(getExtraction(extractions, extField)) : false
-      if (state === 'confirmed' || (val && val !== 'unknown' && val !== 'not_checked') || hasExt) {
+      if ((state === 'confirmed' && !isUnverifiedChoice(val)) || hasExt) {
         score += weight
       }
     }
@@ -297,8 +327,9 @@ export class RiskEngine {
     for (const q of questions) {
       if (!q.is_active) continue
       const state = getAnswerState(answersByKey, q.question_key)
+      const val = getAnswerValue(answersByKey, q.question_key)
       if (state === 'not_checked') risk += q.risk_weight
-      else if (state === 'unknown') risk += q.missing_weight
+      else if (state === 'unknown' || isUnverifiedChoice(val)) risk += q.missing_weight
     }
     const criticalCount = flags.filter((f) => f.severity === 'critical').length
     risk += criticalCount * 5
@@ -312,6 +343,7 @@ export class RiskEngine {
       ...this.detectRoyaltyDiscrepancy(input),
       ...this.detectInteriorDiscrepancy(input),
       ...this.detectFtcOfficialRisks(input),
+      ...this.detectModernDisputeRisks(input),
       ...this.detectDocumentClauseRisks(input),
       ...this.detectFinancialRisk(input),
       ...this.detectMissingCritical(input),
@@ -414,6 +446,125 @@ export class RiskEngine {
       })
     }
 
+    const bench = ftc.industryBenchmark
+    if (
+      bench &&
+      ftc.monthlyAvgSalesWon > 0 &&
+      bench.avgMonthlySalesWon > 0 &&
+      ftc.monthlyAvgSalesWon < bench.avgMonthlySalesWon * 0.75
+    ) {
+      const gapPct = Math.round(
+        ((bench.avgMonthlySalesWon - ftc.monthlyAvgSalesWon) / bench.avgMonthlySalesWon) * 100
+      )
+      flags.push({
+        session_id: input.sessionId,
+        flag_type: 'financial_risk',
+        severity: 'warning',
+        title: `공식 월매출이 ${bench.categoryName} 업종 평균보다 ${gapPct}% 낮음`,
+        description: `공정위 등록 월평균 매출(${formatKRW(ftc.monthlyAvgSalesWon)})이 동종 업종(${bench.categoryName} ${bench.brandCount}개 브랜드) 평균(${formatKRW(bench.avgMonthlySalesWon)})보다 낮습니다. 투자비 회수 기간을 보수적으로 점검하세요.`,
+        related_question_ids: [],
+        related_doc_fields: ['average_sales'],
+      })
+    }
+
+    if (
+      bench &&
+      ftc.totalStartupCostWon > 0 &&
+      bench.avgStartupCostWon > 0 &&
+      ftc.totalStartupCostWon > bench.avgStartupCostWon * 1.35
+    ) {
+      const overPct = Math.round(
+        ((ftc.totalStartupCostWon - bench.avgStartupCostWon) / bench.avgStartupCostWon) * 100
+      )
+      flags.push({
+        session_id: input.sessionId,
+        flag_type: 'financial_risk',
+        severity: 'info',
+        title: `초기 공식 창업비가 ${bench.categoryName} 업종 평균보다 ${overPct}% 높음`,
+        description: `공정위 기준 초기 창업비용(${formatKRW(ftc.totalStartupCostWon)})이 동종 업종 평균(${formatKRW(bench.avgStartupCostWon)})보다 높습니다. 장비·시설 단가 세부 내역을 비교 확인하세요.`,
+        related_question_ids: [],
+        related_doc_fields: ['other_costs'],
+      })
+    }
+
+    return flags
+  }
+
+  /** 2025-2026 주요 가맹 분쟁 이슈(차액가맹금, 판촉비 분담, 배달 실마진, 중도해지 위약금) 점검 */
+  private detectModernDisputeRisks(input: RiskEngineInput): Omit<RiskFlag, 'id' | 'created_at'>[] {
+    const flags: Omit<RiskFlag, 'id' | 'created_at'>[] = []
+    const { answersByKey, sessionId } = input
+
+    const penalty = String(getAnswerValue(answersByKey, 'early_termination_penalty') ?? '')
+    if (penalty === 'heavy' || penalty === 'vague') {
+      flags.push({
+        session_id: sessionId,
+        flag_type: 'contract_risk',
+        severity: penalty === 'heavy' ? 'critical' : 'warning',
+        title:
+          penalty === 'heavy'
+            ? '중도해지 시 고액 위약금(손해배상 예정액) 위험'
+            : '중도해지 위약금 산정 공식이 불명확함',
+        description:
+          '영업 부진으로 부득이하게 폐업할 때 잔여 계약기간 로열티나 평균 매출 비례 위약금이 청구되는 분쟁이 많습니다. 계약 전 예상 위약금 상한액을 서면으로 확인하세요.',
+        related_question_ids: [],
+        related_doc_fields: ['termination_conditions'],
+      })
+    }
+
+    const marginCheck = String(getAnswerValue(answersByKey, 'margin_disclosure_checked') ?? '')
+    if (marginCheck === 'confirmed_high') {
+      flags.push({
+        session_id: sessionId,
+        flag_type: 'financial_risk',
+        severity: 'warning',
+        title: '필수 물류 품목 차액가맹금(유통 마진) 부담 주의',
+        description:
+          '본사 강제 구입 품목의 차액가맹금 비중이 높으면 매출이 나와도 실질 원가율이 상승해 점주 순수익이 크게 줄어듭니다. 주요 품목 납품 단가표를 요청해 시중 도매가와 비교하세요.',
+        related_question_ids: [],
+        related_doc_fields: ['required_purchase'],
+      })
+    } else if (marginCheck === 'unknown') {
+      flags.push({
+        session_id: sessionId,
+        flag_type: 'missing_important',
+        severity: 'warning',
+        title: '필수 물류 마진(차액가맹금) 정보공개서 미확인',
+        description:
+          '정보공개서의 직전 연도 가맹점당 평균 차액가맹금 지급액과 매출 대비 비율(%)을 반드시 확인하세요.',
+        related_question_ids: [],
+        related_doc_fields: ['required_purchase'],
+      })
+    }
+
+    const promoSharing = String(getAnswerValue(answersByKey, 'promo_cost_sharing') ?? '')
+    if (promoSharing === 'owner_heavy') {
+      flags.push({
+        session_id: sessionId,
+        flag_type: 'contract_risk',
+        severity: 'warning',
+        title: '할인 행사·모바일 쿠폰 비용 점주 과중 분담 주의',
+        description:
+          '판촉 행사나 모바일 상품권 수수료·할인액을 점주가 과도하게 부담하면 팔수록 손해가 날 수 있습니다. 사전 동의 요건(판촉 70%)과 본사 분담 비율 명시를 확인하세요.',
+        related_question_ids: [],
+        related_doc_fields: ['advertising_fee'],
+      })
+    }
+
+    const deliveryMargin = String(getAnswerValue(answersByKey, 'delivery_fee_profitability') ?? '')
+    if (deliveryMargin === 'calculated_low') {
+      flags.push({
+        session_id: sessionId,
+        flag_type: 'financial_risk',
+        severity: 'warning',
+        title: '배달앱 수수료·배달비 차감 후 실마진 저하 위험',
+        description:
+          '배달 비중이 높은 매장에서는 중개수수료·결제수수료·점주 부담 배달비로 건당 매출의 25~35%가 차감될 수 있습니다. 무료 계산기에서 배달 건당 실마진을 재검증하세요.',
+        related_question_ids: [],
+        related_doc_fields: [],
+      })
+    }
+
     return flags
   }
 
@@ -421,13 +572,14 @@ export class RiskEngine {
   private detectRoyaltyDiscrepancy(input: RiskEngineInput): Omit<RiskFlag, 'id' | 'created_at'>[] {
     const flags: Omit<RiskFlag, 'id' | 'created_at'>[] = []
     const hqRoyalty = getAnswerValue(input.answersByKey, 'hq_claimed_royalty')
-    const contractRoyalty = getAnswerValue(input.answersByKey, 'royalty_confirmed')
+    const contractRoyalty = String(getAnswerValue(input.answersByKey, 'royalty_confirmed') ?? '')
     const extractedRoyalty = getExtraction(input.extractions, 'royalty')
 
     if (
       hqRoyalty === 'none' &&
       contractRoyalty &&
-      !isZeroOrExemptText(String(contractRoyalty))
+      !isUnverifiedChoice(contractRoyalty) &&
+      !isZeroOrExemptText(contractRoyalty)
     ) {
       flags.push({
         session_id: input.sessionId,
@@ -461,12 +613,39 @@ export class RiskEngine {
     return flags
   }
 
-  /** 불일치 3: 본사 인테리어 설명 vs 견적서 / 업로드 문서 */
+  /** 불일치 3: 본사 인테리어 설명·평당 단가·별도공사 미확인 vs 견적서 / 업로드 문서 */
   private detectInteriorDiscrepancy(input: RiskEngineInput): Omit<RiskFlag, 'id' | 'created_at'>[] {
     const flags: Omit<RiskFlag, 'id' | 'created_at'>[] = []
     const hqInterior = Number(getAnswerValue(input.answersByKey, 'hq_claimed_interior_cost') ?? 0)
+    const perPyeong = Number(getAnswerValue(input.answersByKey, 'interior_cost_per_pyeong') ?? 0)
+    const extraChecked = String(getAnswerValue(input.answersByKey, 'extra_construction_cost_checked') ?? '')
     const confirmedInterior = Number(getAnswerValue(input.answersByKey, 'interior_cost_confirmed') ?? 0)
     const extractedInterior = getExtraction(input.extractions, 'interior_cost')
+
+    if (perPyeong >= 2_800_000) {
+      flags.push({
+        session_id: input.sessionId,
+        flag_type: 'financial_risk',
+        severity: 'warning',
+        title: `평당 인테리어 단가(${formatKRW(perPyeong)}) 고비용 구간`,
+        description: `입력된 평당 인테리어 비용(${formatKRW(perPyeong)})이 높고, 철거·냉난방·전기증설 등 별도 공사가 추가되면 초기 투자비 회수가 길어질 수 있습니다. 자체 시공(감리비 납부) 허용 여부를 확인하세요.`,
+        related_question_ids: [],
+        related_doc_fields: ['interior_cost'],
+      })
+    }
+
+    if (extraChecked === 'no' || extraChecked === 'not_checked' || extraChecked === 'unknown') {
+      flags.push({
+        session_id: input.sessionId,
+        flag_type: 'missing_important',
+        severity: 'warning',
+        title: '인테리어 외 별도 공사(철거·전기증설·냉난방) 비용 미확인',
+        description:
+          '본사 기본 창업비 안내에는 철거, 전기·가스 증설, 냉난방기, 소방·닥트 공사가 제외되어 1,500만~3,000만원 이상 추가되는 경우가 흔합니다.',
+        related_question_ids: [],
+        related_doc_fields: ['interior_cost', 'other_costs'],
+      })
+    }
 
     if (hqInterior > 0 && confirmedInterior > 0) {
       const diff = pctDiff(confirmedInterior, hqInterior)
@@ -600,16 +779,11 @@ export class RiskEngine {
 
   private detectFinancialRisk(input: RiskEngineInput): Omit<RiskFlag, 'id' | 'created_at'>[] {
     const flags: Omit<RiskFlag, 'id' | 'created_at'>[] = []
-    const { userSituation, answersByKey, extractions } = input
+    const { userSituation, answersByKey } = input
 
     const ownCapital = userSituation.own_capital ?? 0
-    const interiorCost = resolveCostAmount(answersByKey, extractions, 'interior_cost_confirmed', 'interior_cost')
-    const franchiseFee = resolveCostAmount(answersByKey, extractions, 'franchise_fee_confirmed', 'franchise_fee')
-    const equipment = resolveCostAmount(answersByKey, extractions, 'equipment_cost_confirmed', 'equipment_cost')
-    const deposit = resolveCostAmount(answersByKey, extractions, 'deposit_confirmed', 'deposit')
-    const inventory = resolveCostAmount(answersByKey, extractions, 'initial_inventory_cost', 'initial_inventory')
+    const totalInvestment = estimateTotalInvestment(input)
     const operatingFund = Number(getAnswerValue(answersByKey, 'initial_operating_fund') ?? 0)
-    const totalInvestment = interiorCost + franchiseFee + equipment + deposit + inventory
 
     if (ownCapital > 0 && totalInvestment > 0) {
       const totalNeeded = totalInvestment + operatingFund
@@ -681,8 +855,7 @@ export class RiskEngine {
       const state = getAnswerState(answersByKey, item.key)
       const val = getAnswerValue(answersByKey, item.key)
       const isMissing =
-        state !== 'not_checked' &&
-        (state === 'unknown' || val === 'not_requested' || val === 'unknown')
+        state !== 'not_checked' && (state === 'unknown' || isUnverifiedChoice(val))
 
       if (isMissing) {
         flags.push({
@@ -800,12 +973,36 @@ export class RiskEngine {
     }
 
     const territory = getAnswerValue(answersByKey, 'territory_in_contract')
-    if (territory === 'not_checked' || !territory) {
+    if (isUnverifiedChoice(territory)) {
       questions.push({
         session_id: sessionId,
         question_text:
           '계약서 별지 도면에 보호받는 영업지역 경계(반경 m)가 정확히 표시되는지, 직영점이나 배달 전용 매장 입점도 제한되는지 확인 부탁드립니다.',
         context: '영업지역 보호 범위 및 예외 조항 확인',
+        priority: priority++,
+        is_answered: false,
+      })
+    }
+
+    const marginCheck = String(getAnswerValue(answersByKey, 'margin_disclosure_checked') ?? '')
+    if (marginCheck === 'confirmed_high' || isUnverifiedChoice(marginCheck)) {
+      questions.push({
+        session_id: sessionId,
+        question_text:
+          '정보공개서 기준 가맹점당 평균 차액가맹금 비율(%)과 주요 필수 물류 품목의 납품 단가표(최근 1년 단가 인상 내역 포함)를 확인 부탁드립니다.',
+        context: '필수 물류 차액가맹금(유통 마진) 및 원가율 검증',
+        priority: priority++,
+        is_answered: false,
+      })
+    }
+
+    const promoSharing = String(getAnswerValue(answersByKey, 'promo_cost_sharing') ?? '')
+    if (promoSharing === 'owner_heavy' || isUnverifiedChoice(promoSharing)) {
+      questions.push({
+        session_id: sessionId,
+        question_text:
+          '본사 판촉 행사 및 모바일 쿠폰·할인 프로모션 진행 시 점주 사전 동의 절차와 본사·가맹점 비용 분담 비율이 계약서 몇 조에 명시되어 있는지 안내 부탁드립니다.',
+        context: '판촉·쿠폰 비용 분담 비율 사전 명확화',
         priority: priority++,
         is_answered: false,
       })

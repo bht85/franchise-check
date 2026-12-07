@@ -1,0 +1,489 @@
+'use client'
+
+import { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
+import {
+  Search,
+  Building2,
+  Loader2,
+  ArrowRight,
+  Calculator,
+  ShieldCheck,
+  TrendingUp,
+  Store,
+  AlertTriangle,
+  X,
+} from 'lucide-react'
+import { formatKRW } from '@/types'
+import type { FtcBrandSummary } from '@/lib/ftc-api'
+
+const POPULAR_BRANDS = [
+  '메가커피',
+  '컴포즈커피',
+  '빽다방',
+  '교촌치킨',
+  '비비큐',
+  '엽떡',
+  '맘스터치',
+  '요아정',
+] as const
+
+function CompareBarRow({
+  label,
+  brandValueText,
+  avgValueText,
+  brandRaw,
+  avgRaw,
+  lowerIsBetter = false,
+  categoryName,
+}: {
+  label: string
+  brandValueText: string
+  avgValueText: string
+  brandRaw: number
+  avgRaw: number
+  lowerIsBetter?: boolean
+  categoryName: string
+}) {
+  const maxVal = Math.max(brandRaw, avgRaw, 1)
+  const brandPct = Math.max(6, Math.min(100, Math.round((brandRaw / maxVal) * 100)))
+  const avgPct = Math.max(6, Math.min(100, Math.round((avgRaw / maxVal) * 100)))
+
+  let badgeText = `${categoryName} 평균 수준`
+  let badgeCls = 'bg-white/8 text-[#CBD5E1] border-white/12'
+
+  if (avgRaw > 0 && brandRaw >= 0) {
+    const diffPct = Math.round(((brandRaw - avgRaw) / avgRaw) * 100)
+    if (Math.abs(diffPct) >= 5) {
+      const isFavorable = lowerIsBetter ? diffPct < 0 : diffPct > 0
+      const sign = diffPct > 0 ? `+${diffPct}%` : `${diffPct}%`
+      badgeText = `업종 평균 대비 ${sign}`
+      badgeCls = isFavorable
+        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+        : 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/30'
+    }
+  }
+
+  return (
+    <div className="bg-[#0B0C10]/80 border border-white/8 rounded-xl p-3.5 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <span className="text-xs sm:text-sm font-bold text-[#F8FAFC]">{label}</span>
+        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border tabular-nums ${badgeCls}`}>
+          {badgeText}
+        </span>
+      </div>
+
+      <div className="space-y-2">
+        <div>
+          <div className="flex justify-between text-xs mb-1">
+            <span className="font-semibold text-[#F59E0B]">선택 브랜드</span>
+            <span className="font-extrabold text-white tabular-nums">{brandValueText}</span>
+          </div>
+          <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#F59E0B] transition-all duration-300"
+              style={{ width: `${brandPct}%` }}
+            />
+          </div>
+        </div>
+
+        <div>
+          <div className="flex justify-between text-xs mb-1">
+            <span className="text-[#8E95A2]">{categoryName} 업종 평균</span>
+            <span className="font-semibold text-[#9CA3AF] tabular-nums">{avgValueText}</span>
+          </div>
+          <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-white/30 transition-all duration-300"
+              style={{ width: `${avgPct}%` }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function PublicBrandLookup() {
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<FtcBrandSummary[]>([])
+  const [isSearching, setIsSearching] = useState(false)
+  const [showDropdown, setShowDropdown] = useState(false)
+  const [selected, setSelected] = useState<FtcBrandSummary | null>(null)
+  const [activeChip, setActiveChip] = useState<string>('메가커피')
+  const [isChipLoading, setIsChipLoading] = useState(true)
+  const boxRef = useRef<HTMLDivElement | null>(null)
+  const skipNextSearchRef = useRef(false)
+
+  // 첫 방문자에게 바로 실제 비교 가치를 보여주기 위해 대표 브랜드 1건 초기 로드
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch(`/api/ftc/brands/search?q=${encodeURIComponent('메가커피')}&limit=1`)
+        if (!res.ok || cancelled) return
+        const data = (await res.json()) as { brands?: FtcBrandSummary[] }
+        if (!cancelled && data.brands?.[0]) {
+          setSelected(data.brands[0])
+        }
+      } catch {
+        // 무시
+      } finally {
+        if (!cancelled) setIsChipLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    if (skipNextSearchRef.current) {
+      skipNextSearchRef.current = false
+      return
+    }
+    const q = query.trim()
+    if (!q) return
+    const timer = setTimeout(async () => {
+      setIsSearching(true)
+      try {
+        const res = await fetch(`/api/ftc/brands/search?q=${encodeURIComponent(q)}&limit=7`)
+        if (res.ok) {
+          const data = (await res.json()) as { brands?: FtcBrandSummary[] }
+          setResults(data.brands ?? [])
+          setShowDropdown(true)
+        }
+      } catch {
+        setResults([])
+      } finally {
+        setIsSearching(false)
+      }
+    }, 240)
+    return () => clearTimeout(timer)
+  }, [query])
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
+        setShowDropdown(false)
+      }
+    }
+    document.addEventListener('mousedown', onOutside)
+    return () => document.removeEventListener('mousedown', onOutside)
+  }, [])
+
+  const handleQuickChip = async (keyword: string) => {
+    setActiveChip(keyword)
+    skipNextSearchRef.current = true
+    setQuery(keyword)
+    setShowDropdown(false)
+    setIsChipLoading(true)
+    try {
+      const res = await fetch(`/api/ftc/brands/search?q=${encodeURIComponent(keyword)}&limit=1`)
+      if (res.ok) {
+        const data = (await res.json()) as { brands?: FtcBrandSummary[] }
+        if (data.brands?.[0]) {
+          setSelected(data.brands[0])
+        }
+      }
+    } catch {
+      // 무시
+    } finally {
+      setIsChipLoading(false)
+    }
+  }
+
+  const handleSelect = (item: FtcBrandSummary) => {
+    skipNextSearchRef.current = true
+    setSelected(item)
+    setQuery(item.brandName)
+    setActiveChip('')
+    setShowDropdown(false)
+  }
+
+  const bench = selected?.industryBenchmark
+
+  return (
+    <div
+      ref={boxRef}
+      className="mt-6 rounded-3xl bg-[#13151C] border border-[#F59E0B]/30 p-5 sm:p-8 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.85)]"
+    >
+      {/* 상단 타이틀 & 검색창 */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
+        <div>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[11px] font-bold text-[#F59E0B] mb-2.5">
+            <Building2 size={12} />
+            로그인 없이 즉시 조회 · 공정위 2025 공식 정보공개서 11,724개 브랜드
+          </div>
+          <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight break-keep">
+            관심 브랜드의 <span className="text-[#F59E0B]">공식 매출·폐점률</span>을 동종 업종 평균과 비교해 보세요
+          </h2>
+        </div>
+
+        {/* 검색 입력창 */}
+        <div className="relative w-full lg:w-[360px] shrink-0">
+          <div className="relative flex items-center">
+            <Search size={16} className="absolute left-3.5 text-[#F59E0B] pointer-events-none" />
+            <input
+              type="text"
+              value={query}
+              onFocus={() => {
+                if (results.length > 0) setShowDropdown(true)
+              }}
+              onChange={(e) => {
+                const v = e.target.value
+                setQuery(v)
+                setActiveChip('')
+                if (!v.trim()) {
+                  setResults([])
+                  setShowDropdown(false)
+                }
+              }}
+              placeholder="브랜드명 검색 (예: 메가커피, 엽떡, 요아정)"
+              className="w-full bg-[#0B0C10] border border-white/15 rounded-xl pl-10 pr-9 py-3 text-sm font-medium text-[#F8FAFC] focus:border-[#F59E0B] focus:ring-2 focus:ring-[#F59E0B]/20 focus:outline-none placeholder:text-[#6B7280]"
+            />
+            {isSearching ? (
+              <Loader2 size={15} className="absolute right-3.5 text-[#F59E0B] animate-spin" />
+            ) : query ? (
+              <button
+                type="button"
+                aria-label="검색어 지우기"
+                onClick={() => {
+                  setQuery('')
+                  setResults([])
+                  setShowDropdown(false)
+                }}
+                className="absolute right-3 text-[#6B7280] hover:text-white cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+            ) : null}
+          </div>
+
+          {/* 자동완성 드롭다운 */}
+          {showDropdown && results.length > 0 && (
+            <div className="absolute left-0 right-0 z-30 mt-1.5 bg-[#161820] border border-white/15 rounded-xl shadow-2xl overflow-hidden max-h-72 overflow-y-auto divide-y divide-white/8">
+              {results.map((item, idx) => (
+                <button
+                  key={`${item.brandName}-${item.hqName}-${idx}`}
+                  type="button"
+                  onClick={() => handleSelect(item)}
+                  className="w-full text-left px-3.5 py-2.5 hover:bg-white/8 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs sm:text-sm font-bold text-[#F8FAFC] truncate">
+                        {item.brandName}
+                      </span>
+                      {item.categoryMedium && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/8 text-[#9CA3AF] shrink-0">
+                          {item.categoryMedium}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#717784] truncate">{item.hqName}</p>
+                  </div>
+                  <div className="text-right shrink-0 text-[11px] tabular-nums">
+                    <p className="font-semibold text-[#CBD5E1]">{item.storeCount.toLocaleString()}개점</p>
+                    {item.monthlyAvgSalesWon > 0 && (
+                      <p className="text-[#F59E0B]">월 {formatKRW(item.monthlyAvgSalesWon)}</p>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 인기 브랜드 원탭 칩 */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-4">
+        <span className="text-[11px] font-semibold text-[#717784] shrink-0 mr-1">자주 찾는 브랜드:</span>
+        {POPULAR_BRANDS.map((chip) => {
+          const isActive = activeChip === chip
+          return (
+            <button
+              key={chip}
+              type="button"
+              onClick={() => handleQuickChip(chip)}
+              className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${
+                isActive
+                  ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B] font-bold'
+                  : 'bg-[#0B0C10] text-[#CBD5E1] border-white/10 hover:border-[#F59E0B]/40 hover:text-white'
+              }`}
+            >
+              {chip}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* 선택된 브랜드 스코어카드 + 동종 업종 평균 비교 */}
+      {isChipLoading && !selected ? (
+        <div className="py-12 flex items-center justify-center gap-2 text-sm text-[#9CA3AF]">
+          <Loader2 size={18} className="text-[#F59E0B] animate-spin" />
+          공정거래위원회 공식 데이터를 불러오는 중입니다...
+        </div>
+      ) : selected ? (
+        <div className="space-y-4">
+          {/* 브랜드 헤더 바 */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-lg sm:text-xl font-extrabold text-white">{selected.brandName}</h3>
+                {(selected.categoryMedium || selected.categoryLarge) && (
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white/8 text-[#CBD5E1] border border-white/10">
+                    {selected.categoryMedium || selected.categoryLarge}
+                    {bench ? ` (${bench.brandCount.toLocaleString()}개 브랜드 비교)` : ''}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-[#8E95A2] mt-0.5">
+                가맹본부: {selected.hqName} · {selected.year}년 공정위 등록 기준
+              </p>
+            </div>
+            {selected.closureRatePct >= 10 && (
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-300 bg-rose-500/15 border border-rose-500/30 px-3 py-1 rounded-full">
+                <AlertTriangle size={13} />
+                연간 해지·종료율 {selected.closureRatePct}% 주의
+              </span>
+            )}
+          </div>
+
+          {/* 4대 공식 지표 요약 */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="bg-[#0B0C10] border border-white/10 rounded-2xl p-3.5 sm:p-4">
+              <div className="flex items-center gap-1.5 text-[11px] text-[#8E95A2] mb-1">
+                <Store size={13} className="text-[#F59E0B]" />
+                전국 가맹점 수
+              </div>
+              <p className="text-lg sm:text-xl font-extrabold text-white tabular-nums">
+                {selected.storeCount.toLocaleString()}개
+              </p>
+              <p className="text-[11px] text-[#717784] mt-0.5 tabular-nums">
+                신규 +{selected.newCount.toLocaleString()} · 명의변경 {selected.transferCount.toLocaleString()}
+              </p>
+            </div>
+
+            <div className="bg-[#0B0C10] border border-white/10 rounded-2xl p-3.5 sm:p-4">
+              <div className="flex items-center gap-1.5 text-[11px] text-[#8E95A2] mb-1">
+                <AlertTriangle size={13} className="text-[#F59E0B]" />
+                연간 해지·종료율
+              </div>
+              <p
+                className={`text-lg sm:text-xl font-extrabold tabular-nums ${
+                  selected.closureRatePct >= 12
+                    ? 'text-rose-400'
+                    : selected.closureRatePct >= 6
+                    ? 'text-[#F59E0B]'
+                    : 'text-emerald-400'
+                }`}
+              >
+                {selected.closureRatePct}%
+              </p>
+              <p className="text-[11px] text-[#717784] mt-0.5 tabular-nums">
+                해지 {selected.cancelCount} · 종료 {selected.endCount}개
+              </p>
+            </div>
+
+            <div className="bg-[#0B0C10] border border-white/10 rounded-2xl p-3.5 sm:p-4">
+              <div className="flex items-center gap-1.5 text-[11px] text-[#8E95A2] mb-1">
+                <TrendingUp size={13} className="text-[#F59E0B]" />
+                공식 월평균 매출
+              </div>
+              <p className="text-lg sm:text-xl font-extrabold text-[#F59E0B] tabular-nums">
+                {selected.monthlyAvgSalesWon > 0 ? formatKRW(selected.monthlyAvgSalesWon) : '미공시'}
+              </p>
+              <p className="text-[11px] text-[#717784] mt-0.5 tabular-nums">
+                {selected.annualAvgSalesWon > 0
+                  ? `연평균 ${formatKRW(selected.annualAvgSalesWon)}`
+                  : '직영 또는 5개점 미만'}
+              </p>
+            </div>
+
+            <div className="bg-[#0B0C10] border border-white/10 rounded-2xl p-3.5 sm:p-4">
+              <div className="flex items-center gap-1.5 text-[11px] text-[#8E95A2] mb-1">
+                <ShieldCheck size={13} className="text-[#F59E0B]" />
+                공식 초기 창업비
+              </div>
+              <p className="text-lg sm:text-xl font-extrabold text-white tabular-nums">
+                {selected.totalStartupCostWon > 0 ? formatKRW(selected.totalStartupCostWon) : '미공시'}
+              </p>
+              <p className="text-[11px] text-[#717784] mt-0.5 break-keep">
+                점포 보증금·별도공사 제외
+              </p>
+            </div>
+          </div>
+
+          {/* 동종 업종 평균 대비 3대 비교 그래프 */}
+          {bench && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3">
+              {selected.monthlyAvgSalesWon > 0 && bench.avgMonthlySalesWon > 0 && (
+                <CompareBarRow
+                  label="월평균 매출 비교"
+                  brandValueText={formatKRW(selected.monthlyAvgSalesWon)}
+                  avgValueText={formatKRW(bench.avgMonthlySalesWon)}
+                  brandRaw={selected.monthlyAvgSalesWon}
+                  avgRaw={bench.avgMonthlySalesWon}
+                  categoryName={bench.categoryName}
+                />
+              )}
+              <CompareBarRow
+                label="해지·종료(폐점)율 비교"
+                brandValueText={`${selected.closureRatePct}%`}
+                avgValueText={`${bench.avgClosureRatePct}%`}
+                brandRaw={selected.closureRatePct}
+                avgRaw={bench.avgClosureRatePct}
+                lowerIsBetter
+                categoryName={bench.categoryName}
+              />
+              {selected.totalStartupCostWon > 0 && bench.avgStartupCostWon > 0 && (
+                <CompareBarRow
+                  label="초기 창업비용 비교"
+                  brandValueText={formatKRW(selected.totalStartupCostWon)}
+                  avgValueText={formatKRW(bench.avgStartupCostWon)}
+                  brandRaw={selected.totalStartupCostWon}
+                  avgRaw={bench.avgStartupCostWon}
+                  lowerIsBetter
+                  categoryName={bench.categoryName}
+                />
+              )}
+            </div>
+          )}
+
+          {/* 세부 창업비 구성 안내 + 원탭 다음 행동 CTA 2종 */}
+          <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-[#8E95A2] tabular-nums break-keep">
+              {selected.totalStartupCostWon > 0 ? (
+                <>
+                  세부 등록비: 가맹비 {formatKRW(selected.franchiseFeeWon)} · 교육비{' '}
+                  {formatKRW(selected.educationFeeWon)} · 보증금 {formatKRW(selected.depositWon)} · 기타(인테리어·장비){' '}
+                  {formatKRW(selected.otherStartupFeeWon)}
+                </>
+              ) : (
+                '정보공개서 평균 수치와 본사 상담 시 제시받은 예상 조건이 일치하는지 계약 전 반드시 교차 검증하세요.'
+              )}
+            </p>
+
+            <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
+              <Link
+                href={`/tools?brand=${encodeURIComponent(selected.brandName)}`}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B0C10] border border-[#F59E0B]/40 text-xs sm:text-sm font-bold text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B] transition-all whitespace-nowrap"
+              >
+                <Calculator size={15} className="text-[#F59E0B]" />
+                이 수치로 내 순수익 계산
+              </Link>
+              <Link
+                href={`/session/new?brand=${encodeURIComponent(selected.brandName)}&hq=${encodeURIComponent(selected.hqName)}`}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F59E0B] text-[#0B0C10] text-xs sm:text-sm font-extrabold hover:bg-[#FBBF24] transition-all whitespace-nowrap"
+              >
+                본사 상담 조건과 계약 검증하기
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
