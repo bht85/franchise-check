@@ -6,21 +6,22 @@ import {
   extractFromImageDocument,
   type DocumentExtractionResult,
 } from '@/lib/document-parser/extractor'
+import {
+  checkRateLimit,
+  detectVerifiedFileType,
+  isValidUuid,
+  verifySameOrigin,
+} from '@/lib/security'
 import type { DocumentType } from '@/types'
 
 export const maxDuration = 60
 
-function detectImageMime(filePath: string, blobType?: string): string | null {
-  if (blobType && blobType.startsWith('image/')) return blobType
-  const lower = filePath.toLowerCase()
-  if (lower.endsWith('.png')) return 'image/png'
-  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg'
-  if (lower.endsWith('.webp')) return 'image/webp'
-  return null
-}
-
 // POST /api/documents/analyze
 export async function POST(req: NextRequest) {
+  if (!verifySameOrigin(req)) {
+    return NextResponse.json({ error: 'Forbidden origin' }, { status: 403 })
+  }
+
   const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
   const supabase = await createSupabaseServerClient()
   const {
@@ -28,16 +29,30 @@ export async function POST(req: NextRequest) {
   } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const body = await req.json()
+  const rl = checkRateLimit(`doc-analyze:${user.id}`, 8, 60_000)
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: '문서 분석 요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    )
+  }
+
+  let body: { document_id?: unknown }
+  try {
+    body = (await req.json()) as { document_id?: unknown }
+  } catch {
+    return NextResponse.json({ error: '잘못된 요청 형식입니다.' }, { status: 400 })
+  }
+
   const { document_id } = body
 
-  if (!document_id) {
-    return NextResponse.json({ error: 'document_id 필수' }, { status: 400 })
+  if (!isValidUuid(document_id)) {
+    return NextResponse.json({ error: '유효한 document_id가 필요합니다.' }, { status: 400 })
   }
 
   const { data: doc, error: docError } = await supabase
     .from('documents')
-    .select('*, session:brand_sessions(user_id)')
+    .select('*, session:brand_sessions(user_id, is_premium)')
     .eq('id', document_id)
     .single()
 
@@ -45,9 +60,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: '문서를 찾을 수 없습니다.' }, { status: 404 })
   }
 
-  const sessionData = doc.session as { user_id: string } | null
-  if (sessionData?.user_id !== user.id) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const sessionData = doc.session as { user_id: string; is_premium?: boolean } | null
+  if (sessionData?.user_id !== user.id || !sessionData?.is_premium) {
+    return NextResponse.json({ error: '프리미엄 세션 권한이 필요합니다.' }, { status: 403 })
+  }
+
+  const storedPath = String(doc.file_path ?? '')
+  if (!storedPath.startsWith(`${user.id}/`) || storedPath.includes('..')) {
+    return NextResponse.json({ error: '잘못된 문서 경로입니다.' }, { status: 403 })
   }
 
   await supabase
@@ -58,7 +78,7 @@ export async function POST(req: NextRequest) {
   try {
     const { data: fileData, error: fileError } = await supabase.storage
       .from('documents')
-      .download(doc.file_path as string)
+      .download(storedPath)
 
     if (fileError || !fileData) {
       throw new Error('파일을 불러올 수 없습니다.')
@@ -66,7 +86,11 @@ export async function POST(req: NextRequest) {
 
     const arrayBuffer = await fileData.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
-    const imageMime = detectImageMime(String(doc.file_path), fileData.type)
+    const verifiedType = detectVerifiedFileType(buffer)
+    if (!verifiedType) {
+      throw new Error('지원하지 않거나 손상된 파일 형식입니다.')
+    }
+    const imageMime = verifiedType.mime.startsWith('image/') ? verifiedType.mime : null
 
     let extractions: DocumentExtractionResult[] = []
 

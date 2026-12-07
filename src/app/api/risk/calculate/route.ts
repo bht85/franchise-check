@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getCachedActiveQuestions } from '@/lib/supabase/queries'
 import { RiskEngine } from '@/lib/risk-engine'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
+import { checkRateLimit, isValidUuid, verifySameOrigin } from '@/lib/security'
 import type {
   QuestionAnswer,
   DocumentExtraction,
@@ -14,16 +15,32 @@ import type {
 } from '@/types'
 
 export async function POST(req: NextRequest) {
+  if (!verifySameOrigin(req)) {
+    return NextResponse.json({ error: 'Forbidden origin' }, { status: 403 })
+  }
+
   const supabase = await createSupabaseServerClient()
   const [
     {
       data: { user },
     },
-    { session_id },
-  ] = await Promise.all([supabase.auth.getUser(), req.json()])
+    body,
+  ] = await Promise.all([supabase.auth.getUser(), req.json().catch(() => null)])
 
   if (!user) return new Response('Unauthorized', { status: 401 })
-  if (!session_id) return NextResponse.json({ error: 'session_id 필수' }, { status: 400 })
+
+  const rl = checkRateLimit(`risk-calc:${user.id}`, 15, 60_000)
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: '리포트 생성 요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+      { status: 429 }
+    )
+  }
+
+  const session_id = (body as { session_id?: unknown } | null)?.session_id
+  if (!isValidUuid(session_id)) {
+    return NextResponse.json({ error: '유효한 session_id가 필요합니다.' }, { status: 400 })
+  }
 
   const [sessionResult, qList, answersResult, docsResult, existingReportResult] =
     await Promise.all([

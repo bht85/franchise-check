@@ -1,8 +1,23 @@
 import { ReactNode } from 'react'
+import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { LayoutDashboard, LogOut } from 'lucide-react'
+import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { isAdminUser } from '@/lib/security'
 
-export default function AdminLayout({ children }: { children: ReactNode }) {
+export default async function AdminLayout({ children }: { children: ReactNode }) {
+  const supabase = await createSupabaseServerClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    redirect('/login')
+  }
+  if (!isAdminUser(user.email)) {
+    redirect('/dashboard')
+  }
+
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC] flex">
       {/* Sidebar */}

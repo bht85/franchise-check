@@ -180,19 +180,25 @@ export default function DashboardHeader({
               <strong className="text-[#F59E0B]">3브랜드 비교 올인원 패스</strong>를 선택해 보세요.
             </p>
             <div className="flex flex-col gap-2.5">
-              <button
-                onClick={() => router.push('/api/checkout/new-session?plan=bundle3')}
-                className="w-full py-3.5 bg-[#F59E0B] text-[#0B0C10] font-bold rounded-xl hover:bg-[#FBBF24] transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 text-sm"
-              >
-                <Layers size={16} />
-                3브랜드 올인원 패스 (12,900원 · 추천)
-              </button>
-              <button
-                onClick={() => router.push('/api/checkout/new-session?plan=single')}
-                className="w-full py-3 bg-[#161820] border border-white/15 text-white font-semibold rounded-xl hover:bg-white/10 transition-colors cursor-pointer text-sm"
-              >
-                1개 브랜드 단건 추가 (5,000원)
-              </button>
+              <form method="POST" action="/api/checkout/new-session">
+                <input type="hidden" name="plan" value="bundle3" />
+                <button
+                  type="submit"
+                  className="w-full py-3.5 bg-[#F59E0B] text-[#0B0C10] font-bold rounded-xl hover:bg-[#FBBF24] transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 text-sm"
+                >
+                  <Layers size={16} />
+                  3브랜드 올인원 패스 (12,900원 · 추천)
+                </button>
+              </form>
+              <form method="POST" action="/api/checkout/new-session">
+                <input type="hidden" name="plan" value="single" />
+                <button
+                  type="submit"
+                  className="w-full py-3 bg-[#161820] border border-white/15 text-white font-semibold rounded-xl hover:bg-white/10 transition-colors cursor-pointer text-sm"
+                >
+                  1개 브랜드 단건 추가 (5,000원)
+                </button>
+              </form>
               <button
                 onClick={() => setShowPaymentModal(false)}
                 className="w-full py-2.5 text-[#9CA3AF] font-medium rounded-xl hover:text-white transition-colors cursor-pointer text-xs"

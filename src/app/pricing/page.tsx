@@ -81,12 +81,15 @@ export default function PricingPage() {
               >
                 내 리포트에서 AI 스캔 열기
               </Link>
-              <Link
-                href="/api/checkout/new-session?plan=single"
-                className="block w-full py-2.5 rounded-xl font-medium text-xs text-center text-[#9CA3AF] hover:text-white transition-colors"
-              >
-                + 브랜드 1개 단건 추가하기
-              </Link>
+              <form method="POST" action="/api/checkout/new-session">
+                <input type="hidden" name="plan" value="single" />
+                <button
+                  type="submit"
+                  className="block w-full py-2.5 rounded-xl font-medium text-xs text-center text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
+                >
+                  + 브랜드 1개 단건 추가하기
+                </button>
+              </form>
             </div>
           </div>
 
@@ -120,13 +123,16 @@ export default function PricingPage() {
               <FeatureItem text="대시보드 다중 브랜드 나란히 비교 표 제공" highlight />
               <FeatureItem text="저장된 내 창업 자금 조건 자동 연동" highlight />
             </div>
-            <Link
-              href="/api/checkout/new-session?plan=bundle3"
-              className="w-full py-3.5 rounded-xl font-bold text-sm text-center bg-[#F59E0B] text-[#0B0C10] hover:bg-[#FBBF24] transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2"
-            >
-              3브랜드 올인원 패스 시작하기
-              <ArrowRight size={16} />
-            </Link>
+            <form method="POST" action="/api/checkout/new-session">
+              <input type="hidden" name="plan" value="bundle3" />
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-xl font-bold text-sm text-center bg-[#F59E0B] text-[#0B0C10] hover:bg-[#FBBF24] transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                3브랜드 올인원 패스 시작하기
+                <ArrowRight size={16} />
+              </button>
+            </form>
           </div>
         </div>
 

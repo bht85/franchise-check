@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import { getCachedActiveQuestions } from '@/lib/supabase/queries'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
+import { checkRateLimit, sanitizeText, verifySameOrigin } from '@/lib/security'
 import type { SourceType } from '@/types'
 
 // GET /api/sessions - 사용자의 세션 목록
@@ -25,6 +26,10 @@ export async function GET() {
 
 // POST /api/sessions - 새 세션 생성 + 프로필 기본 조건 자동 반영 + 크레딧 차감
 export async function POST(req: NextRequest) {
+  if (!verifySameOrigin(req)) {
+    return NextResponse.json({ error: 'Forbidden origin' }, { status: 403 })
+  }
+
   const supabase = await createSupabaseServerClient()
   const {
     data: { user },
@@ -32,19 +37,38 @@ export async function POST(req: NextRequest) {
   if (!user) return new Response('Unauthorized', { status: 401 })
   const userId = user.id
 
-  const body = await req.json()
-  const { brand_name, hq_name, consultation_date, consultant_name } = body
+  const rl = checkRateLimit(`sessions-create:${userId}`, 10, 60_000)
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: '세션 생성 요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+      { status: 429 }
+    )
+  }
+
+  let body: Record<string, unknown>
+  try {
+    body = (await req.json()) as Record<string, unknown>
+  } catch {
+    return NextResponse.json({ error: '잘못된 요청 형식입니다.' }, { status: 400 })
+  }
+
+  const brand_name = sanitizeText(body.brand_name, 80)
+  const hq_name = sanitizeText(body.hq_name, 80)
+  const consultant_name = sanitizeText(body.consultant_name, 50)
+  const rawDate = sanitizeText(body.consultation_date, 20)
+  const consultation_date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null
 
   if (!brand_name || !hq_name) {
     return NextResponse.json({ error: '브랜드명과 본사명은 필수입니다.' }, { status: 400 })
   }
 
+  const admin = createSupabaseAdminClient()
   const [{ count, error: countError }, { data: profile }] = await Promise.all([
-    supabase
+    admin
       .from('brand_sessions')
       .select('*', { count: 'exact', head: true })
       .eq('user_id', userId),
-    supabase
+    admin
       .from('user_profiles')
       .select('preferences')
       .eq('user_id', userId)
@@ -52,15 +76,15 @@ export async function POST(req: NextRequest) {
   ])
 
   if (countError) {
-    return NextResponse.json({ error: countError.message }, { status: 500 })
+    return NextResponse.json({ error: '세션 확인 중 오류가 발생했습니다.' }, { status: 500 })
   }
 
   const prefs = (profile?.preferences as Record<string, unknown> | null) ?? {}
-  const extraCredits = Number(prefs.extra_session_credits ?? 0)
-  const premiumCredits = Number(prefs.premium_credits ?? 0)
-  const hasPaidCookie = req.cookies.get('paid_for_new_session')?.value === 'true'
+  const extraCredits = Math.max(0, Number(prefs.extra_session_credits ?? 0))
+  const premiumCredits = Math.max(0, Number(prefs.premium_credits ?? 0))
 
-  if (count !== null && count >= 1 && extraCredits <= 0 && !hasPaidCookie) {
+  // 위조 가능한 쿠키(paid_for_new_session) 우회 완전 제거: DB 크레딧 잔액만 신뢰
+  if (count !== null && count >= 1 && extraCredits <= 0) {
     return NextResponse.json({ error: '추가 검증을 진행하려면 이용권이 필요합니다.' }, { status: 403 })
   }
 
@@ -83,20 +107,22 @@ export async function POST(req: NextRequest) {
         user_id: userId,
         brand_name,
         hq_name,
-        consultation_date: consultation_date || null,
+        consultation_date,
         consultant_name: consultant_name || null,
       })
       .select('id')
       .single()
-    if (brandError) return NextResponse.json({ error: brandError.message }, { status: 500 })
+    if (brandError) {
+      return NextResponse.json({ error: '브랜드 저장 중 오류가 발생했습니다.' }, { status: 500 })
+    }
     brandId = newBrand.id
   }
 
   const grantPremium = premiumCredits > 0
 
-  // 크레딧 차감 저장
+  // 서버 전용(service_role) 클라이언트로 크레딧 차감 저장
   if ((count !== null && count >= 1 && extraCredits > 0) || grantPremium) {
-    await supabase.from('user_profiles').upsert(
+    await admin.from('user_profiles').upsert(
       {
         user_id: userId,
         preferences: {
@@ -191,7 +217,7 @@ export async function POST(req: NextRequest) {
   const initialPct =
     questions.length > 0 ? Math.round((prefillRows.length / questions.length) * 100) : 0
 
-  const { data: session, error: sessionError } = await supabase
+  const { data: session, error: sessionError } = await admin
     .from('brand_sessions')
     .insert({
       user_id: userId,
@@ -203,10 +229,12 @@ export async function POST(req: NextRequest) {
     .select()
     .single()
 
-  if (sessionError) return NextResponse.json({ error: sessionError.message }, { status: 500 })
+  if (sessionError) {
+    return NextResponse.json({ error: '세션 생성 중 오류가 발생했습니다.' }, { status: 500 })
+  }
 
   if (prefillRows.length > 0) {
-    await supabase.from('question_answers').insert(
+    await admin.from('question_answers').insert(
       prefillRows.map((row) => ({
         session_id: session.id,
         question_id: row.question_id,
@@ -217,10 +245,5 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const response = NextResponse.json({ session }, { status: 201 })
-  if (hasPaidCookie) {
-    response.cookies.delete('paid_for_new_session')
-  }
-
-  return response
+  return NextResponse.json({ session }, { status: 201 })
 }

@@ -162,13 +162,16 @@ export default function PremiumUpsell({
                 </li>
               </ul>
 
-              <a
-                href={`/api/checkout?sessionId=${sessionId}`}
-                className="w-full bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
-              >
-                <Lock size={16} />
-                5,000원에 이 브랜드 서류 스캔 열기
-              </a>
+              <form method="POST" action="/api/checkout">
+                <input type="hidden" name="sessionId" value={sessionId} />
+                <button
+                  type="submit"
+                  className="w-full bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <Lock size={16} />
+                  5,000원에 이 브랜드 서류 스캔 열기
+                </button>
+              </form>
 
               <Link
                 href="/pricing"

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
+import { sanitizeRedirectPath } from '@/lib/security'
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -24,10 +25,10 @@ export async function proxy(request: NextRequest) {
     .getAll()
     .some((cookie) => cookie.name.startsWith('sb-'))
 
-  // 비로그인 상태가 확실한 경우 즉시 리다이렉트 (쿼리 파라미터 보존)
+  // 비로그인 상태가 확실한 경우 즉시 리다이렉트 (쿼리 파라미터 보존 + 오픈 리다이렉트 방지)
   if (!hasSupabaseCookie) {
     if (!isAuthRoute) {
-      const targetPath = `${pathname}${request.nextUrl.search}`
+      const targetPath = sanitizeRedirectPath(`${pathname}${request.nextUrl.search}`, '/dashboard')
       const loginUrl = new URL('/login', request.url)
       loginUrl.searchParams.set('redirect_to', targetPath)
       const redirectRes = NextResponse.redirect(loginUrl)
@@ -35,6 +36,8 @@ export async function proxy(request: NextRequest) {
         path: '/',
         maxAge: 600,
         sameSite: 'lax',
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
       })
       return redirectRes
     }
@@ -72,7 +75,7 @@ export async function proxy(request: NextRequest) {
   const isAuthenticated = Boolean(data?.claims)
 
   if (!isAuthenticated && !isAuthRoute) {
-    const targetPath = `${pathname}${request.nextUrl.search}`
+    const targetPath = sanitizeRedirectPath(`${pathname}${request.nextUrl.search}`, '/dashboard')
     const loginUrl = new URL('/login', request.url)
     loginUrl.searchParams.set('redirect_to', targetPath)
     const redirectRes = NextResponse.redirect(loginUrl)
@@ -80,6 +83,8 @@ export async function proxy(request: NextRequest) {
       path: '/',
       maxAge: 600,
       sameSite: 'lax',
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
     })
     return redirectRes
   }

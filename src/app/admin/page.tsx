@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
+import { isAdminUser } from '@/lib/security'
 import { Activity, FileText, TrendingUp, Sparkles, PhoneCall } from 'lucide-react'
 import type { ReportData, ConsultationLead } from '@/types'
 
@@ -35,13 +36,8 @@ export default async function AdminDashboardPage() {
     redirect('/login')
   }
 
-  const adminEmails = (process.env.ADMIN_EMAILS || '')
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-  const userEmail = user.email?.toLowerCase() || ''
-
-  if (!adminEmails.includes(userEmail)) {
-    console.warn(`[Admin] Unauthorized access attempt by ${userEmail}`)
+  if (!isAdminUser(user.email)) {
+    console.warn(`[Admin] Unauthorized access attempt blocked`)
     redirect('/dashboard')
   }
 
@@ -86,9 +82,32 @@ export default async function AdminDashboardPage() {
       .limit(200),
   ])
 
-  const allLeads: ConsultationLead[] = (allReports ?? [])
+  let privateLeads: ConsultationLead[] = []
+  try {
+    const { data: leadBlob } = await adminDb.storage
+      .from('documents')
+      .download('_system/consultation_leads_v1.json')
+    if (leadBlob) {
+      const parsed = JSON.parse(await leadBlob.text()) as { leads?: ConsultationLead[] }
+      if (Array.isArray(parsed.leads)) {
+        privateLeads = parsed.leads
+      }
+    }
+  } catch {
+    // 아직 생성된 리드 파일이 없는 경우 무시
+  }
+
+  const legacyLeads: ConsultationLead[] = (allReports ?? [])
     .flatMap((r) => ((r.report_data as ReportData | null)?.lead_requests ?? []))
-    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    .filter((l) => Boolean(l.contact_phone))
+
+  const mergedLeadMap = new Map<string, ConsultationLead>()
+  for (const l of [...legacyLeads, ...privateLeads]) {
+    mergedLeadMap.set(l.id, l)
+  }
+  const allLeads: ConsultationLead[] = Array.from(mergedLeadMap.values()).sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  )
 
   const brandCounts: Record<string, { name: string; count: number }> = {}
   if (allSessions) {
