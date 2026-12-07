@@ -34,6 +34,19 @@ const CONTEXTUAL_LINKS: Record<string, { title: string; url: string }> = {
   commercial_area_analysis: { title: '소상공인시장진흥공단 상권정보', url: 'https://sg.sbiz.or.kr/' },
 }
 
+// 텍스트형 문항도 타자 없이 클릭만으로 빠르게 고를 수 있는 프리셋 칩
+const TEXT_QUICK_CHIPS: Record<string, string[]> = {
+  expected_employee_count: ['0명 (1인·가족 운영)', '파트타임 1~2명', '직원 1명 + 알바', '직원 2~3명', '4명 이상'],
+  hq_claimed_royalty_amount: ['면제 (0원)', '월 15~25만원 정액', '월 30~50만원 정액', '매출의 2~3%', '매출의 5% 이상'],
+  ad_fee_confirmed: ['별도 분담금 없음', '매출의 1~2%', '월 고정 정액 분담', '행사 시 본사·점주 분담', '아직 미확인'],
+  material_cost_pct_value: ['30% 미만', '30~35%', '36~40%', '41~45%', '45% 초과'],
+  owner_actual_cost_rate: ['30~35% 수준', '36~40% 수준', '41~45% 수준', '45% 초과', '확인 못함'],
+  sales_store_count: ['10개 미만', '10~50개', '50~200개', '200~500개', '500개 이상'],
+  total_store_count: ['10개 미만', '10~50개', '50~200개', '200~500개', '500개 이상'],
+  new_stores_last_year: ['0개', '1~5개', '6~20개', '21~50개', '50개 이상'],
+  closed_stores_last_year: ['0개', '1~5개', '6~15개', '16~30개', '30개 이상'],
+}
+
 function renderHighlightedText(text: string, keyword: string) {
   if (!keyword || !text.includes(keyword)) {
     return text
@@ -163,8 +176,14 @@ export default function QuestionCard({
   const handleValueChange = (v: string) => {
     setHasInteracted(true)
     setLocalValue(v)
-    const val = question.answer_type === 'amount' ? Number(v) || null : v
-    const nextState: AnswerState = v ? 'confirmed' : 'not_checked'
+    const val =
+      question.answer_type === 'amount'
+        ? v === ''
+          ? null
+          : Number(v)
+        : v
+    const isUnverifiedText = v === '아직 미확인' || v === '확인 못함'
+    const nextState: AnswerState = !v ? 'not_checked' : isUnverifiedText ? 'unknown' : 'confirmed'
     setLocalState(nextState)
 
     pendingSaveRef.current = { value: val, state: nextState }
@@ -177,7 +196,7 @@ export default function QuestionCard({
         pendingSaveRef.current = null
         onAnswer(pending.value, pending.state, 'self_verified')
       }
-    }, 450)
+    }, 350)
   }
 
   const handleSelectChange = (v: string) => {
@@ -418,7 +437,13 @@ export default function QuestionCard({
               {/* 입력 / 선택 영역 */}
               <div className="mb-2.5">
                 {question.answer_type === 'amount' && (
-                  <AmountField value={localValue} onChange={handleValueChange} />
+                  <AmountField
+                    value={localValue}
+                    onChange={handleValueChange}
+                    onConfirmNext={handleNextClick}
+                    hasNext={hasNext}
+                    questionKey={question.question_key}
+                  />
                 )}
                 {question.answer_type === 'select' && (
                   <div className="space-y-2 sm:space-y-2.5">
@@ -434,14 +459,54 @@ export default function QuestionCard({
                   </div>
                 )}
                 {question.answer_type === 'text' && (
-                  <div className="bg-[#161820]/85 backdrop-blur-sm border border-white/12 focus-within:border-[#F59E0B] focus-within:ring-1 focus-within:ring-[#F59E0B]/30 rounded-xl px-4 py-3 sm:px-5 sm:py-4 transition-all">
-                    <input
-                      type="text"
-                      className="w-full text-base sm:text-xl font-semibold text-white bg-transparent border-0 outline-none placeholder:text-white/30"
-                      placeholder="금액, 비율 또는 내용을 자유롭게 적어주세요"
-                      value={localValue}
-                      onChange={(e) => handleValueChange(e.target.value)}
-                    />
+                  <div className="space-y-2.5">
+                    {TEXT_QUICK_CHIPS[question.question_key] && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {TEXT_QUICK_CHIPS[question.question_key].map((chip) => {
+                          const isSelected = localValue === chip
+                          return (
+                            <button
+                              key={chip}
+                              type="button"
+                              onClick={() => {
+                                handleValueChange(chip)
+                                if (hasNext) {
+                                  if (autoAdvanceTimerRef.current) {
+                                    clearTimeout(autoAdvanceTimerRef.current)
+                                  }
+                                  autoAdvanceTimerRef.current = setTimeout(() => {
+                                    autoAdvanceTimerRef.current = null
+                                    flushPendingSave()
+                                    onNext()
+                                  }, 280)
+                                }
+                              }}
+                              className={cn(
+                                'px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer border active:scale-[0.97]',
+                                isSelected
+                                  ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B]'
+                                  : 'bg-[#161820]/90 text-[#E2E8F0] border-white/12 hover:border-[#F59E0B]/50 hover:text-white'
+                              )}
+                            >
+                              {chip}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                    <div className="bg-[#161820]/85 backdrop-blur-sm border border-white/12 focus-within:border-[#F59E0B] focus-within:ring-1 focus-within:ring-[#F59E0B]/30 rounded-xl px-4 py-3 sm:px-5 sm:py-3.5 transition-all">
+                      <input
+                        type="text"
+                        className="w-full text-sm sm:text-lg font-semibold text-white bg-transparent border-0 outline-none placeholder:text-white/30"
+                        placeholder={
+                          TEXT_QUICK_CHIPS[question.question_key]
+                            ? '위 버튼을 클릭하거나 세부 내용을 직접 적어주세요'
+                            : '금액, 비율 또는 내용을 자유롭게 적어주세요'
+                        }
+                        value={localValue}
+                        onChange={(e) => handleValueChange(e.target.value)}
+                      />
+                    </div>
                   </div>
                 )}
               </div>
