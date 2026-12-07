@@ -626,6 +626,53 @@ export class RiskEngine {
       })
     }
 
+    if (totalBase >= 10 && ftc.turnoverRatePct >= 15 && ftc.transferCount > 0) {
+      flags.push({
+        session_id: input.sessionId,
+        flag_type: 'contract_risk',
+        severity: ftc.turnoverRatePct >= 25 ? 'critical' : 'warning',
+        title: `폐점·명의변경(손바뀜) 합산 연 ${ftc.turnoverRatePct}% 변동 주의`,
+        description: `해지·종료(${ftc.closureCount}개)에 양도양수 명의변경(${ftc.transferCount}건)을 더하면 연간 총 ${ftc.turnoverCount}개 매장의 주인이 바뀌었습니다. 간판이 남아 있어도 실제 수익성 때문에 점주가 이탈하는지 확인하세요.`,
+        related_question_ids: [],
+        related_doc_fields: ['store_count', 'closure_count'],
+      })
+    }
+
+    if (ftc.storeCount >= 10 && ftc.closureCount > ftc.newCount && ftc.closureCount >= 5) {
+      flags.push({
+        session_id: input.sessionId,
+        flag_type: 'contract_risk',
+        severity: 'warning',
+        title: `신규 개점(${ftc.newCount}개)보다 폐점(${ftc.closureCount}개)이 많은 순감 상태`,
+        description: `최근 1년간 새로 열린 매장(${ftc.newCount}개)보다 계약 해지·종료 매장(${ftc.closureCount}개)이 더 많습니다. 출점 확장기인지 브랜드 성숙·쇠퇴기인지 점검하세요.`,
+        related_question_ids: [],
+        related_doc_fields: ['store_count', 'closure_count'],
+      })
+    }
+
+    const salesPts = (ftc.history ?? [])
+      .filter((h) => h.monthlyAvgSalesWon > 0)
+      .sort((a, b) => Number(a.year) - Number(b.year))
+    if (salesPts.length >= 2) {
+      const firstPt = salesPts[0]
+      const lastPt = salesPts[salesPts.length - 1]
+      const changePct = Math.round(
+        ((lastPt.monthlyAvgSalesWon - firstPt.monthlyAvgSalesWon) / firstPt.monthlyAvgSalesWon) *
+          100
+      )
+      if (changePct <= -15) {
+        flags.push({
+          session_id: input.sessionId,
+          flag_type: 'financial_risk',
+          severity: changePct <= -25 ? 'critical' : 'warning',
+          title: `공정위 최근 추이상 공식 월매출 ${Math.abs(changePct)}% 하락 (${firstPt.year}→${lastPt.year})`,
+          description: `공시 월평균 매출이 ${firstPt.year}년 ${formatKRW(firstPt.monthlyAvgSalesWon)}에서 ${lastPt.year}년 ${formatKRW(lastPt.monthlyAvgSalesWon)}으로 감소했습니다. 본사가 과거 최고점 매출을 기준으로 설명하지 않는지 확인하세요.`,
+          related_question_ids: [],
+          related_doc_fields: ['average_sales'],
+        })
+      }
+    }
+
     const hqFee = Number(getAnswerValue(input.answersByKey, 'hq_claimed_franchise_fee') ?? 0)
     if (hqFee > 0 && ftc.franchiseFeeWon > 0 && pctDiff(ftc.franchiseFeeWon, hqFee) >= 0.2) {
       flags.push({

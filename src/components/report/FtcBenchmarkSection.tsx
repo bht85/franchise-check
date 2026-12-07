@@ -1,5 +1,6 @@
 import { Building2, TrendingUp, AlertTriangle, Store } from 'lucide-react'
 import { formatKRW, type ReportData } from '@/types'
+import FtcDeepInsights from '@/components/ftc/FtcDeepInsights'
 
 type FtcSummaryData = NonNullable<ReportData['ftc_summary']>
 
@@ -102,6 +103,27 @@ export default function FtcBenchmarkSection({ ftc }: { ftc: FtcSummaryData }) {
               : '점포 임차·별도공사 제외'}
           </p>
         </div>
+      </div>
+
+      <div className="mb-4">
+        <FtcDeepInsights
+          brandName={ftc.brandName}
+          businessStartDate={ftc.businessStartDate}
+          hqRepName={ftc.hqRepName}
+          majorProducts={ftc.majorProducts}
+          storeCount={ftc.storeCount}
+          directStoreCount={ftc.directStoreCount}
+          newCount={ftc.newCount}
+          closureCount={ftc.closureCount}
+          transferCount={ftc.transferCount}
+          turnoverCount={ftc.turnoverCount}
+          turnoverRatePct={ftc.turnoverRatePct}
+          monthlyAvgSalesWon={ftc.monthlyAvgSalesWon}
+          areaMonthlySalesWon={ftc.areaMonthlySalesWon}
+          estimatedAvgPyeong={ftc.estimatedAvgPyeong}
+          history={ftc.history}
+          regionalStores={ftc.regionalStores}
+        />
       </div>
 
       <p className="text-xs text-[#9CA3AF] print:text-slate-600 leading-relaxed break-keep">

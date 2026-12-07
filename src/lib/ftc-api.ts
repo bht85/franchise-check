@@ -14,11 +14,32 @@ export interface FtcIndustryBenchmark {
   avgStartupCostWon: number
 }
 
+export interface FtcYearPoint {
+  year: string
+  storeCount: number
+  newCount: number
+  endCount: number
+  cancelCount: number
+  closureCount: number
+  transferCount: number
+  closureRatePct: number
+  monthlyAvgSalesWon: number
+  areaAvgSalesWon: number
+}
+
+export interface FtcRegionStoreItem {
+  area: string
+  franchiseCount: number
+  directCount: number
+  totalCount: number
+}
+
 export interface FtcBrandSummary {
   year: string
   brandMnno?: string
   brandName: string
   hqName: string
+  hqRepName?: string
   categoryLarge: string
   categoryMedium: string
   majorProducts?: string
@@ -31,14 +52,20 @@ export interface FtcBrandSummary {
   transferCount: number
   closureCount: number
   closureRatePct: number
+  turnoverCount: number
+  turnoverRatePct: number
   annualAvgSalesWon: number
   monthlyAvgSalesWon: number
   areaAvgSalesWon: number
+  areaMonthlySalesWon: number
+  estimatedAvgPyeong?: number | null
   franchiseFeeWon: number
   educationFeeWon: number
   depositWon: number
   otherStartupFeeWon: number
   totalStartupCostWon: number
+  history?: FtcYearPoint[]
+  regionalStores?: FtcRegionStoreItem[]
   industryBenchmark?: FtcIndustryBenchmark | null
 }
 
@@ -74,6 +101,7 @@ interface RawRlsBrandItem {
   jngBizCrtraYr?: string
   brandMnno?: string
   jnghdqrtrsMnno?: string
+  jnghdqrtrsRprsvNm?: string
   brandNm?: string
   corpNm?: string
   majrGdsNm?: string
@@ -89,7 +117,7 @@ interface FtcCatalogBundle {
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const FTC_TARGET_YEAR = '2025'
 const STORAGE_BUCKET = 'documents'
-const STORAGE_CACHE_PATH = '_system/ftc_catalog_2025_v3.json'
+const STORAGE_CACHE_PATH = '_system/ftc_catalog_2025_v4.json'
 
 // 한국 소비자들이 자주 검색하는 프랜차이즈 약칭·오타 → 공정위 공식 등록명 매핑
 const KOREAN_BRAND_ALIASES: Record<string, string[]> = {
@@ -162,7 +190,63 @@ const KOREAN_BRAND_ALIASES: Record<string, string[]> = {
 const globalForFtc = globalThis as typeof globalThis & {
   __ftcBundleCache?: { bundle: FtcCatalogBundle; expiresAt: number }
   __ftcBundleInFlight?: Promise<FtcCatalogBundle>
-  __ftcDirectStoreCache?: Map<string, number>
+  __ftcRegionalCache?: Map<
+    string,
+    { directStoreCount: number; regionalStores: FtcRegionStoreItem[] }
+  >
+}
+
+function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .trim()
+}
+
+function toYearPoint(item: RawFrcsItem, fallbackYear: string): FtcYearPoint {
+  const storeCount = Number(item.frcsCnt ?? 0)
+  const newCount = Number(item.newFrcsRgsCnt ?? 0)
+  const endCount = Number(item.ctrtEndCnt ?? 0)
+  const cancelCount = Number(item.ctrtCncltnCnt ?? 0)
+  const transferCount = Number(item.nmChgCnt ?? 0)
+  const closureCount = endCount + cancelCount
+  const denom = storeCount + closureCount
+  const closureRatePct = denom > 0 ? Math.round((closureCount / denom) * 1000) / 10 : 0
+  const annualAvgSalesWon = Math.round(Number(item.avrgSlsAmt ?? 0) * 1000)
+  const monthlyAvgSalesWon = Math.round(annualAvgSalesWon / 12)
+  const areaAvgSalesWon = Math.round(Number(item.arUnitAvrgSlsAmt ?? 0) * 1000)
+  return {
+    year: String(item.yr ?? fallbackYear),
+    storeCount,
+    newCount,
+    endCount,
+    cancelCount,
+    closureCount,
+    transferCount,
+    closureRatePct,
+    monthlyAvgSalesWon,
+    areaAvgSalesWon,
+  }
+}
+
+function indexFrcsByBrand(items: RawFrcsItem[]): {
+  byBoth: Map<string, RawFrcsItem>
+  byBrand: Map<string, RawFrcsItem>
+} {
+  const byBoth = new Map<string, RawFrcsItem>()
+  const byBrand = new Map<string, RawFrcsItem>()
+  for (const item of items) {
+    const b = normalizeText(decodeHtmlEntities(item.brandNm ?? ''))
+    const c = normalizeText(decodeHtmlEntities(item.corpNm ?? ''))
+    if (b) {
+      byBoth.set(`${b}::${c}`, item)
+      if (!byBrand.has(b)) byBrand.set(b, item)
+    }
+  }
+  return { byBoth, byBrand }
 }
 
 function getEncodedServiceKey(): string | null {
@@ -323,12 +407,14 @@ async function fetchFreshFtcBundle(): Promise<FtcCatalogBundle> {
     return { generatedAt: Date.now(), records: [], benchmarks: {} }
   }
 
-  const [frcsItems, fntnItems, rlsItems] = await Promise.all([
-    fetchAllFtcPages<RawFrcsItem>(
-      'https://apis.data.go.kr/1130000/FftcBrandFrcsStatsService/getBrandFrcsStats',
-      FTC_TARGET_YEAR,
-      encodedKey,
-      'yr'
+  const frcsBase = 'https://apis.data.go.kr/1130000/FftcBrandFrcsStatsService/getBrandFrcsStats'
+  const [frcsItems, frcs2024Items, frcs2023Items, fntnItems, rlsItems] = await Promise.all([
+    fetchAllFtcPages<RawFrcsItem>(frcsBase, FTC_TARGET_YEAR, encodedKey, 'yr'),
+    fetchAllFtcPages<RawFrcsItem>(frcsBase, '2024', encodedKey, 'yr').catch(
+      () => [] as RawFrcsItem[]
+    ),
+    fetchAllFtcPages<RawFrcsItem>(frcsBase, '2023', encodedKey, 'yr').catch(
+      () => [] as RawFrcsItem[]
     ),
     fetchAllFtcPages<RawFntnItem>(
       'https://apis.data.go.kr/1130000/FftcBrandFntnStatsService/getBrandFntnStats',
@@ -344,11 +430,14 @@ async function fetchFreshFtcBundle(): Promise<FtcCatalogBundle> {
     ).catch(() => [] as RawRlsBrandItem[]),
   ])
 
+  const frcs2024Index = indexFrcsByBrand(frcs2024Items)
+  const frcs2023Index = indexFrcsByBrand(frcs2023Items)
+
   const fntnMap = new Map<string, RawFntnItem>()
   const fntnByBrandMap = new Map<string, RawFntnItem>()
   for (const item of fntnItems) {
-    const b = normalizeText(item.brandNm ?? '')
-    const c = normalizeText(item.corpNm ?? '')
+    const b = normalizeText(decodeHtmlEntities(item.brandNm ?? ''))
+    const c = normalizeText(decodeHtmlEntities(item.corpNm ?? ''))
     if (b) {
       fntnMap.set(`${b}::${c}`, item)
       if (!fntnByBrandMap.has(b)) fntnByBrandMap.set(b, item)
@@ -358,8 +447,8 @@ async function fetchFreshFtcBundle(): Promise<FtcCatalogBundle> {
   const rlsMap = new Map<string, RawRlsBrandItem>()
   const rlsByBrandMap = new Map<string, RawRlsBrandItem>()
   for (const item of rlsItems) {
-    const b = normalizeText(item.brandNm ?? '')
-    const c = normalizeText(item.corpNm ?? '')
+    const b = normalizeText(decodeHtmlEntities(item.brandNm ?? ''))
+    const c = normalizeText(decodeHtmlEntities(item.corpNm ?? ''))
     if (b) {
       rlsMap.set(`${b}::${c}`, item)
       if (!rlsByBrandMap.has(b)) rlsByBrandMap.set(b, item)
@@ -368,27 +457,36 @@ async function fetchFreshFtcBundle(): Promise<FtcCatalogBundle> {
 
   const records: FtcBrandSummary[] = []
   for (const item of frcsItems) {
-    const brandName = (item.brandNm ?? '').trim()
-    const hqName = (item.corpNm ?? '').trim()
+    const brandName = decodeHtmlEntities(item.brandNm ?? '')
+    const hqName = decodeHtmlEntities(item.corpNm ?? '')
     if (!brandName) continue
 
     const bKey = normalizeText(brandName)
     const cKey = normalizeText(hqName)
     const fntn = fntnMap.get(`${bKey}::${cKey}`) ?? fntnByBrandMap.get(bKey)
     const rls = rlsMap.get(`${bKey}::${cKey}`) ?? rlsByBrandMap.get(bKey)
+    const raw2024 =
+      frcs2024Index.byBoth.get(`${bKey}::${cKey}`) ?? frcs2024Index.byBrand.get(bKey)
+    const raw2023 =
+      frcs2023Index.byBoth.get(`${bKey}::${cKey}`) ?? frcs2023Index.byBrand.get(bKey)
 
-    const storeCount = Number(item.frcsCnt ?? 0)
-    const newCount = Number(item.newFrcsRgsCnt ?? 0)
-    const endCount = Number(item.ctrtEndCnt ?? 0)
-    const cancelCount = Number(item.ctrtCncltnCnt ?? 0)
-    const transferCount = Number(item.nmChgCnt ?? 0)
-    const closureCount = endCount + cancelCount
-    const denom = storeCount + closureCount
-    const closureRatePct = denom > 0 ? Math.round((closureCount / denom) * 1000) / 10 : 0
+    const pt2025 = toYearPoint(item, FTC_TARGET_YEAR)
+    const history: FtcYearPoint[] = []
+    if (raw2023) history.push(toYearPoint(raw2023, '2023'))
+    if (raw2024) history.push(toYearPoint(raw2024, '2024'))
+    history.push(pt2025)
 
     const annualAvgSalesWon = Math.round(Number(item.avrgSlsAmt ?? 0) * 1000)
-    const monthlyAvgSalesWon = Math.round(annualAvgSalesWon / 12)
-    const areaAvgSalesWon = Math.round(Number(item.arUnitAvrgSlsAmt ?? 0) * 1000)
+    const areaAvgSalesWon = pt2025.areaAvgSalesWon
+    const areaMonthlySalesWon = Math.round(areaAvgSalesWon / 12)
+    const estimatedAvgPyeong =
+      annualAvgSalesWon > 0 && areaAvgSalesWon > 0
+        ? Math.max(1, Math.round(annualAvgSalesWon / areaAvgSalesWon))
+        : null
+
+    const turnoverCount = pt2025.closureCount + pt2025.transferCount
+    const denom = pt2025.storeCount + pt2025.closureCount
+    const turnoverRatePct = denom > 0 ? Math.round((turnoverCount / denom) * 1000) / 10 : 0
 
     const franchiseFeeWon = Math.round(Number(fntn?.jngBzmnJngAmt ?? 0) * 1000)
     const educationFeeWon = Math.round(Number(fntn?.jngBzmnEduAmt ?? 0) * 1000)
@@ -397,29 +495,35 @@ async function fetchFreshFtcBundle(): Promise<FtcCatalogBundle> {
     const totalStartupCostWon = Math.round(Number(fntn?.smtnAmt ?? 0) * 1000)
 
     records.push({
-      year: String(item.yr ?? FTC_TARGET_YEAR),
+      year: pt2025.year,
       brandMnno: rls?.brandMnno?.trim() || undefined,
       brandName,
       hqName,
-      categoryLarge: (item.indutyLclasNm ?? '').trim(),
-      categoryMedium: (item.indutyMlsfcNm ?? '').trim(),
-      majorProducts: rls?.majrGdsNm?.trim() || undefined,
+      hqRepName: rls?.jnghdqrtrsRprsvNm ? decodeHtmlEntities(rls.jnghdqrtrsRprsvNm) : undefined,
+      categoryLarge: decodeHtmlEntities(item.indutyLclasNm ?? ''),
+      categoryMedium: decodeHtmlEntities(item.indutyMlsfcNm ?? ''),
+      majorProducts: rls?.majrGdsNm ? decodeHtmlEntities(rls.majrGdsNm) : undefined,
       businessStartDate: rls?.jngBizStrtDate?.trim() || undefined,
-      storeCount,
-      newCount,
-      endCount,
-      cancelCount,
-      transferCount,
-      closureCount,
-      closureRatePct,
+      storeCount: pt2025.storeCount,
+      newCount: pt2025.newCount,
+      endCount: pt2025.endCount,
+      cancelCount: pt2025.cancelCount,
+      transferCount: pt2025.transferCount,
+      closureCount: pt2025.closureCount,
+      closureRatePct: pt2025.closureRatePct,
+      turnoverCount,
+      turnoverRatePct,
       annualAvgSalesWon,
-      monthlyAvgSalesWon,
+      monthlyAvgSalesWon: pt2025.monthlyAvgSalesWon,
       areaAvgSalesWon,
+      areaMonthlySalesWon,
+      estimatedAvgPyeong,
       franchiseFeeWon,
       educationFeeWon,
       depositWon,
       otherStartupFeeWon,
       totalStartupCostWon,
+      history,
     })
   }
 
@@ -593,42 +697,69 @@ export async function searchFtcBrands(
 }
 
 /**
- * 공정위 가맹점 및 직영점 현황 API(FftcBrandFrcsDropInfo3_Service)에서 브랜드 관리번호 기준 직영점 수(dmsCnt) 조회
+ * 공정위 가맹점 및 직영점 현황 API(FftcBrandFrcsDropInfo3_Service)에서
+ * 직영점 수(dmsCnt)와 17개 시·도별 가맹점·직영점 분포를 조회
  */
-export async function fetchFtcDirectStoreCount(brandMnno?: string): Promise<number | null> {
-  if (!brandMnno) return null
-  if (!globalForFtc.__ftcDirectStoreCache) {
-    globalForFtc.__ftcDirectStoreCache = new Map()
+export async function fetchFtcRegionalStores(brandMnno?: string): Promise<{
+  directStoreCount: number | null
+  regionalStores: FtcRegionStoreItem[]
+}> {
+  if (!brandMnno) return { directStoreCount: null, regionalStores: [] }
+  if (!globalForFtc.__ftcRegionalCache) {
+    globalForFtc.__ftcRegionalCache = new Map()
   }
-  const cached = globalForFtc.__ftcDirectStoreCache.get(brandMnno)
+  const cached = globalForFtc.__ftcRegionalCache.get(brandMnno)
   if (cached !== undefined) return cached
 
   const encodedKey = getEncodedServiceKey()
-  if (!encodedKey) return null
+  if (!encodedKey) return { directStoreCount: null, regionalStores: [] }
 
   try {
-    const url = `https://apis.data.go.kr/1130000/FftcBrandFrcsDropInfo3_Service/getbrandFrcsDmsstus2?serviceKey=${encodedKey}&pageNo=1&numOfRows=25&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&brandMnno=${encodeURIComponent(brandMnno)}`
+    const url = `https://apis.data.go.kr/1130000/FftcBrandFrcsDropInfo3_Service/getbrandFrcsDmsstus2?serviceKey=${encodedKey}&pageNo=1&numOfRows=30&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&brandMnno=${encodeURIComponent(brandMnno)}`
     const res = await fetch(url, {
       cache: 'no-store',
       signal: AbortSignal.timeout(5000),
     })
-    if (!res.ok) return null
+    if (!res.ok) return { directStoreCount: null, regionalStores: [] }
     const json = (await res.json()) as {
       resultCode?: string
-      items?: Array<{ areaNm?: string; dmsCnt?: number }>
+      items?: Array<{ areaNm?: string; frcsCnt?: number; dmsCnt?: number }>
     }
-    if (json.resultCode !== '00' || !Array.isArray(json.items)) return null
+    if (json.resultCode !== '00' || !Array.isArray(json.items)) {
+      return { directStoreCount: null, regionalStores: [] }
+    }
 
     const totalRow = json.items.find((x) => x.areaNm === '전체')
-    const directCount = totalRow
-      ? Number(totalRow.dmsCnt ?? 0)
-      : json.items.reduce((sum, x) => sum + Number(x.dmsCnt ?? 0), 0)
+    const regionRows = json.items.filter((x) => x.areaNm && x.areaNm !== '전체')
 
-    globalForFtc.__ftcDirectStoreCache.set(brandMnno, directCount)
-    return directCount
+    const regionalStores: FtcRegionStoreItem[] = regionRows
+      .map((row) => {
+        const franchiseCount = Number(row.frcsCnt ?? 0)
+        const directCount = Number(row.dmsCnt ?? 0)
+        return {
+          area: String(row.areaNm).trim(),
+          franchiseCount,
+          directCount,
+          totalCount: franchiseCount + directCount,
+        }
+      })
+      .sort((a, b) => b.totalCount - a.totalCount)
+
+    const directStoreCount = totalRow
+      ? Number(totalRow.dmsCnt ?? 0)
+      : regionalStores.reduce((sum, r) => sum + r.directCount, 0)
+
+    const result = { directStoreCount, regionalStores }
+    globalForFtc.__ftcRegionalCache.set(brandMnno, result)
+    return result
   } catch {
-    return null
+    return { directStoreCount: null, regionalStores: [] }
   }
+}
+
+export async function fetchFtcDirectStoreCount(brandMnno?: string): Promise<number | null> {
+  const res = await fetchFtcRegionalStores(brandMnno)
+  return res.directStoreCount
 }
 
 export async function findFtcBrandRecord(
@@ -676,9 +807,10 @@ export async function findFtcBrandRecord(
 
   if (!matched) return null
 
-  const directStoreCount = await fetchFtcDirectStoreCount(matched.brandMnno)
+  const { directStoreCount, regionalStores } = await fetchFtcRegionalStores(matched.brandMnno)
   return {
     ...matched,
     directStoreCount,
+    regionalStores,
   }
 }

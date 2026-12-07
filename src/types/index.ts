@@ -322,20 +322,46 @@ export interface ReportData {
     year: string
     brandName: string
     hqName: string
+    hqRepName?: string
     categoryLarge?: string
     categoryMedium?: string
+    majorProducts?: string
+    businessStartDate?: string
     storeCount: number
     directStoreCount?: number | null
     newCount?: number
     transferCount?: number
     closureCount: number
     closureRatePct: number
+    turnoverCount?: number
+    turnoverRatePct?: number
     monthlyAvgSalesWon: number
+    areaAvgSalesWon?: number
+    areaMonthlySalesWon?: number
+    estimatedAvgPyeong?: number | null
     franchiseFeeWon?: number
     educationFeeWon?: number
     depositWon?: number
     otherStartupFeeWon?: number
     totalStartupCostWon: number
+    history?: Array<{
+      year: string
+      storeCount: number
+      newCount: number
+      endCount: number
+      cancelCount: number
+      closureCount: number
+      transferCount: number
+      closureRatePct: number
+      monthlyAvgSalesWon: number
+      areaAvgSalesWon: number
+    }>
+    regionalStores?: Array<{
+      area: string
+      franchiseCount: number
+      directCount: number
+      totalCount: number
+    }>
     industryBenchmark?: {
       categoryName: string
       brandCount: number

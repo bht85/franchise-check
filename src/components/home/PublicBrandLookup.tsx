@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { formatKRW } from '@/types'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
+import FtcDeepInsights from '@/components/ftc/FtcDeepInsights'
 
 const POPULAR_BRANDS = [
   '메가커피',
@@ -110,10 +111,59 @@ export default function PublicBrandLookup() {
   const [isSearching, setIsSearching] = useState(false)
   const [showDropdown, setShowDropdown] = useState(false)
   const [selected, setSelected] = useState<FtcBrandSummary | null>(null)
+  const [detailFailedKey, setDetailFailedKey] = useState<string | null>(null)
   const [activeChip, setActiveChip] = useState<string>('메가커피')
   const [isChipLoading, setIsChipLoading] = useState(true)
   const boxRef = useRef<HTMLDivElement | null>(null)
   const skipNextSearchRef = useRef(false)
+
+  const selectedKey = selected ? `${selected.brandName}::${selected.hqName}` : null
+  const loadingDetail = Boolean(
+    selected && selected.regionalStores === undefined && detailFailedKey !== selectedKey
+  )
+
+  // 선택된 브랜드의 지역별 매장·직영점 분포를 상세 API로 비동기 보강
+  useEffect(() => {
+    if (!selected || selected.regionalStores !== undefined || !selectedKey) {
+      return
+    }
+    let cancelled = false
+    const targetKey = selectedKey
+    const targetBrand = selected.brandName
+    const targetHq = selected.hqName
+    ;(async () => {
+      try {
+        const params = new URLSearchParams({ brand: targetBrand })
+        if (targetHq) params.set('hq', targetHq)
+        const res = await fetch(`/api/ftc/brands/detail?${params.toString()}`)
+        if (!res.ok || cancelled) {
+          if (!cancelled) setDetailFailedKey(targetKey)
+          return
+        }
+        const data = (await res.json()) as { brand?: FtcBrandSummary | null }
+        if (!cancelled) {
+          if (data.brand) {
+            setSelected((prev) =>
+              prev && `${prev.brandName}::${prev.hqName}` === targetKey
+                ? {
+                    ...prev,
+                    directStoreCount: data.brand?.directStoreCount ?? prev.directStoreCount,
+                    regionalStores: data.brand?.regionalStores ?? [],
+                  }
+                : prev
+            )
+          } else {
+            setDetailFailedKey(targetKey)
+          }
+        }
+      } catch {
+        if (!cancelled) setDetailFailedKey(targetKey)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [selected, selectedKey])
 
   // 첫 방문자에게 바로 실제 비교 가치를 보여주기 위해 대표 브랜드 1건 초기 로드
   useEffect(() => {
@@ -450,6 +500,28 @@ export default function PublicBrandLookup() {
               )}
             </div>
           )}
+
+          {/* 3개년 추세 · 평당 매출 내 평수 환산 · 시/도별 가맹/직영 분포 */}
+          <FtcDeepInsights
+            key={`${selected.brandName}::${selected.hqName}`}
+            brandName={selected.brandName}
+            businessStartDate={selected.businessStartDate}
+            hqRepName={selected.hqRepName}
+            majorProducts={selected.majorProducts}
+            storeCount={selected.storeCount}
+            directStoreCount={selected.directStoreCount}
+            newCount={selected.newCount}
+            closureCount={selected.closureCount}
+            transferCount={selected.transferCount}
+            turnoverCount={selected.turnoverCount}
+            turnoverRatePct={selected.turnoverRatePct}
+            monthlyAvgSalesWon={selected.monthlyAvgSalesWon}
+            areaMonthlySalesWon={selected.areaMonthlySalesWon}
+            estimatedAvgPyeong={selected.estimatedAvgPyeong}
+            history={selected.history}
+            regionalStores={selected.regionalStores}
+            loadingRegional={loadingDetail}
+          />
 
           {/* 세부 창업비 구성 안내 + 원탭 다음 행동 CTA 2종 */}
           <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
