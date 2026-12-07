@@ -7,6 +7,7 @@ import DashboardHeader from '@/components/layout/DashboardHeader'
 import { cn } from '@/lib/utils'
 import type { BrandSession, Brand, ReportData, ScoreLevel } from '@/types'
 import { getScoreLevel, SCORE_LEVEL_CONFIG } from '@/types'
+import { isAdminUser } from '@/lib/security'
 import InsightSidebar from '@/components/dashboard/InsightSidebar'
 
 const SCORE_TONE: Record<ScoreLevel, { box: string; badge: string; label: string }> = {
@@ -58,11 +59,7 @@ export default async function DashboardPage() {
   const completedCount = typedSessions.filter((s) => s.status === 'completed').length
   const inProgressCount = typedSessions.length - completedCount
 
-  const adminEmails = (process.env.ADMIN_EMAILS || '')
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-  const userEmail = user.email?.toLowerCase() || ''
-  const isAdmin = adminEmails.includes(userEmail)
+  const isAdmin = isAdminUser(user.email)
   const avatarUrl = (user.user_metadata?.avatar_url || user.user_metadata?.picture || null) as string | null
 
   return (
@@ -155,10 +152,10 @@ export default async function DashboardPage() {
                         </h2>
                       </div>
                       <Link
-                        href="/pricing"
+                        href="/session/new"
                         className="text-xs font-semibold text-[#F59E0B] hover:text-[#FBBF24]"
                       >
-                        + 비교 브랜드 추가
+                        + 비교 브랜드 무료 추가
                       </Link>
                     </div>
                     <div className="overflow-x-auto -mx-2 px-2">
@@ -264,10 +261,10 @@ export default async function DashboardPage() {
                       </p>
                     </div>
                     <Link
-                      href="/pricing"
+                      href="/session/new"
                       className="text-xs font-bold text-[#F59E0B] hover:text-[#FBBF24] shrink-0"
                     >
-                      3브랜드 패스 →
+                      + 브랜드 추가 →
                     </Link>
                   </div>
                 )}

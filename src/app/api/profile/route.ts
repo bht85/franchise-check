@@ -7,6 +7,7 @@ import {
 } from '@/lib/security'
 
 const ALLOWED_LOAN_VALUES = new Set(['', 'no', 'partial', 'major', 'true', 'false'])
+const ALLOWED_TIMELINE_VALUES = new Set(['', 'within_2m', 'within_6m', 'after_6m', 'transfer'])
 
 export async function POST(req: NextRequest) {
   if (!verifySameOrigin(req)) {
@@ -71,6 +72,23 @@ export async function POST(req: NextRequest) {
 
   if ('target_industry' in incoming) {
     safeUpdates.target_industry = sanitizeText(incoming.target_industry, 50)
+  }
+
+  if ('target_region' in incoming) {
+    safeUpdates.target_region = sanitizeText(incoming.target_region, 60)
+  }
+
+  if ('open_timeline' in incoming) {
+    const rawTimeline = String(incoming.open_timeline ?? '').trim()
+    if (ALLOWED_TIMELINE_VALUES.has(rawTimeline)) {
+      safeUpdates.open_timeline = rawTimeline
+    }
+  }
+
+  if ('marketing_opt_in' in incoming) {
+    const optedIn = incoming.marketing_opt_in === true || incoming.marketing_opt_in === 'true'
+    safeUpdates.marketing_opt_in = optedIn
+    safeUpdates.marketing_opt_in_at = optedIn ? new Date().toISOString() : null
   }
 
   const mergedPreferences: Record<string, unknown> = {

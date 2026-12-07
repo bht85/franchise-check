@@ -86,7 +86,7 @@ export default function LandingPage() {
               진행 과정
             </Link>
             <Link href="/pricing" className="hover:text-white transition-colors">
-              요금제
+              무료 이용안내
             </Link>
             <Link href="/resources" className="hover:text-white transition-colors">
               실사 자료실
@@ -119,7 +119,7 @@ export default function LandingPage() {
             href="/pricing"
             className="px-3 py-1 rounded-full text-xs font-semibold text-[#9CA3AF] hover:text-white whitespace-nowrap"
           >
-            요금제
+            무료 이용안내
           </Link>
         </nav>
       </header>
@@ -412,9 +412,9 @@ export default function LandingPage() {
                 />
                 <div>
                   <p className="font-bold text-white text-sm sm:text-base">
-                    첫 번째 브랜드 기본 검증은 무료입니다
+                    관심 있는 모든 브랜드를 개수 제한 없이 무료로 비교하세요
                   </p>
-                  <p className="text-xs text-[#9CA3AF]">fc-check.shop / 카카오톡으로 3초 시작</p>
+                  <p className="text-xs text-[#9CA3AF]">fc-check.shop · 카카오톡으로 3초 시작 · 본사 영업 전화 없음</p>
                 </div>
               </div>
               <Link
@@ -440,11 +440,24 @@ export default function LandingPage() {
             />
             <span className="font-bold text-sm text-white">가맹검증</span>
           </div>
-          <p className="text-xs text-[#717784] leading-relaxed sm:text-right break-keep">
-            가맹검증은 법률 자문 서비스가 아니며 입력된 정보 기준으로만 분석합니다.
-            <br />
-            실제 계약 체결 전 가맹거래사 또는 변호사의 검토를 권장합니다.
-          </p>
+          <div className="flex flex-col sm:items-end gap-2">
+            <div className="flex items-center gap-4 text-xs font-semibold text-[#9CA3AF]">
+              <Link href="/pricing" className="hover:text-white transition-colors">
+                무료 이용안내
+              </Link>
+              <Link href="/privacy" className="text-[#CBD5E1] hover:text-[#F59E0B] transition-colors">
+                개인정보처리방침
+              </Link>
+              <Link href="/resources" className="hover:text-white transition-colors">
+                실사 자료실
+              </Link>
+            </div>
+            <p className="text-xs text-[#717784] leading-relaxed sm:text-right break-keep">
+              가맹검증은 법률 자문 서비스가 아니며 입력된 정보 기준으로만 분석합니다.
+              <br />
+              실제 계약 체결 전 가맹거래사 또는 변호사의 검토를 권장합니다.
+            </p>
+          </div>
         </div>
       </footer>
     </div>

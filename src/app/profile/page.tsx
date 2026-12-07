@@ -28,14 +28,15 @@ export default async function ProfilePage() {
   const premiumCredits = Number(prefs.premium_credits ?? 0)
 
   const sessionCount = sessions?.length || 0
-  const isPremium = sessions?.some((s) => s.is_premium) || premiumCredits > 0
+  const usedAiScanBrands = sessions?.filter((s) => s.is_premium).length || 0
+  const freeAiScanRemaining = Math.max(3 - usedAiScanBrands, 0) + premiumCredits
+  const isPremium = usedAiScanBrands > 0 || premiumCredits > 0
 
   const isKakao =
     user.app_metadata?.provider === 'kakao' ||
     user.identities?.some((id) => id.provider === 'kakao')
   const name = user.user_metadata?.full_name || user.user_metadata?.name || '카카오 사용자'
   const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture
-  const basicRemaining = Math.max(1 - sessionCount, 0) + extraCredits
 
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
@@ -95,12 +96,12 @@ export default async function ProfilePage() {
           </div>
 
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-[#F8FAFC]">보유 검증권</h3>
+            <h3 className="text-sm font-bold text-[#F8FAFC]">무료 이용 현황</h3>
             <Link
               href="/pricing"
               className="inline-flex items-center gap-1 text-xs font-semibold text-[#F59E0B] hover:text-[#FBBF24] transition-colors"
             >
-              요금제 보기
+              이용 안내 보기
               <ArrowRight size={12} />
             </Link>
           </div>
@@ -109,19 +110,15 @@ export default async function ProfilePage() {
             <div className="flex flex-col justify-between p-4 bg-[#161820] rounded-xl border border-white/10">
               <div>
                 <div className="font-semibold text-[#F8FAFC] text-sm mb-1">
-                  기본 가맹검증
+                  브랜드 실사 · 비교 검증
                 </div>
-                <div className="text-xs text-[#9CA3AF]">최초 1회 무료 제공</div>
+                <div className="text-xs text-[#9CA3AF]">공정위 비교 · 체크리스트 · 리포트</div>
               </div>
               <div className="mt-4 flex items-end justify-between">
-                <div className="text-xs text-[#717784] tabular-nums">추가 시 5,000원</div>
-                <span
-                  className={`text-sm font-bold tabular-nums ${
-                    basicRemaining > 0 ? 'text-[#F59E0B]' : 'text-[#717784]'
-                  }`}
-                >
-                  잔여 {basicRemaining}회
-                </span>
+                <div className="text-xs text-[#717784] tabular-nums">
+                  현재 {sessionCount}개 브랜드 검토 중
+                </div>
+                <span className="text-sm font-bold text-emerald-400">무제한 무료</span>
               </div>
             </div>
 
@@ -129,30 +126,19 @@ export default async function ProfilePage() {
               <div>
                 <div className="font-semibold text-[#F8FAFC] text-sm mb-1 flex items-center gap-1.5">
                   <Sparkles size={14} className="text-[#F59E0B]" />
-                  프리미엄 AI 분석
+                  AI 계약서 · 정보공개서 스캔
                 </div>
                 <div className="text-xs text-[#D1D5DB]">
-                  정보공개서 · 계약서 심층 리포트
+                  오픈 베타 기간 계정당 3개 브랜드 무료
                 </div>
               </div>
               <div className="mt-4 flex items-end justify-between">
-                <div className="text-xs text-[#F59E0B] font-medium tabular-nums">
-                  1회 5,000원
+                <div className="text-xs text-[#9CA3AF] tabular-nums">
+                  사용 {usedAiScanBrands}개 브랜드
                 </div>
-                {premiumCredits > 0 ? (
-                  <span className="text-sm font-bold text-[#F59E0B] tabular-nums">
-                    잔여 {premiumCredits}회
-                  </span>
-                ) : isPremium ? (
-                  <span className="text-sm font-bold text-[#F59E0B]">활성화됨</span>
-                ) : (
-                  <Link
-                    href="/pricing"
-                    className="text-xs font-bold text-[#0B0C10] bg-[#F59E0B] hover:bg-[#FBBF24] px-3 py-1.5 rounded-lg transition-colors"
-                  >
-                    안내 보기
-                  </Link>
-                )}
+                <span className="text-sm font-bold text-[#F59E0B] tabular-nums">
+                  무료 잔여 {freeAiScanRemaining}개
+                </span>
               </div>
             </div>
           </div>

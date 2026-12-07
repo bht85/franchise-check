@@ -41,17 +41,31 @@ export async function POST(req: NextRequest) {
   const lead_type = body.lead_type
   const contact_name = sanitizeText(body.contact_name, 40)
   const contact_phone = sanitizeText(body.contact_phone, 25)
+  const target_region = sanitizeText(body.target_region, 60)
+  const open_timeline = sanitizeText(body.open_timeline, 30)
   const note = sanitizeText(body.note, 300)
+  const consent_agreed = body.consent_agreed === true
 
   if (!isValidUuid(session_id) || !contact_name || !contact_phone) {
     return NextResponse.json({ error: '이름과 연락처를 정확히 입력해 주세요.' }, { status: 400 })
+  }
+
+  if (!consent_agreed) {
+    return NextResponse.json(
+      { error: '개인정보 수집 및 상담 연결 동의가 필요합니다.' },
+      { status: 400 }
+    )
   }
 
   if (!/^[0-9+\-\s()]{8,20}$/.test(contact_phone)) {
     return NextResponse.json({ error: '유효한 연락처 형식을 입력해 주세요.' }, { status: 400 })
   }
 
-  if (lead_type !== 'legal_review' && lead_type !== 'policy_loan') {
+  if (
+    lead_type !== 'legal_review' &&
+    lead_type !== 'policy_loan' &&
+    lead_type !== 'interior_quote'
+  ) {
     return NextResponse.json({ error: '올바르지 않은 신청 유형입니다.' }, { status: 400 })
   }
 
@@ -81,15 +95,21 @@ export async function POST(req: NextRequest) {
     reportData.brand?.brand_name ??
     '미지정 브랜드'
 
+  const nowIso = new Date().toISOString()
+  const ownCapWon = Number(reportData.user_situation?.own_capital ?? 0)
   const newLead: ConsultationLead = {
     id: nanoid(10),
     lead_type,
     contact_name,
     contact_phone,
+    target_region: target_region || undefined,
+    open_timeline: open_timeline || undefined,
+    own_capital_man: ownCapWon > 0 ? Math.round(ownCapWon / 10000) : undefined,
     note: note || undefined,
     brand_name: brandName,
     readiness_score: reportData.risk_result?.readiness_score ?? 0,
-    created_at: new Date().toISOString(),
+    consent_given_at: nowIso,
+    created_at: nowIso,
   }
 
   // 1) 연락처·실명 PII는 관리자 전용 비공개 Storage(_system/consultation_leads_v1.json)에 격리 저장

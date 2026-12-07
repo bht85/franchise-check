@@ -80,12 +80,15 @@ export async function POST(req: NextRequest) {
   }
 
   const prefs = (profile?.preferences as Record<string, unknown> | null) ?? {}
-  const extraCredits = Math.max(0, Number(prefs.extra_session_credits ?? 0))
   const premiumCredits = Math.max(0, Number(prefs.premium_credits ?? 0))
+  const savedRegion = sanitizeText(prefs.target_region, 60)
 
-  // 위조 가능한 쿠키(paid_for_new_session) 우회 완전 제거: DB 크레딧 잔액만 신뢰
-  if (count !== null && count >= 1 && extraCredits <= 0) {
-    return NextResponse.json({ error: '추가 검증을 진행하려면 이용권이 필요합니다.' }, { status: 403 })
+  // 기본 브랜드 검증은 무제한 무료 제공 (단, 봇 남용 방지를 위해 계정당 최대 30개 상한만 유지)
+  if (count !== null && count >= 30) {
+    return NextResponse.json(
+      { error: '계정당 최대 30개 브랜드까지 생성할 수 있습니다.' },
+      { status: 429 }
+    )
   }
 
   // 브랜드 조회 또는 생성
@@ -109,6 +112,7 @@ export async function POST(req: NextRequest) {
         hq_name,
         consultation_date,
         consultant_name: consultant_name || null,
+        expected_location: savedRegion || null,
       })
       .select('id')
       .single()
@@ -120,16 +124,13 @@ export async function POST(req: NextRequest) {
 
   const grantPremium = premiumCredits > 0
 
-  // 서버 전용(service_role) 클라이언트로 크레딧 차감 저장
-  if ((count !== null && count >= 1 && extraCredits > 0) || grantPremium) {
+  if (grantPremium) {
     await admin.from('user_profiles').upsert(
       {
         user_id: userId,
         preferences: {
           ...prefs,
-          extra_session_credits:
-            count !== null && count >= 1 ? Math.max(extraCredits - 1, 0) : extraCredits,
-          premium_credits: grantPremium ? Math.max(premiumCredits - 1, 0) : premiumCredits,
+          premium_credits: Math.max(premiumCredits - 1, 0),
         },
       },
       { onConflict: 'user_id' }

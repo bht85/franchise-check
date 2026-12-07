@@ -1,21 +1,22 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Save, CheckCircle2, AlertCircle } from 'lucide-react'
 
 interface ProfileClientProps {
-  initialPreferences: Record<string, string>
+  initialPreferences: Record<string, unknown>
   userId: string
 }
 
 export default function ProfileClient({ initialPreferences }: ProfileClientProps) {
   const router = useRouter()
-  const [preferences, setPreferences] = useState<Record<string, string>>(initialPreferences)
+  const [preferences, setPreferences] = useState<Record<string, unknown>>(initialPreferences)
   const [isSaving, setIsSaving] = useState(false)
   const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
-  const handleChange = (key: string, value: string) => {
+  const handleChange = (key: string, value: unknown) => {
     setPreferences((prev) => ({ ...prev, [key]: value }))
   }
 
@@ -29,7 +30,7 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
         body: JSON.stringify({ preferences }),
       })
       if (!res.ok) throw new Error('저장 실패')
-      setStatus({ type: 'success', text: '기본 설정이 저장되었습니다.' })
+      setStatus({ type: 'success', text: '창업 조건 및 수신 설정이 안전하게 저장되었습니다.' })
       router.refresh()
     } catch {
       setStatus({ type: 'error', text: '저장 중 오류가 발생했습니다. 다시 시도해 주세요.' })
@@ -41,30 +42,86 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
   const inputBase =
     'w-full border border-white/12 rounded-xl px-4 py-3 text-[#F8FAFC] bg-[#161820] focus:border-[#F59E0B] focus:ring-2 focus:ring-[#F59E0B]/20 focus:outline-none transition-all placeholder:text-[#6B7280]'
 
+  const ownCapRaw = Number(preferences.own_capital || 0)
+  const monthlyLoanRaw = Number(preferences.monthly_loan_payment || 0)
+  const loanStr = String(preferences.use_loan ?? '')
+  const marketingOptIn =
+    preferences.marketing_opt_in === true || preferences.marketing_opt_in === 'true'
+
   return (
     <div className="space-y-5">
       <div className="bg-[#13151C] p-6 sm:p-7 rounded-2xl border border-white/10 space-y-5">
         <div className="border-l-2 border-[#F59E0B] pl-3.5 py-0.5">
           <p className="text-sm text-[#9CA3AF] leading-relaxed break-keep">
-            여기에 창업 자금 정보를 미리 저장해 두면, 새 브랜드를 검증할 때 기본 답변으로 자동 입력됩니다.
+            창업 예산과 희망 지역·시기를 저장해 두면, 여러 브랜드를 무제한 비교할 때마다 내 자본 기준이 자동으로 입력됩니다.
           </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label htmlFor="pref-target-industry" className="block text-sm font-semibold text-[#F8FAFC]">
+              관심 업종
+            </label>
+            <select
+              id="pref-target-industry"
+              value={String(preferences.target_industry ?? '')}
+              onChange={(e) => handleChange('target_industry', e.target.value)}
+              className={`${inputBase} text-sm font-medium`}
+            >
+              <option value="">선택 안 함</option>
+              <option value="커피·디저트">커피 · 카페 · 디저트</option>
+              <option value="치킨·주점">치킨 · 호프 · 주점</option>
+              <option value="한식·분식">한식 · 분식 · 고기집</option>
+              <option value="패스트푸드·피자">패스트푸드 · 버거 · 피자</option>
+              <option value="편의점·소매">편의점 · 소매</option>
+              <option value="무인·서비스">무인매장 · 서비스 · 교육</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="pref-open-timeline" className="block text-sm font-semibold text-[#F8FAFC]">
+              예상 오픈 · 계약 시기
+            </label>
+            <select
+              id="pref-open-timeline"
+              value={String(preferences.open_timeline ?? '')}
+              onChange={(e) => handleChange('open_timeline', e.target.value)}
+              className={`${inputBase} text-sm font-medium`}
+            >
+              <option value="">선택 안 함</option>
+              <option value="within_2m">1~2개월 내 계약 검토 중</option>
+              <option value="within_6m">3~6개월 내 창업 준비 중</option>
+              <option value="after_6m">6개월 이후 · 사전 정보 수집</option>
+              <option value="transfer">기존 매장 양도양수 · 업종 전환</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="pref-target-region" className="block text-sm font-semibold text-[#F8FAFC]">
+            창업 희망 지역 (선택)
+          </label>
+          <input
+            id="pref-target-region"
+            type="text"
+            placeholder="예: 서울 마포구, 경기 수원시, 부산 해운대구"
+            value={String(preferences.target_region ?? '')}
+            onChange={(e) => handleChange('target_region', e.target.value)}
+            className={`${inputBase} text-sm font-medium`}
+          />
         </div>
 
         <div className="space-y-1.5">
           <label htmlFor="pref-own-capital" className="block text-sm font-semibold text-[#F8FAFC]">
-            보유 자금 (만원)
+            보유 자기자본 (만원)
           </label>
           <div className="relative">
             <input
               id="pref-own-capital"
               type="text"
               inputMode="numeric"
-              placeholder="예: 5,000"
-              value={
-                preferences.own_capital
-                  ? Number(Math.floor(Number(preferences.own_capital) / 10000)).toLocaleString()
-                  : ''
-              }
+              placeholder="예: 7,000"
+              value={ownCapRaw > 0 ? Math.floor(ownCapRaw / 10000).toLocaleString() : ''}
               onChange={(e) => {
                 const raw = e.target.value.replace(/[^0-9]/g, '')
                 handleChange('own_capital', raw ? String(Number(raw) * 10000) : '')
@@ -77,55 +134,67 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="pref-use-loan" className="block text-sm font-semibold text-[#F8FAFC]">
-            대출 이용 계획
-          </label>
-          <select
-            id="pref-use-loan"
-            value={
-              preferences.use_loan === 'true'
-                ? 'partial'
-                : preferences.use_loan === 'false'
-                ? 'no'
-                : preferences.use_loan || ''
-            }
-            onChange={(e) => handleChange('use_loan', e.target.value)}
-            className={`${inputBase} text-sm font-medium`}
-          >
-            <option value="">선택 안 함</option>
-            <option value="no">대출 없이 자기자본만 사용</option>
-            <option value="partial">일부 대출 예정 (초기비용 30% 이하)</option>
-            <option value="major">상당 부분 대출 예정 (초기비용 30% 초과)</option>
-          </select>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label htmlFor="pref-use-loan" className="block text-sm font-semibold text-[#F8FAFC]">
+              대출 이용 계획
+            </label>
+            <select
+              id="pref-use-loan"
+              value={
+                loanStr === 'true' ? 'partial' : loanStr === 'false' ? 'no' : loanStr
+              }
+              onChange={(e) => handleChange('use_loan', e.target.value)}
+              className={`${inputBase} text-sm font-medium`}
+            >
+              <option value="">선택 안 함</option>
+              <option value="no">대출 없이 자기자본만 사용</option>
+              <option value="partial">일부 대출 예정 (초기비용 30% 이하)</option>
+              <option value="major">상당 부분 대출 예정 (초기비용 30% 초과)</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="pref-monthly-loan" className="block text-sm font-semibold text-[#F8FAFC]">
+              월 대출 상환 가능액 (만원)
+            </label>
+            <div className="relative">
+              <input
+                id="pref-monthly-loan"
+                type="text"
+                inputMode="numeric"
+                placeholder="예: 100"
+                value={monthlyLoanRaw > 0 ? Math.floor(monthlyLoanRaw / 10000).toLocaleString() : ''}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/[^0-9]/g, '')
+                  handleChange('monthly_loan_payment', raw ? String(Number(raw) * 10000) : '')
+                }}
+                className={`${inputBase} text-right pr-14 font-semibold tabular-nums disabled:bg-[#0F1117] disabled:text-[#6B7280] disabled:border-white/5`}
+                disabled={loanStr === 'false' || loanStr === 'no'}
+              />
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[#9CA3AF] font-medium">
+                만원
+              </span>
+            </div>
+          </div>
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="pref-monthly-loan" className="block text-sm font-semibold text-[#F8FAFC]">
-            월 대출 상환 가능액 (만원)
-          </label>
-          <div className="relative">
+        {/* 개인정보보호법 준수 선택형 맞춤 혜택 동의 (기본 미체크) */}
+        <div className="pt-4 border-t border-white/10">
+          <label className="flex items-start gap-2.5 cursor-pointer select-none">
             <input
-              id="pref-monthly-loan"
-              type="text"
-              inputMode="numeric"
-              placeholder="예: 100"
-              value={
-                preferences.monthly_loan_payment
-                  ? Number(Math.floor(Number(preferences.monthly_loan_payment) / 10000)).toLocaleString()
-                  : ''
-              }
-              onChange={(e) => {
-                const raw = e.target.value.replace(/[^0-9]/g, '')
-                handleChange('monthly_loan_payment', raw ? String(Number(raw) * 10000) : '')
-              }}
-              className={`${inputBase} text-right pr-14 font-semibold tabular-nums disabled:bg-[#0F1117] disabled:text-[#6B7280] disabled:border-white/5`}
-              disabled={preferences.use_loan === 'false' || preferences.use_loan === 'no'}
+              type="checkbox"
+              checked={marketingOptIn}
+              onChange={(e) => handleChange('marketing_opt_in', e.target.checked)}
+              className="mt-1 accent-[#F59E0B]"
             />
-            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[#9CA3AF] font-medium">
-              만원
+            <span className="text-xs text-[#CBD5E1] leading-relaxed break-keep">
+              <strong className="text-[#F59E0B]">[선택]</strong> 내 자본·업종 조건에 맞는 소상공인 정책자금 공고 및 창업 비용 절감 혜택 안내 수신에 동의합니다. 동의하지 않으셔도 무제한 브랜드 검증을 동일하게 이용하실 수 있으며 언제든 철회 가능합니다.{' '}
+              <Link href="/privacy" className="underline text-[#9CA3AF] hover:text-white">
+                개인정보처리방침 보기
+              </Link>
             </span>
-          </div>
+          </label>
         </div>
       </div>
 
@@ -148,7 +217,7 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
         className="w-full font-bold py-3.5 rounded-xl transition-all active:scale-[0.98] text-base flex items-center justify-center gap-2 bg-[#F59E0B] text-[#0B0C10] hover:bg-[#FBBF24] disabled:bg-[#1E222D] disabled:text-[#6B7280] cursor-pointer"
       >
         <Save size={17} />
-        {isSaving ? '저장 중...' : '내 정보 저장하기'}
+        {isSaving ? '저장 중...' : '내 창업 조건 저장하기'}
       </button>
     </div>
   )

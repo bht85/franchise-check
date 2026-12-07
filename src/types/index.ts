@@ -261,12 +261,16 @@ export interface UploadedDocumentSummary {
 
 export interface ConsultationLead {
   id: string
-  lead_type: 'legal_review' | 'policy_loan'
+  lead_type: 'legal_review' | 'policy_loan' | 'interior_quote'
   contact_name: string
   contact_phone: string
+  target_region?: string
+  open_timeline?: string
+  own_capital_man?: number
   note?: string
   brand_name: string
   readiness_score: number
+  consent_given_at?: string
   created_at: string
 }
 

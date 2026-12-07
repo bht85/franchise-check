@@ -53,6 +53,7 @@ export default async function AdminDashboardPage() {
     { data: allSessions },
     { data: recentSessions },
     { data: allReports },
+    { data: allProfiles },
   ] = await Promise.all([
     adminDb.from('brand_sessions').select('*', { count: 'exact', head: true }),
     adminDb
@@ -80,7 +81,13 @@ export default async function AdminDashboardPage() {
       .select('session_id, report_data')
       .order('created_at', { ascending: false })
       .limit(200),
+    adminDb.from('user_profiles').select('preferences').limit(1000),
   ])
+
+  const optInUsersCount = (allProfiles ?? []).filter((p) => {
+    const prefs = p.preferences as Record<string, unknown> | null
+    return prefs?.marketing_opt_in === true || prefs?.marketing_opt_in === 'true'
+  }).length
 
   let privateLeads: ConsultationLead[] = []
   try {
@@ -168,7 +175,7 @@ export default async function AdminDashboardPage() {
             <Sparkles size={22} />
           </div>
           <div>
-            <p className="text-xs text-[#9CA3AF] font-medium">프리미엄 전환 세션</p>
+            <p className="text-xs text-[#9CA3AF] font-medium">AI 서류 스캔 세션</p>
             <p className="text-2xl font-extrabold text-[#F59E0B] tabular-nums mt-0.5">
               {premiumSessions || 0}
             </p>
@@ -180,9 +187,12 @@ export default async function AdminDashboardPage() {
             <PhoneCall size={22} />
           </div>
           <div>
-            <p className="text-xs text-[#9CA3AF] font-medium">전문가·자금 상담 리드</p>
+            <p className="text-xs text-[#9CA3AF] font-medium">상담 리드 / 혜택 동의</p>
             <p className="text-2xl font-extrabold text-[#F59E0B] tabular-nums mt-0.5">
               {allLeads.length}
+              <span className="text-xs font-semibold text-[#9CA3AF] ml-1.5">
+                (동의 {optInUsersCount}명)
+              </span>
             </p>
           </div>
         </div>
@@ -207,16 +217,21 @@ export default async function AdminDashboardPage() {
                   <th className="px-4 py-3 rounded-l-lg">구분</th>
                   <th className="px-4 py-3">브랜드 / 점수</th>
                   <th className="px-4 py-3">신청자 / 연락처</th>
+                  <th className="px-4 py-3">희망 지역 · 시기 · 자본</th>
                   <th className="px-4 py-3">메모</th>
                   <th className="px-4 py-3 rounded-r-lg">신청 일시</th>
                 </tr>
               </thead>
               <tbody>
-                {allLeads.slice(0, 20).map((lead) => (
+                {allLeads.slice(0, 30).map((lead) => (
                   <tr key={lead.id} className="border-b border-white/8 last:border-0">
                     <td className="px-4 py-3.5">
                       <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30">
-                        {lead.lead_type === 'legal_review' ? '가맹거래사 검토' : '정책자금 진단'}
+                        {lead.lead_type === 'legal_review'
+                          ? '가맹거래사 검토'
+                          : lead.lead_type === 'interior_quote'
+                          ? '인테리어 비교견적'
+                          : '정책자금 진단'}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 font-semibold text-[#F8FAFC] tabular-nums">
@@ -226,7 +241,16 @@ export default async function AdminDashboardPage() {
                     <td className="px-4 py-3.5 text-[#D1D5DB] tabular-nums">
                       {lead.contact_name} · {lead.contact_phone}
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-[#9CA3AF] max-w-[240px] truncate">
+                    <td className="px-4 py-3.5 text-xs text-[#CBD5E1] tabular-nums">
+                      {[
+                        lead.target_region,
+                        lead.open_timeline,
+                        lead.own_capital_man ? `자본 ${lead.own_capital_man.toLocaleString()}만` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || '-'}
+                    </td>
+                    <td className="px-4 py-3.5 text-xs text-[#9CA3AF] max-w-[200px] truncate">
                       {lead.note || '-'}
                     </td>
                     <td className="px-4 py-3.5 text-xs text-[#717784] tabular-nums">

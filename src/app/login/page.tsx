@@ -72,9 +72,9 @@ export default function LoginPage() {
 
         <div className="relative z-10 divide-y divide-white/10 border-t border-white/10 pt-4">
           {[
-            { title: '첫 번째 브랜드 무료', desc: '기본 실사 체크업과 준비도 리포트 무료 제공' },
-            { title: 'PDF 서류 자동 대조', desc: '정보공개서와 가맹계약서 주의 조항 스캔' },
-            { title: '안전한 비공개 저장', desc: '입력 내역은 본인 계정에만 암호화 보관' },
+            { title: '브랜드 개수 제한 없이 무료', desc: '후보 브랜드 몇 개든 실사 체크업과 비교 표 무료 제공' },
+            { title: 'PDF · 사진 AI 서류 대조', desc: '정보공개서와 가맹계약서 주의 조항 원문 스캔' },
+            { title: '안전한 비공개 저장', desc: '검토 내역은 본인 계정에만 격리되며 본사에 제공되지 않음' },
           ].map((item) => (
             <div key={item.title} className="py-3.5">
               <div className="border-l-2 border-[#F59E0B] pl-3">
@@ -141,7 +141,10 @@ export default function LoginPage() {
             </button>
 
             <p className="text-xs text-[#717784] text-center mt-6 leading-relaxed break-keep">
-              로그인 시 입력한 진단 정보와 업로드 문서는 본인 계정에만 비공개로 저장됩니다.
+              검토 내역은 본인 계정에만 비공개 저장되며 가맹본부에 제공되지 않습니다.{' '}
+              <Link href="/privacy" className="underline text-[#9CA3AF] hover:text-white">
+                개인정보처리방침
+              </Link>
             </p>
           </div>
         </div>

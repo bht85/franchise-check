@@ -65,22 +65,69 @@ export async function POST(request: Request) {
     )
   }
 
-  // service_role 클라이언트로 본인 소유 세션 확인 후 프리미엄 활성화 (클라이언트 직접 승격 차단 호환)
+  // 오픈 베타 무료 AI 스캔 안전 쿼터: 계정당 기본 3개 브랜드까지 무료 활성화 (API 비용 폭주 방지)
   const admin = createSupabaseAdminClient()
-  const { data, error } = await admin
+  const [{ data: targetSession }, { count: activePremiumCount }, { data: profile }] =
+    await Promise.all([
+      admin
+        .from('brand_sessions')
+        .select('id, is_premium')
+        .eq('id', sessionId)
+        .eq('user_id', user.id)
+        .maybeSingle(),
+      admin
+        .from('brand_sessions')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .eq('is_premium', true),
+      admin
+        .from('user_profiles')
+        .select('preferences')
+        .eq('user_id', user.id)
+        .maybeSingle(),
+    ])
+
+  if (!targetSession) {
+    return NextResponse.json({ error: '권한이 없거나 세션을 찾을 수 없습니다.' }, { status: 403 })
+  }
+
+  if (targetSession.is_premium) {
+    return NextResponse.redirect(new URL(`/session/${sessionId}/upload`, baseUrl), 303)
+  }
+
+  const prefs = (profile?.preferences as Record<string, unknown> | null) ?? {}
+  const bonusCredits = Math.max(0, Number(prefs.premium_credits ?? 0))
+  const FREE_AI_SCAN_BRAND_LIMIT = 3
+
+  if ((activePremiumCount ?? 0) >= FREE_AI_SCAN_BRAND_LIMIT && bonusCredits <= 0) {
+    return NextResponse.redirect(
+      new URL(`/session/${sessionId}/report?ai_quota=reached`, baseUrl),
+      303
+    )
+  }
+
+  if ((activePremiumCount ?? 0) >= FREE_AI_SCAN_BRAND_LIMIT && bonusCredits > 0) {
+    await admin.from('user_profiles').upsert(
+      {
+        user_id: user.id,
+        preferences: {
+          ...prefs,
+          premium_credits: Math.max(bonusCredits - 1, 0),
+        },
+      },
+      { onConflict: 'user_id' }
+    )
+  }
+
+  const { error } = await admin
     .from('brand_sessions')
     .update({ is_premium: true })
     .eq('id', sessionId)
     .eq('user_id', user.id)
-    .select('id')
 
   if (error) {
     console.error('[checkout] Error updating session:', error)
     return NextResponse.json({ error: '세션 업데이트에 실패했습니다.' }, { status: 500 })
-  }
-
-  if (!data || data.length === 0) {
-    return NextResponse.json({ error: '권한이 없거나 세션을 찾을 수 없습니다.' }, { status: 403 })
   }
 
   return NextResponse.redirect(new URL(`/session/${sessionId}/upload`, baseUrl), 303)

@@ -457,11 +457,14 @@ export default async function ReportPage({ params }: Props) {
           />
         )}
 
-        {/* 전문가 계약 검토 · 정책자금 연결 리드 카드 */}
+        {/* 전문가 계약 검토 · 정책자금 · 인테리어 비교견적 연결 리드 카드 */}
         <ConsultationLeadCard
           sessionId={sessionId}
           brandName={reportData.brand?.brand_name || '검토 브랜드'}
           hasFinancialGap={uniqueFlags.some((f) => f.flag_type === 'financial_risk')}
+          hasInteriorAlert={uniqueFlags.some(
+            (f) => f.title.includes('인테리어') || f.title.includes('별도 공사')
+          )}
           existingLeads={reportData.lead_requests ?? []}
         />
 
