@@ -76,6 +76,7 @@ export default function QuestionCard({
   const scrollAreaRef = useRef<HTMLDivElement | null>(null)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const autoAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const wheelCooldownRef = useRef<number>(0)
   const touchStartRef = useRef<{ x: number; y: number; locked: 'h' | 'v' | null; blocked: boolean }>({
     x: 0,
     y: 0,
@@ -133,16 +134,31 @@ export default function QuestionCard({
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && e.target instanceof HTMLInputElement === false) {
-        handleNextClick()
+      const isInput =
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+
+      if (e.key === 'Enter') {
+        if (!isInput || question.answer_type !== 'select') {
+          handleNextClick()
+        }
+        return
       }
-      if (e.key === 'Enter' && question.answer_type !== 'select') {
-        handleNextClick()
+
+      if (!isInput) {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault()
+          handleNextClick()
+        } else if (e.key === 'ArrowLeft' && hasPrevious) {
+          e.preventDefault()
+          handlePrevClick()
+        }
       }
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [handleNextClick, question.answer_type])
+  }, [handleNextClick, handlePrevClick, hasPrevious, question.answer_type])
 
   const handleValueChange = (v: string) => {
     setHasInteracted(true)
@@ -257,6 +273,19 @@ export default function QuestionCard({
     touchStartRef.current.locked = null
   }
 
+  // 맥북 트랙패드 두 손가락 좌우 스와이프 지원
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (Math.abs(e.deltaX) < 38 || Math.abs(e.deltaX) < Math.abs(e.deltaY) * 1.4) return
+    const now = Date.now()
+    if (now - wheelCooldownRef.current < 520) return
+    wheelCooldownRef.current = now
+    if (e.deltaX > 0) {
+      handleNextClick()
+    } else if (e.deltaX < 0 && hasPrevious) {
+      handlePrevClick()
+    }
+  }
+
   const isAnswered =
     localState === 'confirmed' ||
     localState === 'unknown' ||
@@ -283,15 +312,15 @@ export default function QuestionCard({
         />
       )}
 
-      <div className="flex-1 min-h-0 flex items-stretch sm:items-center justify-center px-3.5 py-3 sm:px-6 sm:py-6 overflow-hidden">
-        <div className="relative w-full max-w-2xl h-full sm:h-[min(620px,100%)]">
-          {/* 데스크톱/태블릿 카드뉴스 스타일 좌우 화살표 */}
+      <div className="flex-1 min-h-0 flex items-stretch sm:items-center justify-center px-3.5 py-3 sm:px-8 sm:py-6 overflow-hidden overscroll-x-contain">
+        <div className="relative w-full max-w-2xl h-full sm:h-[min(640px,100%)]">
+          {/* 카드뉴스 스타일 좌우 화살표 (모바일·데스크톱 공통) */}
           {hasPrevious && (
             <button
               type="button"
               onClick={handlePrevClick}
               aria-label="이전 질문"
-              className="hidden sm:flex absolute -left-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-[#1C1F2A]/90 border border-white/15 text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B] items-center justify-center shadow-lg transition-all cursor-pointer"
+              className="flex absolute left-1.5 sm:-left-5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#1C1F2A]/90 border border-white/15 text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B] items-center justify-center shadow-lg transition-all cursor-pointer"
             >
               <ChevronLeft size={18} />
             </button>
@@ -299,14 +328,20 @@ export default function QuestionCard({
           <button
             type="button"
             onClick={handleNextClick}
-            aria-label={hasNext ? '다음 질문' : '완료'}
-            className="hidden sm:flex absolute -right-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-[#1C1F2A]/90 border border-white/15 text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B] items-center justify-center shadow-lg transition-all cursor-pointer"
+            aria-label={hasNext ? '다음 질문' : '진단 완료'}
+            className={cn(
+              'flex absolute right-1.5 sm:-right-5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full items-center justify-center shadow-lg transition-all cursor-pointer border',
+              hasNext
+                ? 'bg-[#1C1F2A]/90 border-white/15 text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B]'
+                : 'bg-[#F59E0B] border-[#F59E0B] text-[#0B0C10] hover:bg-[#FBBF24]'
+            )}
           >
             <ChevronRight size={18} />
           </button>
 
-          {/* 카드뉴스 스타일 고정 규격 풀블리드 배경 카드 (좌우 스와이프 지원) */}
+          {/* 카드뉴스 스타일 고정 규격 풀블리드 배경 카드 (터치 & 트랙패드 좌우 스와이프 지원) */}
           <div
+            onWheel={handleWheel}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
@@ -483,9 +518,20 @@ export default function QuestionCard({
                 )}
               </div>
 
+              {!hasNext && (
+                <button
+                  type="button"
+                  onClick={handleNextClick}
+                  className="mt-3 w-full bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-extrabold py-3 rounded-xl flex items-center justify-center gap-1.5 text-sm transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  점검 완료하고 결과 보기
+                  <ArrowRight size={16} />
+                </button>
+              )}
+
               {/* 하단 슬라이드 페이지네이션 인디케이터 */}
               {progress.total <= 18 && (
-                <div className="flex items-center justify-center gap-1.5 mt-3.5 sm:mt-4" aria-hidden="true">
+                <div className="flex items-center justify-center gap-1.5 mt-3 sm:mt-3.5" aria-hidden="true">
                   {Array.from({ length: progress.total }).map((_, idx) => {
                     const isCurrent = idx + 1 === progress.current
                     return (
@@ -501,46 +547,12 @@ export default function QuestionCard({
                 </div>
               )}
 
-              <p className="sm:hidden text-center text-[11px] text-[#717784] mt-2 pb-0.5 select-none">
-                ← 카드를 좌우로 밀어 넘기세요 →
+              <p className="text-center text-[11px] text-[#717784] mt-2 pb-0.5 select-none">
+                좌우 스와이프 · 화살표 버튼으로 카드를 넘기세요
               </p>
             </div>
           </div>
           </div>
-        </div>
-      </div>
-
-      {/* 하단 액션 바: 모바일에서는 마지막 문항(완료)만 표시, 스와이프/자동넘김 우선 */}
-      <div
-        className={cn(
-          'shrink-0 bg-[#0B0C10]/95 backdrop-blur-md border-t border-white/10 pb-[calc(0.6rem+env(safe-area-inset-bottom,0px))] sm:pb-0',
-          hasNext ? 'hidden sm:block' : 'block'
-        )}
-      >
-        <div className="max-w-2xl mx-auto px-4 py-2.5 sm:px-6 sm:py-3.5 flex gap-2.5 sm:gap-3 items-center">
-          {hasPrevious && (
-            <button
-              type="button"
-              onClick={handlePrevClick}
-              className="hidden sm:inline-flex border border-white/15 text-[#CBD5E1] font-semibold py-3.5 px-5 rounded-xl hover:bg-white/5 transition-all active:scale-[0.98] cursor-pointer text-base"
-            >
-              이전
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={handleNextClick}
-            className={cn(
-              'flex-1 font-bold py-3 sm:py-3.5 rounded-xl transition-all active:scale-[0.98] text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer',
-              isAnswered || !hasNext
-                ? 'bg-[#F59E0B] text-[#0B0C10] hover:bg-[#FBBF24]'
-                : 'bg-[#1D202A] text-[#CBD5E1] border border-white/10 hover:bg-[#252936]'
-            )}
-          >
-            {hasNext ? '다음' : '완료하기'}
-            <ArrowRight size={17} />
-          </button>
-          <span className="hidden md:block text-xs text-[#717784] shrink-0">Enter</span>
         </div>
       </div>
     </div>

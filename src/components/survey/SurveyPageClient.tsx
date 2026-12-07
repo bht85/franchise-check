@@ -150,8 +150,10 @@ export default function SurveyPageClient({
       setSlideDirection('prev')
       setCurrentQ(prev)
       setCurrentQuestion(prev.id)
+    } else {
+      router.push(`/session/${sessionId}?hub=1`)
     }
-  }, [currentQuestion, engine, setCurrentQuestion])
+  }, [currentQuestion, engine, setCurrentQuestion, router, sessionId])
 
   const categoryInfo = stepNumber != null ? CATEGORY_MAP[stepNumber] : null
 
@@ -184,13 +186,14 @@ export default function SurveyPageClient({
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-[#0B0C10]">
       <header className="shrink-0 bg-[#0B0C10]/95 backdrop-blur-md border-b border-white/10 z-30">
         <div className="max-w-2xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
-          <Link
-            href={`/session/${sessionId}`}
-            className="text-sm font-medium text-[#9CA3AF] hover:text-white transition-colors inline-flex items-center gap-1 shrink-0 min-h-[36px] -ml-1 px-1"
+          <button
+            type="button"
+            onClick={() => router.push(`/session/${sessionId}?hub=1`)}
+            className="text-sm font-medium text-[#9CA3AF] hover:text-white transition-colors inline-flex items-center gap-1 shrink-0 min-h-[36px] -ml-1 px-1 cursor-pointer"
           >
             <ArrowLeft size={15} />
             나가기
-          </Link>
+          </button>
           <span className="text-xs sm:text-sm font-bold text-white truncate text-center min-w-0">
             {categoryInfo ? categoryInfo.label : progress.stepLabel}
           </span>

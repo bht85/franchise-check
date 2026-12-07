@@ -148,19 +148,28 @@ export default function QuickCheckClient({
     <div className="h-[100dvh] overflow-hidden bg-[#0B0C10] flex flex-col">
       <header className="shrink-0 z-30 bg-[#0B0C10]/95 backdrop-blur-md border-b border-white/10">
         <div className="max-w-2xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
-          <Link
-            href={`/session/${sessionId}`}
-            className="text-[#9CA3AF] font-medium text-sm hover:text-white transition-colors min-h-[36px] px-1.5 -ml-1.5 inline-flex items-center gap-1 shrink-0"
+          <button
+            type="button"
+            onClick={() => router.push('/dashboard')}
+            className="text-[#9CA3AF] font-medium text-sm hover:text-white transition-colors min-h-[36px] px-1.5 -ml-1.5 inline-flex items-center gap-1 shrink-0 cursor-pointer"
           >
             <ArrowLeft size={15} />
             나가기
-          </Link>
-          <span className="font-bold text-sm text-white truncate max-w-[180px] sm:max-w-[260px]">
+          </button>
+          <span className="font-bold text-sm text-white truncate max-w-[160px] sm:max-w-[240px]">
             {brandName} 빠른 진단
           </span>
-          <span className="text-xs font-bold text-[#F59E0B] tabular-nums shrink-0">
-            {String(progress.current).padStart(2, '0')} / {String(progress.total).padStart(2, '0')}
-          </span>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              href={`/session/${sessionId}?hub=1`}
+              className="text-[11px] font-semibold text-[#9CA3AF] hover:text-[#F59E0B] transition-colors"
+            >
+              전체 항목 보기
+            </Link>
+            <span className="text-xs font-bold text-[#F59E0B] tabular-nums">
+              {String(progress.current).padStart(2, '0')} / {String(progress.total).padStart(2, '0')}
+            </span>
+          </div>
         </div>
         <div className="h-[2px] bg-white/10">
           <div
