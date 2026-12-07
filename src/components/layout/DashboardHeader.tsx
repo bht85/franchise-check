@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Plus, UserCircle, LogOut, X } from 'lucide-react'
+import { Plus, UserCircle, LogOut, X, Layers } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 
@@ -13,12 +13,6 @@ interface DashboardHeaderProps {
   initialLoggedIn?: boolean
   initialAvatarUrl?: string | null
 }
-
-const NAV_ITEMS = [
-  { href: '/dashboard', label: '대시보드' },
-  { href: '/resources', label: '실사 자료실' },
-  { href: '/pricing', label: '요금제' },
-] as const
 
 export default function DashboardHeader({
   sessionCount = 0,
@@ -43,12 +37,19 @@ export default function DashboardHeader({
     })
   }, [supabase, initialLoggedIn])
 
+  const navItems = [
+    ...(isLoggedIn ? [{ href: '/dashboard', label: '대시보드' }] : []),
+    { href: '/tools', label: '무료 계산기' },
+    { href: '/resources', label: '실사 자료실' },
+    { href: '/pricing', label: '요금제' },
+  ]
+
   const handleLogout = async () => {
     await supabase.auth.signOut()
     router.push('/')
   }
 
-  const isLimitReached = sessionCount >= 1
+  const isLimitReached = isLoggedIn && sessionCount >= 1
 
   const handleNewSessionClick = (e: React.MouseEvent) => {
     if (isLimitReached) {
@@ -59,8 +60,8 @@ export default function DashboardHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-40 h-16 bg-[#0B0C10]/90 backdrop-blur-md border-b border-white/10">
-        <div className="max-w-5xl h-full mx-auto px-4 sm:px-6 flex justify-between items-center gap-4">
+      <header className="sticky top-0 z-40 bg-[#0B0C10]/92 backdrop-blur-md border-b border-white/10">
+        <div className="max-w-5xl h-16 mx-auto px-4 sm:px-6 flex justify-between items-center gap-4">
           <div className="flex items-center gap-7 min-w-0">
             <Link href={isLoggedIn ? '/dashboard' : '/'} className="flex items-center gap-2.5 shrink-0">
               <img
@@ -72,7 +73,7 @@ export default function DashboardHeader({
             </Link>
 
             <nav className="hidden md:flex items-center gap-1">
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const active = pathname === item.href
                 return (
                   <Link
@@ -81,7 +82,7 @@ export default function DashboardHeader({
                     className={cn(
                       'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap',
                       active
-                        ? 'text-[#F59E0B] bg-white/8'
+                        ? 'text-[#F59E0B] bg-white/8 font-semibold'
                         : 'text-[#9CA3AF] hover:text-white hover:bg-white/5'
                     )}
                   >
@@ -135,9 +136,30 @@ export default function DashboardHeader({
             )}
           </div>
         </div>
+
+        {/* 모바일 전용 빠른 메뉴 바 */}
+        <nav className="md:hidden border-t border-white/8 px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {navItems.map((item) => {
+            const active = pathname === item.href
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  'px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors',
+                  active
+                    ? 'bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/35'
+                    : 'text-[#9CA3AF] hover:text-white'
+                )}
+              >
+                {item.label}
+              </Link>
+            )
+          })}
+        </nav>
       </header>
 
-      {/* 추가 검증 결제 모달 */}
+      {/* 추가 검증 이용권 모달 */}
       {showPaymentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
           <div className="bg-[#13151C] border border-white/12 rounded-2xl p-6 max-w-sm w-full shadow-2xl max-h-[90dvh] overflow-y-auto relative">
@@ -150,25 +172,32 @@ export default function DashboardHeader({
             </button>
 
             <span className="inline-block text-xs font-bold text-[#F59E0B] bg-[#F59E0B]/12 border border-[#F59E0B]/30 px-2.5 py-1 rounded-full mb-3">
-              추가 검증권
+              추가 브랜드 비교
             </span>
             <h3 className="text-xl font-bold text-white mb-2">새로운 브랜드 검증 추가</h3>
-            <p className="text-sm text-[#9CA3AF] mb-6 leading-relaxed break-keep">
-              무료 검증은 최초 1개 브랜드까지 제공됩니다. 다른 프랜차이즈를 추가로 비교하시려면{' '}
-              <strong className="text-[#F59E0B] font-bold tabular-nums">5,000원</strong>의 추가 검증권이 필요합니다.
+            <p className="text-sm text-[#9CA3AF] mb-5 leading-relaxed break-keep">
+              무료 검증은 최초 1개 브랜드까지 제공됩니다. 단건 추가 또는 AI 서류 스캔까지 포함된{' '}
+              <strong className="text-[#F59E0B]">3브랜드 비교 올인원 패스</strong>를 선택해 보세요.
             </p>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2.5">
               <button
-                onClick={() => router.push('/api/checkout/new-session')}
-                className="w-full py-3.5 bg-[#F59E0B] text-[#0B0C10] font-bold rounded-xl hover:bg-[#FBBF24] transition-all active:scale-[0.98] cursor-pointer"
+                onClick={() => router.push('/api/checkout/new-session?plan=bundle3')}
+                className="w-full py-3.5 bg-[#F59E0B] text-[#0B0C10] font-bold rounded-xl hover:bg-[#FBBF24] transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 text-sm"
               >
-                5,000원 결제하고 추가하기
+                <Layers size={16} />
+                3브랜드 올인원 패스 (12,900원 · 추천)
+              </button>
+              <button
+                onClick={() => router.push('/api/checkout/new-session?plan=single')}
+                className="w-full py-3 bg-[#161820] border border-white/15 text-white font-semibold rounded-xl hover:bg-white/10 transition-colors cursor-pointer text-sm"
+              >
+                1개 브랜드 단건 추가 (5,000원)
               </button>
               <button
                 onClick={() => setShowPaymentModal(false)}
-                className="w-full py-3 bg-white/8 text-[#CBD5E1] font-semibold rounded-xl hover:bg-white/12 transition-colors cursor-pointer"
+                className="w-full py-2.5 text-[#9CA3AF] font-medium rounded-xl hover:text-white transition-colors cursor-pointer text-xs"
               >
-                취소
+                닫기
               </button>
             </div>
           </div>

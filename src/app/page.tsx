@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, Check, X } from 'lucide-react'
+import { ArrowRight, Check, X, Calculator, Hammer, Bike } from 'lucide-react'
 import { HeroEntrance, Reveal } from '@/components/ui/MotionPrimitives'
 
 const COMPARISON_ITEMS = [
@@ -62,9 +62,9 @@ const PRINCIPLES = {
 export default function LandingPage() {
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
-      {/* 단일 라인 고정 헤더 */}
-      <header className="sticky top-0 z-40 h-16 bg-[#0B0C10]/88 backdrop-blur-md border-b border-white/10">
-        <div className="max-w-6xl h-full mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
+      {/* 고정 헤더 + 모바일 빠른 메뉴 */}
+      <header className="sticky top-0 z-40 bg-[#0B0C10]/90 backdrop-blur-md border-b border-white/10">
+        <div className="max-w-6xl h-16 mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
             <img
               src="/logo.jpg"
@@ -75,6 +75,9 @@ export default function LandingPage() {
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#9CA3AF]">
+            <Link href="/tools" className="text-[#F59E0B] font-semibold hover:text-[#FBBF24] transition-colors">
+              무료 계산기
+            </Link>
             <Link href="#capabilities" className="hover:text-white transition-colors">
               핵심 점검
             </Link>
@@ -96,6 +99,28 @@ export default function LandingPage() {
             로그인
           </Link>
         </div>
+
+        {/* 모바일 전용 빠른 접근 바 */}
+        <nav className="md:hidden border-t border-white/8 px-4 py-1.5 flex items-center gap-2 overflow-x-auto">
+          <Link
+            href="/tools"
+            className="px-3 py-1 rounded-full text-xs font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/35 whitespace-nowrap"
+          >
+            무료 손익·창업비 계산기
+          </Link>
+          <Link
+            href="/resources"
+            className="px-3 py-1 rounded-full text-xs font-semibold text-[#9CA3AF] hover:text-white whitespace-nowrap"
+          >
+            실사 자료실
+          </Link>
+          <Link
+            href="/pricing"
+            className="px-3 py-1 rounded-full text-xs font-semibold text-[#9CA3AF] hover:text-white whitespace-nowrap"
+          >
+            요금제
+          </Link>
+        </nav>
       </header>
 
       {/* 히어로 (다미앤 01 스타일 풀블리드 다크 포토 + 키워드 앰버 하이라이트) */}
@@ -156,14 +181,67 @@ export default function LandingPage() {
                   <ArrowRight size={18} />
                 </Link>
                 <Link
-                  href="#how-it-works"
-                  className="inline-flex items-center justify-center whitespace-nowrap bg-[#161820]/85 border border-white/15 text-white px-6 py-3.5 rounded-xl font-semibold text-base hover:bg-white/10 transition-all active:scale-[0.98]"
+                  href="/tools"
+                  className="inline-flex items-center justify-center gap-2 whitespace-nowrap bg-[#161820]/90 border border-[#F59E0B]/40 text-[#F8FAFC] px-6 py-3.5 rounded-xl font-semibold text-base hover:border-[#F59E0B] hover:text-[#F59E0B] transition-all active:scale-[0.98]"
                 >
-                  진행 방식 보기
+                  <Calculator size={17} className="text-[#F59E0B]" />
+                  로그인 없이 실수익 10초 계산
                 </Link>
               </div>
             </HeroEntrance>
           </div>
+        </div>
+
+        {/* 비로그인 무료 실전 도구 쇼케이스 */}
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {[
+            {
+              icon: Calculator,
+              badge: '무료 · 비로그인',
+              title: '프랜차이즈 실수익 · 원금회수 계산기',
+              desc: '본사가 말한 예상 매출에서 원가·월세·인건비를 빼고 남는 실제 순수익과 회수 개월 수 계산',
+            },
+            {
+              icon: Hammer,
+              badge: '무료 · 비로그인',
+              title: '인테리어 · 숨은 별도공사 창업비 계산기',
+              desc: '철거·전기증설·에어컨·간판·부가세까지 합친 실제 오픈 필요 현금 자동 합산',
+            },
+            {
+              icon: Bike,
+              badge: '무료 · 비로그인',
+              title: '배달앱 수수료 · 건당 실마진 계산기',
+              desc: '중개수수료·배달비·쿠폰 제외 주문 1건당 남는 돈과 월 손익분기 주문 수 계산',
+            },
+          ].map((tool) => {
+            const Icon = tool.icon
+            return (
+              <Link
+                key={tool.title}
+                href="/tools"
+                className="group rounded-2xl bg-[#13151C] border border-white/10 hover:border-[#F59E0B]/50 p-5 transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="w-9 h-9 rounded-xl bg-[#F59E0B]/15 text-[#F59E0B] flex items-center justify-center">
+                      <Icon size={18} />
+                    </div>
+                    <span className="text-[11px] font-bold text-[#F59E0B] bg-[#F59E0B]/10 border border-[#F59E0B]/25 px-2.5 py-0.5 rounded-full">
+                      {tool.badge}
+                    </span>
+                  </div>
+                  <h2 className="text-sm sm:text-base font-bold text-white group-hover:text-[#F59E0B] transition-colors mb-1.5 break-keep">
+                    {tool.title}
+                  </h2>
+                  <p className="text-xs text-[#9CA3AF] leading-relaxed break-keep">{tool.desc}</p>
+                </div>
+                <div className="mt-4 pt-3 border-t border-white/8 flex items-center justify-between text-xs font-semibold text-[#CBD5E1] group-hover:text-[#F59E0B]">
+                  <span>10초 만에 계산해보기</span>
+                  <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
+                </div>
+              </Link>
+            )
+          })}
         </div>
       </section>
 

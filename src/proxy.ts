@@ -8,6 +8,8 @@ export async function proxy(request: NextRequest) {
     pathname === '/' ||
     pathname === '/pricing' ||
     pathname === '/resources' ||
+    pathname === '/tools' ||
+    pathname.startsWith('/tools/') ||
     pathname.startsWith('/auth/') ||
     pathname.startsWith('/report/')
 

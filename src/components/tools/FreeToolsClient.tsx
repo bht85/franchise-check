@@ -1,0 +1,860 @@
+'use client'
+
+import { useState, useMemo } from 'react'
+import Link from 'next/link'
+import {
+  Calculator,
+  Hammer,
+  Bike,
+  ArrowRight,
+  Copy,
+  Check,
+  AlertTriangle,
+  RotateCcw,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+type ToolTab = 'bep' | 'startup' | 'delivery'
+
+interface BepPreset {
+  label: string
+  monthlySales: number
+  cogsPct: number
+  rent: number
+  labor: number
+  etcPct: number
+  deliverySharePct: number
+  initialInvest: number
+}
+
+const BEP_PRESETS: BepPreset[] = [
+  {
+    label: '저가커피 (테이크아웃)',
+    monthlySales: 2800,
+    cogsPct: 36,
+    rent: 220,
+    labor: 420,
+    etcPct: 8,
+    deliverySharePct: 20,
+    initialInvest: 7500,
+  },
+  {
+    label: '치킨 · 호프',
+    monthlySales: 3500,
+    cogsPct: 42,
+    rent: 180,
+    labor: 380,
+    etcPct: 9,
+    deliverySharePct: 65,
+    initialInvest: 6800,
+  },
+  {
+    label: '일반 한식 · 분식',
+    monthlySales: 4200,
+    cogsPct: 38,
+    rent: 260,
+    labor: 680,
+    etcPct: 8,
+    deliverySharePct: 30,
+    initialInvest: 9500,
+  },
+  {
+    label: '소형 무인매장',
+    monthlySales: 1100,
+    cogsPct: 48,
+    rent: 130,
+    labor: 40,
+    etcPct: 10,
+    deliverySharePct: 0,
+    initialInvest: 4500,
+  },
+]
+
+interface ExtraWorkItem {
+  key: string
+  label: string
+  defaultCost: number
+  desc: string
+}
+
+const EXTRA_WORK_ITEMS: ExtraWorkItem[] = [
+  { key: 'demolition', label: '철거 및 폐기물 처리', defaultCost: 350, desc: '기존 매장 철거·바닥 정리' },
+  { key: 'electric', label: '전기 증설 · 한전 불입금', defaultCost: 300, desc: '커피머신·튀김기·에어컨 용량 확보' },
+  { key: 'hvac', label: '천장형 냉난방기', defaultCost: 420, desc: '본사 기본 견적에서 가장 자주 제외됨' },
+  { key: 'signage', label: '전면 · 돌출 간판 및 어닝', defaultCost: 450, desc: '건물 규격별 추가 비용 발생' },
+  { key: 'gas_duct', label: '도시가스 배관 · 주방 덕트 · 소방', defaultCost: 380, desc: '배기 입상관 및 완비증명 설비' },
+  { key: 'reserve', label: '초도물류 · 오픈홍보 · 예비운영비', defaultCost: 800, desc: '초기 3개월 버티기용 필수 현금' },
+]
+
+function NumberSliderField({
+  label,
+  value,
+  min,
+  max,
+  step,
+  unit,
+  hint,
+  onChange,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  step: number
+  unit: string
+  hint?: string
+  onChange: (val: number) => void
+}) {
+  return (
+    <div className="bg-[#161820] border border-white/10 rounded-xl p-3.5 sm:p-4">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <label className="text-xs sm:text-sm font-semibold text-[#F8FAFC] break-keep">
+          {label}
+        </label>
+        <div className="flex items-center gap-1 bg-[#0B0C10] border border-white/12 focus-within:border-[#F59E0B] rounded-lg px-2.5 py-1">
+          <input
+            type="number"
+            inputMode="decimal"
+            value={value}
+            onChange={(e) => {
+              const next = Number(e.target.value)
+              onChange(Number.isFinite(next) ? Math.max(0, next) : 0)
+            }}
+            className="w-20 text-right text-sm font-bold text-[#F59E0B] bg-transparent outline-none tabular-nums"
+          />
+          <span className="text-xs text-[#9CA3AF] shrink-0">{unit}</span>
+        </div>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={Math.min(max, Math.max(min, value))}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full accent-[#F59E0B] cursor-pointer h-1.5 bg-white/10 rounded-lg"
+      />
+      {hint && <p className="text-[11px] text-[#717784] mt-1.5 break-keep">{hint}</p>}
+    </div>
+  )
+}
+
+export default function FreeToolsClient() {
+  const [activeTab, setActiveTab] = useState<ToolTab>('bep')
+  const [copied, setCopied] = useState(false)
+
+  // ── 1) 실수익 · 원금회수(BEP) 상태 (단위: 만원, %) ──
+  const [monthlySales, setMonthlySales] = useState(3500)
+  const [cogsPct, setCogsPct] = useState(38)
+  const [rent, setRent] = useState(220)
+  const [labor, setLabor] = useState(450)
+  const [etcPct, setEtcPct] = useState(8)
+  const [deliverySharePct, setDeliverySharePct] = useState(30)
+  const [initialInvest, setInitialInvest] = useState(8500)
+
+  const bepResult = useMemo(() => {
+    const cogsCost = Math.round((monthlySales * cogsPct) / 100)
+    const etcCost = Math.round((monthlySales * etcPct) / 100)
+    // 배달 매출분에는 중개수수료+배달비 체감 20% 추가 비용 반영
+    const deliveryExtraFee = Math.round(((monthlySales * deliverySharePct) / 100) * 0.2)
+    const fixedCost = rent + labor
+    const variableRate = (cogsPct + etcPct + deliverySharePct * 0.2) / 100
+    const netProfit = monthlySales - cogsCost - etcCost - deliveryExtraFee - fixedCost
+    const profitMargin = monthlySales > 0 ? (netProfit / monthlySales) * 100 : 0
+    const contributionRatio = Math.max(0.05, 1 - variableRate)
+    const breakEvenSales = Math.round(fixedCost / contributionRatio)
+    const paybackMonths =
+      netProfit > 0 && initialInvest > 0 ? Number((initialInvest / netProfit).toFixed(1)) : null
+
+    // 매출이 본사 말보다 20% 낮을 때 스트레스 테스트
+    const stressedSales = Math.round(monthlySales * 0.8)
+    const stressedProfit = Math.round(stressedSales * (1 - variableRate) - fixedCost)
+
+    return {
+      cogsCost,
+      etcCost,
+      deliveryExtraFee,
+      fixedCost,
+      netProfit,
+      profitMargin,
+      breakEvenSales,
+      paybackMonths,
+      stressedSales,
+      stressedProfit,
+    }
+  }, [monthlySales, cogsPct, rent, labor, etcPct, deliverySharePct, initialInvest])
+
+  // ── 2) 인테리어 · 숨은 별도공사 총창업비 상태 (단위: 평, 만원) ──
+  const [storePyeong, setStorePyeong] = useState(15)
+  const [interiorPerPyeong, setInteriorPerPyeong] = useState(180)
+  const [hqBaseFees, setHqBaseFees] = useState(1500) // 가맹비+교육비+보증금
+  const [equipmentCost, setEquipmentCost] = useState(2500) // 기기+집기
+  const [propertyCost, setPropertyCost] = useState(3000) // 임대보증금+권리금
+  const [selectedExtras, setSelectedExtras] = useState<string[]>([
+    'demolition',
+    'electric',
+    'hvac',
+    'signage',
+    'reserve',
+  ])
+
+  const startupResult = useMemo(() => {
+    const baseInterior = storePyeong * interiorPerPyeong
+    const hqQuotedTotal = baseInterior + hqBaseFees + equipmentCost
+    const extraSum = EXTRA_WORK_ITEMS.filter((i) => selectedExtras.includes(i.key)).reduce(
+      (acc, cur) => acc + cur.defaultCost,
+      0
+    )
+    // 보증금 제외 과세 항목의 부가세(VAT 10%) 추정
+    const vatEstimate = Math.round((baseInterior + equipmentCost + extraSum * 0.7) * 0.1)
+    const realCashNeeded = hqQuotedTotal + extraSum + propertyCost + vatEstimate
+    return {
+      baseInterior,
+      hqQuotedTotal,
+      extraSum,
+      vatEstimate,
+      realCashNeeded,
+      gapAmount: realCashNeeded - hqQuotedTotal,
+    }
+  }, [storePyeong, interiorPerPyeong, hqBaseFees, equipmentCost, propertyCost, selectedExtras])
+
+  // ── 3) 배달앱 수수료 · 메뉴 건당 실마진 상태 (단위: 원, %, 만원) ──
+  const [menuPrice, setMenuPrice] = useState(22000)
+  const [foodAndPackCost, setFoodAndPackCost] = useState(7500)
+  const [platformFeePct, setPlatformFeePct] = useState(12.8)
+  const [ownerDeliveryFee, setOwnerDeliveryFee] = useState(3200)
+  const [couponAdCost, setCouponAdCost] = useState(1000)
+  const [monthlyFixedForDelivery, setMonthlyFixedForDelivery] = useState(400) // 만원
+
+  const deliveryResult = useMemo(() => {
+    const platformFeeWon = Math.round((menuPrice * platformFeePct) / 100)
+    // 수수료 및 배달대행비 부가세 10% 감안
+    const feeVat = Math.round((platformFeeWon + ownerDeliveryFee) * 0.1)
+    const unitMargin =
+      menuPrice - foodAndPackCost - platformFeeWon - ownerDeliveryFee - couponAdCost - feeVat
+    const unitMarginPct = menuPrice > 0 ? (unitMargin / menuPrice) * 100 : 0
+    const fixedWon = monthlyFixedForDelivery * 10000
+    const monthlyOrdersForBep = unitMargin > 0 ? Math.ceil(fixedWon / unitMargin) : null
+    const dailyOrdersForBep = monthlyOrdersForBep ? Math.ceil(monthlyOrdersForBep / 30) : null
+    return {
+      platformFeeWon,
+      feeVat,
+      unitMargin,
+      unitMarginPct,
+      monthlyOrdersForBep,
+      dailyOrdersForBep,
+    }
+  }, [
+    menuPrice,
+    foodAndPackCost,
+    platformFeePct,
+    ownerDeliveryFee,
+    couponAdCost,
+    monthlyFixedForDelivery,
+  ])
+
+  const handleCopySummary = () => {
+    let text = ''
+    if (activeTab === 'bep') {
+      text = `[가맹검증 실수익·원금회수 계산 결과]\n• 월 예상 매출: ${monthlySales.toLocaleString()}만원\n• 예상 월 실수익: ${bepResult.netProfit.toLocaleString()}만원 (${bepResult.profitMargin.toFixed(1)}%)\n• 손익분기 매출: 월 ${bepResult.breakEvenSales.toLocaleString()}만원\n• 원금 회수 기간: ${bepResult.paybackMonths ? `약 ${bepResult.paybackMonths}개월` : '회수 불가(적자)'}\n• 매출 20% 하락 시 월 수익: ${bepResult.stressedProfit.toLocaleString()}만원\n▶ 내 브랜드 계약 검증: https://www.fc-check.shop/tools`
+    } else if (activeTab === 'startup') {
+      text = `[가맹검증 총창업비 계산 결과 (${storePyeong}평 기준)]\n• 본사 기본 안내 합계: ${startupResult.hqQuotedTotal.toLocaleString()}만원\n• 별도공사 추가분: +${startupResult.extraSum.toLocaleString()}만원\n• 점포 보증금·권리금: +${propertyCost.toLocaleString()}만원\n• 예상 부가세(VAT): +${startupResult.vatEstimate.toLocaleString()}만원\n• 실제 필요 총현금: 약 ${startupResult.realCashNeeded.toLocaleString()}만원\n▶ 무료 계산기: https://www.fc-check.shop/tools`
+    } else {
+      text = `[가맹검증 배달 건당 실마진 결과]\n• 판매가: ${menuPrice.toLocaleString()}원 / 원가·포장: ${foodAndPackCost.toLocaleString()}원\n• 수수료·배달비·할인 합계: ${(menuPrice - foodAndPackCost - deliveryResult.unitMargin).toLocaleString()}원\n• 주문 1건당 실마진: ${deliveryResult.unitMargin.toLocaleString()}원 (${deliveryResult.unitMarginPct.toFixed(1)}%)\n• 월 고정비(${monthlyFixedForDelivery}만원) 충당 최소 주문: ${deliveryResult.dailyOrdersForBep ? `일 ${deliveryResult.dailyOrdersForBep}건 (월 ${deliveryResult.monthlyOrdersForBep?.toLocaleString()}건)` : '역마진 주의'}\n▶ 무료 계산기: https://www.fc-check.shop/tools`
+    }
+    navigator.clipboard.writeText(text)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  const toggleExtra = (key: string) => {
+    setSelectedExtras((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    )
+  }
+
+  return (
+    <div className="space-y-7">
+      {/* 상단 3종 탭 선택기 */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        {[
+          {
+            id: 'bep' as const,
+            num: '01',
+            title: '실수익 · 원금회수 계산기',
+            sub: '월 순수익 & 매출 하락 시뮬레이션',
+            icon: Calculator,
+          },
+          {
+            id: 'startup' as const,
+            num: '02',
+            title: '숨은 별도공사 창업비 계산기',
+            sub: '견적서 외 실제 필요 총현금',
+            icon: Hammer,
+          },
+          {
+            id: 'delivery' as const,
+            num: '03',
+            title: '배달 건당 실마진 계산기',
+            sub: '수수료·배달비 제외 남는 돈',
+            icon: Bike,
+          },
+        ].map((tab) => {
+          const Icon = tab.icon
+          const selected = activeTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                'text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-start gap-3',
+                selected
+                  ? 'bg-[#171A24] border-[#F59E0B] shadow-[0_16px_40px_-20px_rgba(245,158,11,0.3)]'
+                  : 'bg-[#13151C] border-white/10 hover:border-white/25'
+              )}
+            >
+              <div
+                className={cn(
+                  'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5',
+                  selected ? 'bg-[#F59E0B] text-[#0B0C10]' : 'bg-[#161820] text-[#9CA3AF]'
+                )}
+              >
+                <Icon size={18} />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 mb-0.5">
+                  <span className="text-[11px] font-black text-[#F59E0B] tabular-nums">
+                    {tab.num}
+                  </span>
+                  <span className="text-sm font-bold text-white truncate">{tab.title}</span>
+                </div>
+                <p className="text-xs text-[#9CA3AF] truncate">{tab.sub}</p>
+              </div>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* ──────────────────────────────────────────────────────
+          TAB 1: 프랜차이즈 실수익 · 원금회수(BEP) 계산기
+      ────────────────────────────────────────────────────── */}
+      {activeTab === 'bep' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7 bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+              <div>
+                <p className="text-xs font-bold text-[#F59E0B] mb-0.5">업종별 빠른 예시 불러오기</p>
+                <p className="text-xs text-[#9CA3AF]">업종 버튼을 누른 뒤 내 상담 조건에 맞게 조절해 보세요.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const def = BEP_PRESETS[0]
+                  setMonthlySales(3500)
+                  setCogsPct(38)
+                  setRent(220)
+                  setLabor(450)
+                  setEtcPct(def.etcPct)
+                  setDeliverySharePct(30)
+                  setInitialInvest(8500)
+                }}
+                className="text-xs text-[#9CA3AF] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw size={12} /> 초기화
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {BEP_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => {
+                    setMonthlySales(preset.monthlySales)
+                    setCogsPct(preset.cogsPct)
+                    setRent(preset.rent)
+                    setLabor(preset.labor)
+                    setEtcPct(preset.etcPct)
+                    setDeliverySharePct(preset.deliverySharePct)
+                    setInitialInvest(preset.initialInvest)
+                  }}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#161820] border border-white/12 text-[#CBD5E1] hover:border-[#F59E0B]/50 hover:text-[#F59E0B] transition-colors cursor-pointer"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-3 pt-1">
+              <NumberSliderField
+                label="본사가 말한 월 예상 매출"
+                value={monthlySales}
+                min={500}
+                max={12000}
+                step={100}
+                unit="만원"
+                onChange={setMonthlySales}
+              />
+              <NumberSliderField
+                label="원재료 · 본사 물류 원가율"
+                value={cogsPct}
+                min={15}
+                max={65}
+                step={1}
+                unit="%"
+                hint="외식업 평균 35~45% (필수품목 마진 포함 시 상승)"
+                onChange={setCogsPct}
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <NumberSliderField
+                  label="월 임대료 + 관리비"
+                  value={rent}
+                  min={50}
+                  max={1500}
+                  step={10}
+                  unit="만원"
+                  onChange={setRent}
+                />
+                <NumberSliderField
+                  label="월 인건비 합계 (알바·직원)"
+                  value={labor}
+                  min={0}
+                  max={2500}
+                  step={20}
+                  unit="만원"
+                  onChange={setLabor}
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <NumberSliderField
+                  label="배달 매출 비중"
+                  value={deliverySharePct}
+                  min={0}
+                  max={100}
+                  step={5}
+                  unit="%"
+                  hint="배달 매출분에는 수수료·배달비 약 20% 추가 반영"
+                  onChange={setDeliverySharePct}
+                />
+                <NumberSliderField
+                  label="로열티 · 공과금 · 카드수수료율"
+                  value={etcPct}
+                  min={3}
+                  max={20}
+                  step={1}
+                  unit="%"
+                  onChange={setEtcPct}
+                />
+              </div>
+              <NumberSliderField
+                label="회수해야 할 초기 시설 · 가맹 투자금"
+                value={initialInvest}
+                min={1000}
+                max={30000}
+                step={500}
+                unit="만원"
+                hint="나중에 돌려받는 임대 보증금은 제외하고 입력해 주세요"
+                onChange={setInitialInvest}
+              />
+            </div>
+          </div>
+
+          {/* 우측 실시간 결과 패널 */}
+          <div className="lg:col-span-5 bg-[#13151C] border border-[#F59E0B]/35 rounded-2xl p-5 sm:p-6 space-y-5 lg:sticky lg:top-24">
+            <div>
+              <p className="text-xs font-black tracking-wider text-[#F59E0B] uppercase mb-1">
+                ESTIMATED NET PROFIT
+              </p>
+              <p className="text-xs text-[#9CA3AF] mb-3">사장님이 매달 손에 쥐는 예상 순수익 (세전)</p>
+              <div
+                className={cn(
+                  'text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight',
+                  bepResult.netProfit > 0 ? 'text-[#F59E0B]' : 'text-rose-400'
+                )}
+              >
+                {bepResult.netProfit > 0 ? '+' : ''}
+                {bepResult.netProfit.toLocaleString()}
+                <span className="text-lg font-semibold text-[#CBD5E1] ml-1">만원 / 월</span>
+              </div>
+              <p className="text-xs text-[#9CA3AF] mt-1.5 tabular-nums">
+                순수익률 <strong className="text-white">{bepResult.profitMargin.toFixed(1)}%</strong> · 손익분기 매출{' '}
+                <strong className="text-white">월 {bepResult.breakEvenSales.toLocaleString()}만원</strong>
+              </p>
+            </div>
+
+            {/* 원금 회수 기간 박스 */}
+            <div className="bg-[#161820] border border-white/10 rounded-xl p-4">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs text-[#9CA3AF]">초기 투자금({initialInvest.toLocaleString()}만원) 회수 기간</span>
+                <span className="text-base font-extrabold text-white tabular-nums">
+                  {bepResult.paybackMonths ? `약 ${bepResult.paybackMonths}개월` : '회수 불가 (적자)'}
+                </span>
+              </div>
+              {bepResult.paybackMonths && bepResult.paybackMonths > 30 && (
+                <p className="text-xs text-rose-300 mt-2 flex items-start gap-1.5 leading-relaxed break-keep">
+                  <AlertTriangle size={14} className="shrink-0 mt-0.5 text-rose-400" />
+                  최초 계약기간(보통 24~36개월) 안에 투자금 회수가 빠듯하거나 리뉴얼 시기와 겹칠 수 있습니다.
+                </p>
+              )}
+            </div>
+
+            {/* 지출 내역 요약 */}
+            <div className="divide-y divide-white/8 text-xs sm:text-sm tabular-nums border-t border-b border-white/10">
+              <div className="py-2 flex justify-between">
+                <span className="text-[#9CA3AF]">원재료 · 물류비 ({cogsPct}%)</span>
+                <span className="text-white font-semibold">-{bepResult.cogsCost.toLocaleString()}만원</span>
+              </div>
+              <div className="py-2 flex justify-between">
+                <span className="text-[#9CA3AF]">임대료 + 인건비 고정지출</span>
+                <span className="text-white font-semibold">-{bepResult.fixedCost.toLocaleString()}만원</span>
+              </div>
+              <div className="py-2 flex justify-between">
+                <span className="text-[#9CA3AF]">배달앱 수수료 · 배달비 부담</span>
+                <span className="text-white font-semibold">-{bepResult.deliveryExtraFee.toLocaleString()}만원</span>
+              </div>
+              <div className="py-2 flex justify-between">
+                <span className="text-[#9CA3AF]">로열티 · 카드 · 공과금 ({etcPct}%)</span>
+                <span className="text-white font-semibold">-{bepResult.etcCost.toLocaleString()}만원</span>
+              </div>
+            </div>
+
+            {/* 매출 20% 하락 스트레스 테스트 */}
+            <div className="bg-[#0B0C10] border-l-2 border-[#F59E0B] rounded-r-xl p-3.5">
+              <p className="text-xs font-bold text-[#F59E0B] mb-1">
+                현실 점검: 만약 매출이 본사 말보다 20% 적게 나오면?
+              </p>
+              <p className="text-xs text-[#CBD5E1] leading-relaxed break-keep tabular-nums">
+                월 매출이 <strong>{bepResult.stressedSales.toLocaleString()}만원</strong>이 될 경우, 실제 남는 순수익은{' '}
+                <strong className={bepResult.stressedProfit > 0 ? 'text-[#F59E0B]' : 'text-rose-400'}>
+                  월 {bepResult.stressedProfit.toLocaleString()}만원
+                </strong>
+                으로 줄어듭니다.
+              </p>
+            </div>
+
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="w-full py-3 rounded-xl bg-[#161820] hover:bg-white/10 border border-white/12 text-xs sm:text-sm font-semibold text-white flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                {copied ? <Check size={15} className="text-[#F59E0B]" /> : <Copy size={15} />}
+                {copied ? '계산 요약 복사됨 (카톡 붙여넣기 가능)' : '계산 결과 카톡·메모용 복사'}
+              </button>
+
+              <Link
+                href="/session/new"
+                className="w-full py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold text-sm flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
+              >
+                본사 예상 매출이 진짜인지 무료 검증하기
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ──────────────────────────────────────────────────────
+          TAB 2: 인테리어 · 숨은 별도공사 총창업비 계산기
+      ────────────────────────────────────────────────────── */}
+      {activeTab === 'startup' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7 bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <NumberSliderField
+                label="점포 전용 면적"
+                value={storePyeong}
+                min={5}
+                max={60}
+                step={1}
+                unit="평"
+                onChange={setStorePyeong}
+              />
+              <NumberSliderField
+                label="본사 안내 평당 인테리어비"
+                value={interiorPerPyeong}
+                min={80}
+                max={400}
+                step={10}
+                unit="만원"
+                onChange={setInteriorPerPyeong}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <NumberSliderField
+                label="가맹비 + 교육비 + 계약보증금"
+                value={hqBaseFees}
+                min={0}
+                max={6000}
+                step={100}
+                unit="만원"
+                onChange={setHqBaseFees}
+              />
+              <NumberSliderField
+                label="주방기기 · 가구 · 포스/키오스크"
+                value={equipmentCost}
+                min={500}
+                max={10000}
+                step={100}
+                unit="만원"
+                onChange={setEquipmentCost}
+              />
+            </div>
+
+            <NumberSliderField
+              label="상가 임대 보증금 + 바닥 권리금"
+              value={propertyCost}
+              min={0}
+              max={20000}
+              step={500}
+              unit="만원"
+              hint="본사 창업비 홍보물에는 점포 보증금·권리금이 빠져 있는 경우가 대부분입니다"
+              onChange={setPropertyCost}
+            />
+
+            <div className="pt-2">
+              <p className="text-xs font-bold text-[#F59E0B] mb-1">
+                견적서에서 자주 빠지는 별도 공사 체크 (해당 항목 선택)
+              </p>
+              <p className="text-xs text-[#9CA3AF] mb-3">
+                &ldquo;5천만원 창업&rdquo; 홍보 문구에서 제외되기 쉬운 실제 현장 비용들입니다.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {EXTRA_WORK_ITEMS.map((item) => {
+                  const checked = selectedExtras.includes(item.key)
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => toggleExtra(item.key)}
+                      className={cn(
+                        'text-left p-3.5 rounded-xl border transition-all cursor-pointer',
+                        checked
+                          ? 'bg-[#F59E0B]/12 border-[#F59E0B]/60'
+                          : 'bg-[#161820] border-white/10 hover:border-white/25'
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-0.5">
+                        <span className="text-xs font-bold text-white">{item.label}</span>
+                        <span className="text-xs font-extrabold text-[#F59E0B] tabular-nums">
+                          +{item.defaultCost}만
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#9CA3AF] break-keep">{item.desc}</p>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-[#13151C] border border-[#F59E0B]/35 rounded-2xl p-5 sm:p-6 space-y-5 lg:sticky lg:top-24">
+            <div>
+              <p className="text-xs font-black tracking-wider text-[#F59E0B] uppercase mb-1">
+                REAL CASH REQUIRED
+              </p>
+              <p className="text-xs text-[#9CA3AF] mb-3">오픈까지 실제로 준비해야 하는 예상 총현금</p>
+              <div className="text-4xl sm:text-5xl font-extrabold text-[#F59E0B] tabular-nums tracking-tight">
+                {startupResult.realCashNeeded.toLocaleString()}
+                <span className="text-lg font-semibold text-[#CBD5E1] ml-1">만원</span>
+              </div>
+              <p className="text-xs text-rose-300 mt-1.5 tabular-nums break-keep">
+                본사 기본 안내({startupResult.hqQuotedTotal.toLocaleString()}만원)보다{' '}
+                <strong>+{startupResult.gapAmount.toLocaleString()}만원</strong> 더 필요합니다.
+              </p>
+            </div>
+
+            <div className="divide-y divide-white/8 text-xs sm:text-sm tabular-nums border-t border-b border-white/10">
+              <div className="py-2.5 flex justify-between">
+                <span className="text-[#9CA3AF]">본사 기본 견적 합계 ({storePyeong}평 인테리어 포함)</span>
+                <span className="text-white font-semibold">{startupResult.hqQuotedTotal.toLocaleString()}만원</span>
+              </div>
+              <div className="py-2.5 flex justify-between">
+                <span className="text-[#9CA3AF]">선택한 별도 공사 · 초도 운영비</span>
+                <span className="text-[#F59E0B] font-bold">+{startupResult.extraSum.toLocaleString()}만원</span>
+              </div>
+              <div className="py-2.5 flex justify-between">
+                <span className="text-[#9CA3AF]">점포 보증금 · 권리금</span>
+                <span className="text-white font-semibold">+{propertyCost.toLocaleString()}만원</span>
+              </div>
+              <div className="py-2.5 flex justify-between">
+                <span className="text-[#9CA3AF]">예상 부가세(VAT 10% 별도분)</span>
+                <span className="text-rose-300 font-semibold">+{startupResult.vatEstimate.toLocaleString()}만원</span>
+              </div>
+            </div>
+
+            <div className="bg-[#0B0C10] border-l-2 border-[#F59E0B] rounded-r-xl p-3.5 text-xs text-[#CBD5E1] leading-relaxed break-keep">
+              본사 견적서는 대부분 <strong className="text-white">부가세(VAT 10%) 별도</strong> 금액으로 적혀 있습니다. 부가세 환급 전까지는 내 현금으로 먼저 치러야 하므로 자금 계획에 꼭 포함하세요.
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="w-full py-3 rounded-xl bg-[#161820] hover:bg-white/10 border border-white/12 text-xs sm:text-sm font-semibold text-white flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                {copied ? <Check size={15} className="text-[#F59E0B]" /> : <Copy size={15} />}
+                {copied ? '창업비 내역 복사됨' : '창업비 계산 내역 복사'}
+              </button>
+
+              <Link
+                href="/session/new"
+                className="w-full py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold text-sm flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
+              >
+                내 자본금으로 안전한지 계약 검증하기
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ──────────────────────────────────────────────────────
+          TAB 3: 배달앱 수수료 · 건당 실마진 계산기
+      ────────────────────────────────────────────────────── */}
+      {activeTab === 'delivery' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7 bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-3.5">
+            <NumberSliderField
+              label="배달앱 메뉴 판매가 (1건 평균 주문금액)"
+              value={menuPrice}
+              min={8000}
+              max={60000}
+              step={500}
+              unit="원"
+              onChange={setMenuPrice}
+            />
+            <NumberSliderField
+              label="식재료 원가 + 포장용기·일회용품 비용"
+              value={foodAndPackCost}
+              min={1500}
+              max={35000}
+              step={500}
+              unit="원"
+              hint="소스·음료·봉투·젓가락·보온팩 비용까지 모두 포함해 주세요"
+              onChange={setFoodAndPackCost}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <NumberSliderField
+                label="배달앱 중개 + 결제수수료율"
+                value={platformFeePct}
+                min={5}
+                max={22}
+                step={0.2}
+                unit="%"
+                hint="중개수수료(약 7.8~9.8%) + 결제수수료(약 3%)"
+                onChange={setPlatformFeePct}
+              />
+              <NumberSliderField
+                label="점주 부담 배달비 (건당)"
+                value={ownerDeliveryFee}
+                min={0}
+                max={6000}
+                step={100}
+                unit="원"
+                onChange={setOwnerDeliveryFee}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <NumberSliderField
+                label="할인쿠폰 · 광고비 건당 부담액"
+                value={couponAdCost}
+                min={0}
+                max={5000}
+                step={200}
+                unit="원"
+                onChange={setCouponAdCost}
+              />
+              <NumberSliderField
+                label="매장 월 고정비 (월세+인건비+공과금)"
+                value={monthlyFixedForDelivery}
+                min={50}
+                max={2000}
+                step={20}
+                unit="만원"
+                onChange={setMonthlyFixedForDelivery}
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-[#13151C] border border-[#F59E0B]/35 rounded-2xl p-5 sm:p-6 space-y-5 lg:sticky lg:top-24">
+            <div>
+              <p className="text-xs font-black tracking-wider text-[#F59E0B] uppercase mb-1">
+                PROFIT PER ORDER
+              </p>
+              <p className="text-xs text-[#9CA3AF] mb-3">배달 1건 팔았을 때 실제 남는 돈</p>
+              <div
+                className={cn(
+                  'text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight',
+                  deliveryResult.unitMargin > 0 ? 'text-[#F59E0B]' : 'text-rose-400'
+                )}
+              >
+                {deliveryResult.unitMargin.toLocaleString()}
+                <span className="text-lg font-semibold text-[#CBD5E1] ml-1">원 / 건</span>
+              </div>
+              <p className="text-xs text-[#9CA3AF] mt-1.5 tabular-nums">
+                건당 실마진율 <strong className="text-white">{deliveryResult.unitMarginPct.toFixed(1)}%</strong>
+              </p>
+            </div>
+
+            <div className="bg-[#161820] border border-white/10 rounded-xl p-4">
+              <p className="text-xs text-[#9CA3AF] mb-1">
+                월 고정비({monthlyFixedForDelivery.toLocaleString()}만원)를 메꾸기 위한 최소 주문 수
+              </p>
+              <p className="text-lg font-extrabold text-white tabular-nums">
+                {deliveryResult.dailyOrdersForBep
+                  ? `하루 최소 ${deliveryResult.dailyOrdersForBep}건 (월 ${deliveryResult.monthlyOrdersForBep?.toLocaleString()}건)`
+                  : '건당 역마진 상태 (팔수록 손해)'}
+              </p>
+              <p className="text-[11px] text-[#717784] mt-1 break-keep">
+                이 건수를 넘긴 주문부터 사장님 순수익으로 쌓입니다.
+              </p>
+            </div>
+
+            <div className="divide-y divide-white/8 text-xs sm:text-sm tabular-nums border-t border-b border-white/10">
+              <div className="py-2 flex justify-between">
+                <span className="text-[#9CA3AF]">원재료 · 포장비</span>
+                <span className="text-white font-semibold">-{foodAndPackCost.toLocaleString()}원</span>
+              </div>
+              <div className="py-2 flex justify-between">
+                <span className="text-[#9CA3AF]">플랫폼 중개·결제수수료 ({platformFeePct}%)</span>
+                <span className="text-white font-semibold">-{deliveryResult.platformFeeWon.toLocaleString()}원</span>
+              </div>
+              <div className="py-2 flex justify-between">
+                <span className="text-[#9CA3AF]">점주 부담 배달비 + 수수료 부가세</span>
+                <span className="text-white font-semibold">
+                  -{(ownerDeliveryFee + deliveryResult.feeVat).toLocaleString()}원
+                </span>
+              </div>
+              <div className="py-2 flex justify-between">
+                <span className="text-[#9CA3AF]">쿠폰 · 광고비</span>
+                <span className="text-white font-semibold">-{couponAdCost.toLocaleString()}원</span>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="w-full py-3 rounded-xl bg-[#161820] hover:bg-white/10 border border-white/12 text-xs sm:text-sm font-semibold text-white flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                {copied ? <Check size={15} className="text-[#F59E0B]" /> : <Copy size={15} />}
+                {copied ? '배달 마진 요약 복사됨' : '배달 마진 결과 복사'}
+              </button>
+
+              <Link
+                href="/session/new"
+                className="w-full py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold text-sm flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
+              >
+                프랜차이즈 물류 마진·계약조건 점검하기
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
