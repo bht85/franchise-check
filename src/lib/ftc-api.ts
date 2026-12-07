@@ -117,7 +117,7 @@ interface FtcCatalogBundle {
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const FTC_TARGET_YEAR = '2025'
 const STORAGE_BUCKET = 'documents'
-const STORAGE_CACHE_PATH = '_system/ftc_catalog_2025_v4.json'
+const STORAGE_CACHE_PATH = '_system/ftc_catalog_2025_v5.json'
 
 // 한국 소비자들이 자주 검색하는 프랜차이즈 약칭·오타 → 공정위 공식 등록명 매핑
 const KOREAN_BRAND_ALIASES: Record<string, string[]> = {
@@ -232,6 +232,27 @@ function toYearPoint(item: RawFrcsItem, fallbackYear: string): FtcYearPoint {
   }
 }
 
+function hasMeaningfulFrcsPoint(pt: Pick<FtcYearPoint, 'storeCount' | 'monthlyAvgSalesWon' | 'newCount' | 'closureCount' | 'transferCount'>): boolean {
+  return (
+    pt.storeCount > 0 ||
+    pt.monthlyAvgSalesWon > 0 ||
+    pt.newCount > 0 ||
+    pt.closureCount > 0 ||
+    pt.transferCount > 0
+  )
+}
+
+function isNonZeroRawFrcs(item: RawFrcsItem): boolean {
+  return (
+    Number(item.frcsCnt ?? 0) > 0 ||
+    Number(item.avrgSlsAmt ?? 0) > 0 ||
+    Number(item.newFrcsRgsCnt ?? 0) > 0 ||
+    Number(item.ctrtEndCnt ?? 0) > 0 ||
+    Number(item.ctrtCncltnCnt ?? 0) > 0 ||
+    Number(item.nmChgCnt ?? 0) > 0
+  )
+}
+
 function indexFrcsByBrand(items: RawFrcsItem[]): {
   byBoth: Map<string, RawFrcsItem>
   byBrand: Map<string, RawFrcsItem>
@@ -241,9 +262,15 @@ function indexFrcsByBrand(items: RawFrcsItem[]): {
   for (const item of items) {
     const b = normalizeText(decodeHtmlEntities(item.brandNm ?? ''))
     const c = normalizeText(decodeHtmlEntities(item.corpNm ?? ''))
-    if (b) {
-      byBoth.set(`${b}::${c}`, item)
-      if (!byBrand.has(b)) byBrand.set(b, item)
+    if (!b) continue
+    const bothKey = `${b}::${c}`
+    const prevBoth = byBoth.get(bothKey)
+    if (!prevBoth || (!isNonZeroRawFrcs(prevBoth) && isNonZeroRawFrcs(item))) {
+      byBoth.set(bothKey, item)
+    }
+    const prevBrand = byBrand.get(b)
+    if (!prevBrand || (!isNonZeroRawFrcs(prevBrand) && isNonZeroRawFrcs(item))) {
+      byBrand.set(b, item)
     }
   }
   return { byBoth, byBrand }
@@ -472,8 +499,14 @@ async function fetchFreshFtcBundle(): Promise<FtcCatalogBundle> {
 
     const pt2025 = toYearPoint(item, FTC_TARGET_YEAR)
     const history: FtcYearPoint[] = []
-    if (raw2023) history.push(toYearPoint(raw2023, '2023'))
-    if (raw2024) history.push(toYearPoint(raw2024, '2024'))
+    if (raw2023) {
+      const pt2023 = toYearPoint(raw2023, '2023')
+      if (hasMeaningfulFrcsPoint(pt2023)) history.push(pt2023)
+    }
+    if (raw2024) {
+      const pt2024 = toYearPoint(raw2024, '2024')
+      if (hasMeaningfulFrcsPoint(pt2024)) history.push(pt2024)
+    }
     history.push(pt2025)
 
     const annualAvgSalesWon = Math.round(Number(item.avrgSlsAmt ?? 0) * 1000)
