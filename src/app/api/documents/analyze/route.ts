@@ -129,8 +129,6 @@ export async function POST(req: NextRequest) {
       extractions = await extractFromDocument(text, doc.doc_type as DocumentType, openai)
     }
 
-    await supabase.from('document_extractions').delete().eq('document_id', document_id)
-
     const insertData = extractions.map((e) => ({
       document_id,
       field_key: e.field_key,
@@ -140,11 +138,14 @@ export async function POST(req: NextRequest) {
       source_text: e.source_text,
     }))
 
-    const { error: insertError } = await supabase
-      .from('document_extractions')
-      .insert(insertData)
+    if (insertData.length > 0) {
+      await supabase.from('document_extractions').delete().eq('document_id', document_id)
+      const { error: insertError } = await supabase
+        .from('document_extractions')
+        .insert(insertData)
 
-    if (insertError) throw new Error(insertError.message)
+      if (insertError) throw new Error(insertError.message)
+    }
 
     await supabase
       .from('documents')

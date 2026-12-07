@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { QuestionEngine } from '@/lib/question-engine'
-import { useSurveyStore, saveAnswer } from '@/store/surveyStore'
+import { useSurveyStore, saveAnswer, flushPendingAnswerSaves } from '@/store/surveyStore'
 import QuestionCard from '@/components/survey/QuestionCard'
 import type { Question, QuestionAnswer, AnswerState, SourceType } from '@/types'
 
@@ -102,13 +102,15 @@ export default function QuickCheckClient({
         state,
         sourceType,
       })
-        .then((saved) => setAnswer(saved, targetQ.question_key))
+        .then((saved) => {
+          if (saved) setAnswer(saved, targetQ.question_key)
+        })
         .catch((err) => console.error('빠른 진단 답변 저장 실패:', err))
     },
     [currentQ, sessionId, setAnswer]
   )
 
-  const handleNext = useCallback(() => {
+  const handleNext = useCallback(async () => {
     if (!currentQ) return
     engine.updateAnswers(useSurveyStore.getState().answers)
     const next = engine.getNext(currentQ.id)
@@ -117,6 +119,7 @@ export default function QuickCheckClient({
       setCurrentQ(next)
       setCurrentQuestion(next.id)
     } else {
+      await flushPendingAnswerSaves()
       router.replace(`/session/${sessionId}?quick=done`)
     }
   }, [currentQ, engine, setCurrentQuestion, router, sessionId])
@@ -150,7 +153,10 @@ export default function QuickCheckClient({
         <div className="max-w-2xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => router.push('/dashboard')}
+            onClick={async () => {
+              await flushPendingAnswerSaves()
+              router.push('/dashboard')
+            }}
             className="text-[#9CA3AF] font-medium text-sm hover:text-white transition-colors min-h-[36px] px-1.5 -ml-1.5 inline-flex items-center gap-1 shrink-0 cursor-pointer"
           >
             <ArrowLeft size={15} />

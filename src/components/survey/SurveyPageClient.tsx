@@ -2,10 +2,9 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { QuestionEngine } from '@/lib/question-engine'
-import { useSurveyStore, saveAnswer } from '@/store/surveyStore'
+import { useSurveyStore, saveAnswer, flushPendingAnswerSaves } from '@/store/surveyStore'
 import QuestionCard from '@/components/survey/QuestionCard'
 import type { Question, QuestionAnswer, AnswerState, SourceType } from '@/types'
 
@@ -125,7 +124,9 @@ export default function SurveyPageClient({
         state,
         sourceType,
       })
-        .then((saved) => setAnswer(saved, targetQ.question_key))
+        .then((saved) => {
+          if (saved) setAnswer(saved, targetQ.question_key)
+        })
         .catch((err) => console.error('답변 저장 실패:', err))
     },
     [currentQuestion, sessionId, setAnswer]
@@ -141,11 +142,13 @@ export default function SurveyPageClient({
       setCurrentQuestion(next.id)
     } else {
       if (stepNumber != null) {
+        await flushPendingAnswerSaves()
         router.push(`/session/${sessionId}?completed=${stepNumber}`)
         return
       }
       setIsReportLoading(true)
       try {
+        await flushPendingAnswerSaves()
         const res = await fetch('/api/risk/calculate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -207,7 +210,10 @@ export default function SurveyPageClient({
         <div className="max-w-2xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => router.push(`/session/${sessionId}?hub=1`)}
+            onClick={async () => {
+              await flushPendingAnswerSaves()
+              router.push(`/session/${sessionId}?hub=1`)
+            }}
             className="text-sm font-medium text-[#9CA3AF] hover:text-white transition-colors inline-flex items-center gap-1 shrink-0 min-h-[36px] -ml-1 px-1 cursor-pointer"
           >
             <ArrowLeft size={15} />

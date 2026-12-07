@@ -187,13 +187,29 @@ const KOREAN_BRAND_ALIASES: Record<string, string[]> = {
   크린토피아: ['크린토피아'],
 }
 
+interface IndexedFtcRecord {
+  normBrand: string
+  normCore: string
+  normHq: string
+  item: FtcBrandSummary
+}
+
+interface RegionalCacheEntry {
+  directStoreCount: number
+  regionalStores: FtcRegionStoreItem[]
+  expiresAt: number
+}
+
+const REGIONAL_CACHE_MAX_SIZE = 500
+
 const globalForFtc = globalThis as typeof globalThis & {
-  __ftcBundleCache?: { bundle: FtcCatalogBundle; expiresAt: number }
-  __ftcBundleInFlight?: Promise<FtcCatalogBundle>
-  __ftcRegionalCache?: Map<
-    string,
-    { directStoreCount: number; regionalStores: FtcRegionStoreItem[] }
-  >
+  __ftcBundleCache?: {
+    bundle: FtcCatalogBundle
+    indexed: IndexedFtcRecord[]
+    expiresAt: number
+  }
+  __ftcBundleInFlight?: Promise<{ bundle: FtcCatalogBundle; indexed: IndexedFtcRecord[] }>
+  __ftcRegionalCache?: Map<string, RegionalCacheEntry>
 }
 
 function decodeHtmlEntities(value: string): string {
@@ -564,10 +580,25 @@ async function fetchFreshFtcBundle(): Promise<FtcCatalogBundle> {
   return { generatedAt: Date.now(), records, benchmarks }
 }
 
-async function getFtcBundle(): Promise<FtcCatalogBundle> {
+function buildSearchIndex(records: FtcBrandSummary[]): IndexedFtcRecord[] {
+  return records.map((item) => ({
+    normBrand: normalizeText(item.brandName),
+    normCore: normalizeText(stripParentheses(item.brandName)),
+    normHq: normalizeText(item.hqName),
+    item,
+  }))
+}
+
+async function getFtcBundleWithIndex(): Promise<{
+  bundle: FtcCatalogBundle
+  indexed: IndexedFtcRecord[]
+}> {
   const now = Date.now()
   if (globalForFtc.__ftcBundleCache && globalForFtc.__ftcBundleCache.expiresAt > now) {
-    return globalForFtc.__ftcBundleCache.bundle
+    return {
+      bundle: globalForFtc.__ftcBundleCache.bundle,
+      indexed: globalForFtc.__ftcBundleCache.indexed,
+    }
   }
 
   if (globalForFtc.__ftcBundleInFlight) {
@@ -578,23 +609,27 @@ async function getFtcBundle(): Promise<FtcCatalogBundle> {
     // 1) Supabase Storage L2 스냅샷 우선 확인 (콜드 스타트 100ms 이하 응답 & 정부 서버 점검 무중단)
     const snapshot = await readStorageSnapshot()
     if (snapshot && now - snapshot.generatedAt < CACHE_TTL_MS) {
+      const indexed = buildSearchIndex(snapshot.records)
       globalForFtc.__ftcBundleCache = {
         bundle: snapshot,
+        indexed,
         expiresAt: snapshot.generatedAt + CACHE_TTL_MS,
       }
-      return snapshot
+      return { bundle: snapshot, indexed }
     }
 
     // 2) 스냅샷이 없거나 24시간 경과 시 공공데이터포털에서 새로 받아 L2 스냅샷 갱신
     try {
       const fresh = await fetchFreshFtcBundle()
       if (fresh.records.length > 0) {
+        const indexed = buildSearchIndex(fresh.records)
         globalForFtc.__ftcBundleCache = {
           bundle: fresh,
+          indexed,
           expiresAt: now + CACHE_TTL_MS,
         }
         await writeStorageSnapshot(fresh)
-        return fresh
+        return { bundle: fresh, indexed }
       }
     } catch (err) {
       console.error('[FTC API] Fresh fetch failed, falling back to stale snapshot:', err)
@@ -602,14 +637,19 @@ async function getFtcBundle(): Promise<FtcCatalogBundle> {
 
     // 3) 공공데이터포털 장애 시 만료된 스냅샷이라도 반환해 서비스 무중단 유지
     if (snapshot) {
+      const indexed = buildSearchIndex(snapshot.records)
       globalForFtc.__ftcBundleCache = {
         bundle: snapshot,
+        indexed,
         expiresAt: now + 30 * 60 * 1000,
       }
-      return snapshot
+      return { bundle: snapshot, indexed }
     }
 
-    return { generatedAt: now, records: [], benchmarks: {} }
+    return {
+      bundle: { generatedAt: now, records: [], benchmarks: {} },
+      indexed: [],
+    }
   })().finally(() => {
     globalForFtc.__ftcBundleInFlight = undefined
   })
@@ -628,6 +668,12 @@ function attachBenchmark(
   }
 }
 
+const PRECOMPUTED_BRAND_ALIASES: Array<{ normKey: string; normTargets: string[] }> =
+  Object.entries(KOREAN_BRAND_ALIASES).map(([aliasKey, targets]) => ({
+    normKey: normalizeText(aliasKey),
+    normTargets: targets.map(normalizeText),
+  }))
+
 /**
  * 검색어 확장: 약칭("메가커피", "엽떡", "맘터" 등) + 접미사 분리("메가" + "커피") 지원
  */
@@ -641,12 +687,11 @@ function expandQueryCandidates(rawQuery: string): {
   const exactAliases = new Set<string>()
   const partialAliases = new Set<string>()
 
-  for (const [aliasKey, targets] of Object.entries(KOREAN_BRAND_ALIASES)) {
-    const normKey = normalizeText(aliasKey)
+  for (const { normKey, normTargets } of PRECOMPUTED_BRAND_ALIASES) {
     if (normKey === primary) {
-      for (const t of targets) exactAliases.add(normalizeText(t))
+      for (const t of normTargets) exactAliases.add(t)
     } else if (normKey.length >= 3 && primary.includes(normKey)) {
-      for (const t of targets) partialAliases.add(normalizeText(t))
+      for (const t of normTargets) partialAliases.add(t)
     }
   }
 
@@ -680,15 +725,16 @@ export async function searchFtcBrands(
   const { primary, exactAliases, partialAliases, subTokens } = expandQueryCandidates(query)
   if (!primary) return []
 
-  const { records, benchmarks } = await getFtcBundle()
-  if (records.length === 0) return []
+  const {
+    bundle: { benchmarks },
+    indexed,
+  } = await getFtcBundleWithIndex()
+  if (indexed.length === 0) return []
 
   const scored: Array<{ score: number; item: FtcBrandSummary }> = []
 
-  for (const item of records) {
-    const normBrand = normalizeText(item.brandName)
-    const normCore = normalizeText(stripParentheses(item.brandName))
-    const normHq = normalizeText(item.hqName)
+  for (const entry of indexed) {
+    const { normBrand, normCore, normHq, item } = entry
 
     let matchScore = 0
 
@@ -738,11 +784,21 @@ export async function fetchFtcRegionalStores(brandMnno?: string): Promise<{
   regionalStores: FtcRegionStoreItem[]
 }> {
   if (!brandMnno) return { directStoreCount: null, regionalStores: [] }
+  const now = Date.now()
   if (!globalForFtc.__ftcRegionalCache) {
     globalForFtc.__ftcRegionalCache = new Map()
   }
-  const cached = globalForFtc.__ftcRegionalCache.get(brandMnno)
-  if (cached !== undefined) return cached
+  const cache = globalForFtc.__ftcRegionalCache
+  const cached = cache.get(brandMnno)
+  if (cached !== undefined) {
+    if (cached.expiresAt > now) {
+      return {
+        directStoreCount: cached.directStoreCount,
+        regionalStores: cached.regionalStores,
+      }
+    }
+    cache.delete(brandMnno)
+  }
 
   const encodedKey = getEncodedServiceKey()
   if (!encodedKey) return { directStoreCount: null, regionalStores: [] }
@@ -783,7 +839,11 @@ export async function fetchFtcRegionalStores(brandMnno?: string): Promise<{
       : regionalStores.reduce((sum, r) => sum + r.directCount, 0)
 
     const result = { directStoreCount, regionalStores }
-    globalForFtc.__ftcRegionalCache.set(brandMnno, result)
+    if (cache.size >= REGIONAL_CACHE_MAX_SIZE) {
+      const oldestKey = cache.keys().next().value
+      if (oldestKey) cache.delete(oldestKey)
+    }
+    cache.set(brandMnno, { ...result, expiresAt: now + CACHE_TTL_MS })
     return result
   } catch {
     return { directStoreCount: null, regionalStores: [] }
@@ -804,33 +864,30 @@ export async function findFtcBrandRecord(
   const targetHq = hqName ? normalizeText(hqName) : ''
   if (!targetBrand) return null
 
-  const { records, benchmarks } = await getFtcBundle()
-  if (records.length === 0) return null
+  const {
+    bundle: { benchmarks },
+    indexed,
+  } = await getFtcBundleWithIndex()
+  if (indexed.length === 0) return null
 
   let matched: FtcBrandSummary | null = null
 
   if (targetHq) {
-    const exactBoth = records.find((item) => {
-      const b = normalizeText(item.brandName)
-      const c = normalizeText(stripParentheses(item.brandName))
-      const h = normalizeText(item.hqName)
-      return (
-        (b === targetBrand || c === targetCore) &&
-        (h === targetHq || h.includes(targetHq) || targetHq.includes(h))
-      )
-    })
-    if (exactBoth) matched = attachBenchmark(exactBoth, benchmarks)
+    const exactBoth = indexed.find(
+      ({ normBrand, normCore, normHq }) =>
+        (normBrand === targetBrand || normCore === targetCore) &&
+        (normHq === targetHq || normHq.includes(targetHq) || targetHq.includes(normHq))
+    )
+    if (exactBoth) matched = attachBenchmark(exactBoth.item, benchmarks)
   }
 
   if (!matched) {
-    const exactMatches = records
-      .filter((item) => {
-        const b = normalizeText(item.brandName)
-        const c = normalizeText(stripParentheses(item.brandName))
-        return b === targetBrand || c === targetCore
-      })
-      .sort((a, b) => b.storeCount - a.storeCount)
-    if (exactMatches[0]) matched = attachBenchmark(exactMatches[0], benchmarks)
+    const exactMatches = indexed
+      .filter(
+        ({ normBrand, normCore }) => normBrand === targetBrand || normCore === targetCore
+      )
+      .sort((a, b) => b.item.storeCount - a.item.storeCount)
+    if (exactMatches[0]) matched = attachBenchmark(exactMatches[0].item, benchmarks)
   }
 
   if (!matched) {

@@ -56,7 +56,12 @@ export async function POST(req: NextRequest) {
       data: { user },
     },
     body,
-  ] = await Promise.all([supabase.auth.getUser(), req.json().catch(() => null)])
+    activeQuestions,
+  ] = await Promise.all([
+    supabase.auth.getUser(),
+    req.json().catch(() => null),
+    getCachedActiveQuestions(),
+  ])
   if (!user) return new Response('Unauthorized', { status: 401 })
 
   const rl = checkRateLimit(`answers:${user.id}`, 120, 60_000)
@@ -96,50 +101,62 @@ export async function POST(req: NextRequest) {
   const safeSource: SourceType | null =
     source_type && ALLOWED_SOURCES.has(source_type) ? source_type : null
 
-  // 세션 소유권 확인 후 답변 저장 (RLS도 user_id 검증을 이중 보장)
-  const { data: session } = await supabase
-    .from('brand_sessions')
-    .select('id')
-    .eq('id', session_id)
-    .eq('user_id', user.id)
-    .single()
-
-  if (!session) return NextResponse.json({ error: '세션 없음' }, { status: 404 })
-
-  const { data: answer, error } = await supabase
-    .from('question_answers')
-    .upsert(
-      {
-        session_id,
-        question_id,
-        answer_value: typeof answer_value === 'string' ? answer_value.slice(0, 500) : answer_value,
-        answer_state,
-        source_type: safeSource,
-      },
-      { onConflict: 'session_id, question_id' }
-    )
-    .select()
-    .single()
-
-  if (error) {
-    return NextResponse.json({ error: '답변 저장 중 오류가 발생했습니다.' }, { status: 500 })
-  }
-
-  // 전체 활성 질문 수(캐시) + 답변된 수 병렬 계산 후 진행률 갱신
-  const [activeQuestions, answeredResult] = await Promise.all([
-    getCachedActiveQuestions(),
+  // 1단계 병렬 조회: 세션 소유권·현재 진행률 확인 + 기존 응답 완료 문항 ID 목록 조회
+  const [{ data: session }, existingAnsweredResult] = await Promise.all([
+    supabase
+      .from('brand_sessions')
+      .select('id, completion_pct')
+      .eq('id', session_id)
+      .eq('user_id', user.id)
+      .single(),
     supabase
       .from('question_answers')
-      .select('id', { count: 'exact', head: true })
+      .select('question_id')
       .eq('session_id', session_id)
       .neq('answer_state', 'not_checked'),
   ])
 
-  const totalQuestions = activeQuestions.length
-  if (totalQuestions > 0) {
-    const pct = Math.min(100, Math.round(((answeredResult.count || 0) / totalQuestions) * 100))
-    await supabase.from('brand_sessions').update({ completion_pct: pct }).eq('id', session_id)
+  if (!session) return NextResponse.json({ error: '세션 없음' }, { status: 404 })
+
+  const answeredSet = new Set(
+    (existingAnsweredResult.data ?? []).map((row) => String(row.question_id))
+  )
+  if (answer_state !== 'not_checked') {
+    answeredSet.add(String(question_id))
+  } else {
+    answeredSet.delete(String(question_id))
   }
 
-  return NextResponse.json({ answer })
+  const totalQuestions = activeQuestions.length
+  const nextPct =
+    totalQuestions > 0
+      ? Math.min(100, Math.round((answeredSet.size / totalQuestions) * 100))
+      : session.completion_pct
+
+  // 2단계 병렬 쓰기: 답변 upsert + (진행률이 실제로 바뀐 경우에만) 세션 진행률 갱신
+  const [upsertRes] = await Promise.all([
+    supabase
+      .from('question_answers')
+      .upsert(
+        {
+          session_id,
+          question_id,
+          answer_value: typeof answer_value === 'string' ? answer_value.slice(0, 500) : answer_value,
+          answer_state,
+          source_type: safeSource,
+        },
+        { onConflict: 'session_id, question_id' }
+      )
+      .select()
+      .single(),
+    nextPct !== session.completion_pct
+      ? supabase.from('brand_sessions').update({ completion_pct: nextPct }).eq('id', session_id)
+      : Promise.resolve(null),
+  ])
+
+  if (upsertRes.error) {
+    return NextResponse.json({ error: '답변 저장 중 오류가 발생했습니다.' }, { status: 500 })
+  }
+
+  return NextResponse.json({ answer: upsertRes.data, completion_pct: nextPct })
 }

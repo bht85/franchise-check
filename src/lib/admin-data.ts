@@ -100,7 +100,6 @@ export async function loadAdminSnapshot(): Promise<AdminDashboardSnapshot> {
     authRes,
     profilesRes,
     sessionsRes,
-    reportsRes,
     keyQuestionsRes,
     totalCountRes,
     todayCountRes,
@@ -115,11 +114,6 @@ export async function loadAdminSnapshot(): Promise<AdminDashboardSnapshot> {
       )
       .order('created_at', { ascending: false })
       .limit(1000),
-    adminDb
-      .from('reports')
-      .select('session_id, report_data')
-      .order('created_at', { ascending: false })
-      .limit(300),
     adminDb
       .from('questions')
       .select('id, question_key')
@@ -174,8 +168,8 @@ export async function loadAdminSnapshot(): Promise<AdminDashboardSnapshot> {
     // 최초 상태 무시
   }
 
-  const legacyLeads: ConsultationLead[] = (reportsRes.data ?? [])
-    .flatMap((r) => ((r.report_data as ReportData | null)?.lead_requests ?? []))
+  const legacyLeads: ConsultationLead[] = (sessionsRes.data ?? [])
+    .flatMap((s) => extractReportData(s.reports as ReportRel)?.lead_requests ?? [])
     .filter((l) => Boolean(l.contact_phone))
 
   const mergedLeadMap = new Map<string, ConsultationLead>()
@@ -185,6 +179,7 @@ export async function loadAdminSnapshot(): Promise<AdminDashboardSnapshot> {
   const allLeads = Array.from(mergedLeadMap.values()).sort(
     (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   )
+  const leadsById = new Map<string, ConsultationLead>(allLeads.map((l) => [l.id, l]))
 
   const profileMap = new Map<string, Record<string, unknown>>()
   for (const p of profilesRes.data ?? []) {
@@ -268,7 +263,7 @@ export async function loadAdminSnapshot(): Promise<AdminDashboardSnapshot> {
           fallbackLocation = String((brandRow as { expected_location?: string }).expected_location)
         }
         for (const marker of rd?.lead_requests ?? []) {
-          const matchedPrivate = allLeads.find((l) => l.id === marker.id)
+          const matchedPrivate = leadsById.get(marker.id)
           if (matchedPrivate) {
             userLeadTypes.add(matchedPrivate.lead_type)
             if (!userLeadPhone && matchedPrivate.contact_phone) {

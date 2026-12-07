@@ -125,6 +125,8 @@ export async function POST(req: NextRequest) {
     .single()
 
   if (dbError) {
+    // DB insert 실패 시 이미 올라간 Storage 고아 파일 즉시 롤백 정리
+    await supabase.storage.from('documents').remove([filePath]).catch(() => null)
     return NextResponse.json({ error: '문서 기록 저장 중 오류가 발생했습니다.' }, { status: 500 })
   }
 

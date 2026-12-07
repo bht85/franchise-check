@@ -21,5 +21,12 @@ export async function GET(req: NextRequest) {
   }
 
   const brands = await searchFtcBrands(q, limit)
-  return NextResponse.json({ brands })
+  return NextResponse.json(
+    { brands },
+    {
+      headers: {
+        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600',
+      },
+    }
+  )
 }

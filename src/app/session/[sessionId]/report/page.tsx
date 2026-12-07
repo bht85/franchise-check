@@ -115,7 +115,9 @@ export default async function ReportPage({ params }: Props) {
 
   const reportData = report.report_data as ReportData
   const resolvedFtc =
-    reportData.ftc_summary?.industryBenchmark !== undefined
+    reportData.ftc_summary?.industryBenchmark !== undefined &&
+    reportData.ftc_summary?.history !== undefined &&
+    reportData.ftc_summary?.regionalStores !== undefined
       ? reportData.ftc_summary
       : reportData.brand?.brand_name
       ? await findFtcBrandRecord(reportData.brand.brand_name, reportData.brand.hq_name).catch(

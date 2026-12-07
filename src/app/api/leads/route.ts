@@ -11,6 +11,25 @@ import type { ConsultationLead, LeadSourceChannel, LeadType, ReportData } from '
 
 const PRIVATE_LEADS_PATH = '_system/consultation_leads_v1.json'
 const CONSENT_VERSION = '2026-12-v2'
+
+const globalForLeads = globalThis as typeof globalThis & {
+  __leadsWriteChain?: Promise<void>
+}
+
+async function withLeadsWriteLock<T>(fn: () => Promise<T>): Promise<T> {
+  const prev = globalForLeads.__leadsWriteChain ?? Promise.resolve()
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  globalForLeads.__leadsWriteChain = prev.then(() => gate, () => gate)
+  await prev
+  try {
+    return await fn()
+  } finally {
+    release()
+  }
+}
 const ALLOWED_LEAD_TYPES = new Set<LeadType>([
   'legal_review',
   'policy_loan',
@@ -157,98 +176,108 @@ export async function POST(req: NextRequest) {
     ownCapitalMan = Math.round(ownCapWon / 10000)
   }
 
-  // 비공개 Storage 내 리드 파일 조회 + 최근 7일 동일 전화번호·유형 중복 차단 (유효 DB 품질 유지)
+  // 비공개 Storage 내 리드 파일 Read-Modify-Write 직렬화 (동시 요청 시 덮어쓰기 경합 차단)
   const admin = createSupabaseAdminClient()
-  let existingPrivateLeads: ConsultationLead[] = []
-  try {
-    const { data: blob } = await admin.storage.from('documents').download(PRIVATE_LEADS_PATH)
-    if (blob) {
-      const parsed = JSON.parse(await blob.text()) as { leads?: ConsultationLead[] }
-      if (Array.isArray(parsed.leads)) existingPrivateLeads = parsed.leads
+  return withLeadsWriteLock(async () => {
+    let existingPrivateLeads: ConsultationLead[] = []
+    try {
+      const { data: blob } = await admin.storage.from('documents').download(PRIVATE_LEADS_PATH)
+      if (blob) {
+        const parsed = JSON.parse(await blob.text()) as { leads?: ConsultationLead[] }
+        if (Array.isArray(parsed.leads)) existingPrivateLeads = parsed.leads
+      }
+    } catch {
+      // 최초 파일 생성
     }
-  } catch {
-    // 최초 파일 생성
-  }
 
-  const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000
-  const isDuplicateRecent = existingPrivateLeads.some(
-    (l) =>
-      l.contact_phone === contactPhone &&
-      l.lead_type === leadType &&
-      new Date(l.created_at).getTime() >= sevenDaysAgo
-  )
-
-  if (isDuplicateRecent) {
-    return NextResponse.json(
-      { error: '이미 동일한 분야로 최근 접수된 내역이 있습니다.' },
-      { status: 409 }
-    )
-  }
-
-  const nowIso = new Date().toISOString()
-  const newLead: ConsultationLead = {
-    id: nanoid(10),
-    lead_type: leadType,
-    source_channel: sourceChannel,
-    contact_name: contactName,
-    contact_phone: contactPhone,
-    target_region: targetRegion || undefined,
-    open_timeline: openTimeline || undefined,
-    own_capital_man: ownCapitalMan,
-    note: note || undefined,
-    brand_name: brandName,
-    readiness_score: readinessScore,
-    consent_version: CONSENT_VERSION,
-    consent_given_at: nowIso,
-    created_at: nowIso,
-  }
-
-  const nextPrivateLeads = [...existingPrivateLeads, newLead]
-  const { error: storageErr } = await admin.storage
-    .from('documents')
-    .upload(
-      PRIVATE_LEADS_PATH,
-      Buffer.from(JSON.stringify({ leads: nextPrivateLeads }), 'utf-8'),
-      { contentType: 'application/json', upsert: true }
+    const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000
+    const isDuplicateRecent = existingPrivateLeads.some(
+      (l) =>
+        l.contact_phone === contactPhone &&
+        l.lead_type === leadType &&
+        new Date(l.created_at).getTime() >= sevenDaysAgo
     )
 
-  if (storageErr) {
-    return NextResponse.json({ error: '신청 저장 중 오류가 발생했습니다.' }, { status: 500 })
-  }
+    if (isDuplicateRecent) {
+      return NextResponse.json(
+        { error: '이미 동일한 분야로 최근 접수된 내역이 있습니다.' },
+        { status: 409 }
+      )
+    }
 
-  const redactedMarker: ConsultationLead = {
-    id: newLead.id,
-    lead_type: leadType,
-    source_channel: sourceChannel,
-    contact_name: '신청완료',
-    contact_phone: '',
-    brand_name: brandName,
-    readiness_score: readinessScore,
-    created_at: nowIso,
-  }
+    const nowIso = new Date().toISOString()
+    const newLead: ConsultationLead = {
+      id: nanoid(10),
+      lead_type: leadType,
+      source_channel: sourceChannel,
+      contact_name: contactName,
+      contact_phone: contactPhone,
+      target_region: targetRegion || undefined,
+      open_timeline: openTimeline || undefined,
+      own_capital_man: ownCapitalMan,
+      note: note || undefined,
+      brand_name: brandName,
+      readiness_score: readinessScore,
+      consent_version: CONSENT_VERSION,
+      consent_given_at: nowIso,
+      created_at: nowIso,
+    }
 
-  if (verifiedReportId && verifiedReportData) {
-    const prevMarkers = (verifiedReportData.lead_requests ?? []).map((l) => ({
-      ...l,
+    const nextPrivateLeads = [...existingPrivateLeads, newLead]
+    const { error: storageErr } = await admin.storage
+      .from('documents')
+      .upload(
+        PRIVATE_LEADS_PATH,
+        Buffer.from(JSON.stringify({ leads: nextPrivateLeads }), 'utf-8'),
+        { contentType: 'application/json', upsert: true }
+      )
+
+    if (storageErr) {
+      return NextResponse.json({ error: '신청 저장 중 오류가 발생했습니다.' }, { status: 500 })
+    }
+
+    const redactedMarker: ConsultationLead = {
+      id: newLead.id,
+      lead_type: leadType,
+      source_channel: sourceChannel,
       contact_name: '신청완료',
       contact_phone: '',
-      note: undefined,
-    }))
-
-    const updatedReportData: ReportData = {
-      ...verifiedReportData,
-      lead_requests: [...prevMarkers, redactedMarker],
+      brand_name: brandName,
+      readiness_score: readinessScore,
+      created_at: nowIso,
     }
 
-    const { error: updateErr } = await admin
-      .from('reports')
-      .update({ report_data: updatedReportData })
-      .eq('id', verifiedReportId)
+    if (verifiedReportId && verifiedReportData) {
+      const { data: latestReport } = await admin
+        .from('reports')
+        .select('report_data')
+        .eq('id', verifiedReportId)
+        .maybeSingle()
+      const baseReportData =
+        (latestReport?.report_data as ReportData | null) ?? verifiedReportData
 
-    if (updateErr) {
-      return NextResponse.json({ error: '상태 업데이트 중 오류가 발생했습니다.' }, { status: 500 })
+      const prevMarkers = (baseReportData.lead_requests ?? []).map((l) => ({
+        ...l,
+        contact_name: '신청완료',
+        contact_phone: '',
+        note: undefined,
+      }))
+
+      const updatedReportData: ReportData = {
+        ...baseReportData,
+        lead_requests: [...prevMarkers, redactedMarker],
+      }
+
+      const { error: updateErr } = await admin
+        .from('reports')
+        .update({ report_data: updatedReportData })
+        .eq('id', verifiedReportId)
+
+      if (updateErr) {
+        return NextResponse.json({ error: '상태 업데이트 중 오류가 발생했습니다.' }, { status: 500 })
+      }
     }
-  }
 
-  return NextResponse.json({ success: true, lead: redactedMarker }, { status: 201 })
+    return NextResponse.json({ success: true, lead: redactedMarker }, { status: 201 })
+  })
 }

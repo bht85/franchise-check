@@ -81,9 +81,17 @@ export const useSurveyStore = create<SurveyState>()(
           const nextByKey: Record<string, QuestionAnswer> = isSameSession ? { ...state.answersByKey } : {}
 
           for (const a of answers) {
-            nextAnswers[a.question_id] = a
+            const localPrev = nextAnswers[a.question_id]
+            const keepLocal =
+              isSameSession &&
+              localPrev &&
+              localPrev.updated_at &&
+              a.updated_at &&
+              new Date(localPrev.updated_at).getTime() > new Date(a.updated_at).getTime()
+            const chosen = keepLocal ? localPrev : a
+            nextAnswers[a.question_id] = chosen
             const key = questionKeyMap[a.question_id]
-            if (key) nextByKey[key] = a
+            if (key) nextByKey[key] = chosen
           }
 
           return {
@@ -118,6 +126,19 @@ export const useSurveyStore = create<SurveyState>()(
   )
 )
 
+const questionSaveSeq = new Map<string, number>()
+const inFlightAnswerSaves = new Set<Promise<unknown>>()
+
+/**
+ * 페이지 이탈·리포트 생성 직전 진행 중인 비동기 답변 저장 요청이 DB에 모두 커밋되도록 대기
+ */
+export async function flushPendingAnswerSaves(timeoutMs = 3500): Promise<void> {
+  if (inFlightAnswerSaves.size === 0) return
+  const pending = Promise.allSettled(Array.from(inFlightAnswerSaves)).then(() => undefined)
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, timeoutMs))
+  await Promise.race([pending, timeout])
+}
+
 export async function saveAnswer(params: {
   sessionId: string
   questionId: string
@@ -125,19 +146,36 @@ export async function saveAnswer(params: {
   value: unknown
   state: AnswerState
   sourceType?: SourceType
-}) {
-  const res = await fetch('/api/answers', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      session_id: params.sessionId,
-      question_id: params.questionId,
-      answer_value: params.value,
-      answer_state: params.state,
-      source_type: params.sourceType ?? null,
-    }),
-  })
-  if (!res.ok) throw new Error('답변 저장 실패')
-  const data = await res.json()
-  return data.answer as QuestionAnswer
+}): Promise<QuestionAnswer | null> {
+  const seqKey = `${params.sessionId}:${params.questionId}`
+  const mySeq = (questionSaveSeq.get(seqKey) ?? 0) + 1
+  questionSaveSeq.set(seqKey, mySeq)
+
+  const task = (async () => {
+    const res = await fetch('/api/answers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        session_id: params.sessionId,
+        question_id: params.questionId,
+        answer_value: params.value,
+        answer_state: params.state,
+        source_type: params.sourceType ?? null,
+      }),
+    })
+    if (!res.ok) throw new Error('답변 저장 실패')
+    const data = await res.json()
+    // 동일 문항에서 더 최신 클릭이 이미 발생한 경우 느린 이전 응답으로 덮어쓰지 않음
+    if (questionSaveSeq.get(seqKey) !== mySeq) {
+      return null
+    }
+    return data.answer as QuestionAnswer
+  })()
+
+  inFlightAnswerSaves.add(task)
+  try {
+    return await task
+  } finally {
+    inFlightAnswerSaves.delete(task)
+  }
 }

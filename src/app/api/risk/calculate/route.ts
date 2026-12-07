@@ -203,6 +203,7 @@ export async function POST(req: NextRequest) {
       negotiation_message: output.negotiationMessage,
       reanalysis_count: nextReanalysisCount,
       premium_started_at: premiumStartedAt,
+      lead_requests: prevReportData?.lead_requests,
       ftc_summary: ftcSummary
         ? {
             year: ftcSummary.year,
@@ -240,25 +241,19 @@ export async function POST(req: NextRequest) {
       generated_at: nowIso,
     }
 
-    const saveRes = existingReport
-      ? await supabase
-          .from('reports')
-          .update({
-            report_data: reportData,
-            verdict: output.verdict,
-          })
-          .eq('id', existingReport.id)
-          .select()
-          .single()
-      : await supabase
-          .from('reports')
-          .insert({
-            session_id,
-            report_data: reportData,
-            verdict: output.verdict,
-          })
-          .select()
-          .single()
+    // session_id UNIQUE 제약 기반 원자적 upsert (동시 요청 시 duplicate key 500 방지)
+    const saveRes = await supabase
+      .from('reports')
+      .upsert(
+        {
+          session_id,
+          report_data: reportData,
+          verdict: output.verdict,
+        },
+        { onConflict: 'session_id' }
+      )
+      .select()
+      .single()
 
     if (saveRes.error || !saveRes.data) {
       console.error('Report save error:', saveRes.error || 'No report returned')
@@ -268,8 +263,16 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const newStatus = session.completion_pct >= 100 ? 'completed' : 'in_progress'
-    await supabase.from('brand_sessions').update({ status: newStatus }).eq('id', session_id)
+    const answeredCount = aList.filter((a) => a.answer_state !== 'not_checked').length
+    const latestPct =
+      qList.length > 0 ? Math.min(100, Math.round((answeredCount / qList.length) * 100)) : 0
+    const newStatus = latestPct >= 100 ? 'completed' : 'in_progress'
+    if (session.status !== newStatus || session.completion_pct !== latestPct) {
+      await supabase
+        .from('brand_sessions')
+        .update({ status: newStatus, completion_pct: latestPct })
+        .eq('id', session_id)
+    }
 
     return NextResponse.json({ report: saveRes.data, share_token: saveRes.data.share_token })
   } catch (err) {

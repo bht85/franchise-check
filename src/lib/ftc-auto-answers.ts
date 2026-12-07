@@ -95,27 +95,13 @@ export async function syncFtcOfficialAnswersForSession(params: {
   const candidates = buildFtcOfficialAnswerRows(ftc, allQuestions)
   if (candidates.length === 0) return existingAnswers
 
-  const PURE_STAT_KEYS = new Set([
-    'disclosure_avg_sales',
-    'sales_calculation_period',
-    'sales_store_count',
-    'direct_store_exists',
-    'total_store_count',
-    'new_stores_last_year',
-    'closed_stores_last_year',
-  ])
-
   const existingByQId = new Map(existingAnswers.map((a) => [a.question_id, a]))
   const toUpsert: FtcPrefillRow[] = []
 
   for (const row of candidates) {
     const prev = existingByQId.get(row.question_id)
-    const isPureStat = PURE_STAT_KEYS.has(row.question_key)
-    if (
-      !prev ||
-      prev.answer_state !== 'confirmed' ||
-      (isPureStat && prev.source_type !== 'disclosure_doc')
-    ) {
+    // 사용자가 이미 직접 확인·수정한 답변(confirmed / unknown)은 조회 시 절대 덮어쓰지 않음
+    if (!prev || prev.answer_state === 'not_checked') {
       toUpsert.push(row)
     }
   }
