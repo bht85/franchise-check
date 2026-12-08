@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Sparkles, Lightbulb, SlidersHorizontal, RotateCcw, X, ArrowRight } from 'lucide-react'
+import { useLoginHref } from '@/lib/use-login-href'
 
 interface PersonalizationNoticeProps {
   mode: 'area' | 'grants' | 'tools' | 'compare'
@@ -65,6 +66,7 @@ export default function PersonalizationNotice({
   hideProfileLink = false,
 }: PersonalizationNoticeProps) {
   const [dismissed, setDismissed] = useState(false)
+  const loginHref = useLoginHref(loginRedirectPath)
 
   if (isPersonalizedActive) {
     return (
@@ -134,11 +136,7 @@ export default function PersonalizationNotice({
       <div className="flex items-center gap-2 shrink-0">
         {showCtaButton && (
           <Link
-            href={
-              isLoggedIn
-                ? copy.ctaHref
-                : `/login?redirect_to=${encodeURIComponent(loginRedirectPath)}`
-            }
+            href={isLoggedIn ? copy.ctaHref : loginHref}
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] text-[11px] font-extrabold transition-colors"
           >
             {isLoggedIn ? copy.loggedInCta : copy.loggedOutCta}

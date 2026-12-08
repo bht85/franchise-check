@@ -10,6 +10,15 @@ interface ProfileClientProps {
   userId: string
 }
 
+const INDUSTRY_OPTIONS = [
+  { value: '커피·디저트', label: '커피 · 카페 · 디저트' },
+  { value: '치킨·주점', label: '치킨 · 호프 · 주점' },
+  { value: '한식·분식', label: '한식 · 분식 · 고기집' },
+  { value: '패스트푸드·피자', label: '패스트푸드 · 버거 · 피자' },
+  { value: '편의점·소매', label: '편의점 · 소매' },
+  { value: '무인·서비스', label: '무인매장 · 서비스 · 교육' },
+] as const
+
 export default function ProfileClient({ initialPreferences }: ProfileClientProps) {
   const router = useRouter()
   const [preferences, setPreferences] = useState<Record<string, unknown>>(initialPreferences)
@@ -18,6 +27,27 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
 
   const handleChange = (key: string, value: unknown) => {
     setPreferences((prev) => ({ ...prev, [key]: value }))
+  }
+
+  const selectedIndustries: string[] = Array.isArray(preferences.target_industries)
+    ? (preferences.target_industries as unknown[]).map((x) => String(x)).filter(Boolean)
+    : String(preferences.target_industry ?? '')
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean)
+
+  const toggleIndustry = (value: string) => {
+    const exists = selectedIndustries.includes(value)
+    const next = exists
+      ? selectedIndustries.filter((x) => x !== value)
+      : selectedIndustries.length >= 3
+      ? [...selectedIndustries.slice(1), value]
+      : [...selectedIndustries, value]
+    setPreferences((prev) => ({
+      ...prev,
+      target_industries: next,
+      target_industry: next.join(', '),
+    }))
   }
 
   const handleSave = async () => {
@@ -59,23 +89,29 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label htmlFor="pref-target-industry" className="block text-sm font-semibold text-[#F8FAFC]">
-              관심 업종
-            </label>
-            <select
-              id="pref-target-industry"
-              value={String(preferences.target_industry ?? '')}
-              onChange={(e) => handleChange('target_industry', e.target.value)}
-              className={`${inputBase} text-sm font-medium`}
-            >
-              <option value="">선택 안 함</option>
-              <option value="커피·디저트">커피 · 카페 · 디저트</option>
-              <option value="치킨·주점">치킨 · 호프 · 주점</option>
-              <option value="한식·분식">한식 · 분식 · 고기집</option>
-              <option value="패스트푸드·피자">패스트푸드 · 버거 · 피자</option>
-              <option value="편의점·소매">편의점 · 소매</option>
-              <option value="무인·서비스">무인매장 · 서비스 · 교육</option>
-            </select>
+            <div className="flex items-center justify-between">
+              <span className="block text-sm font-semibold text-[#F8FAFC]">관심 업종 (최대 3개)</span>
+              <span className="text-[11px] text-[#9CA3AF]">{selectedIndustries.length}/3 선택</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {INDUSTRY_OPTIONS.map((opt) => {
+                const active = selectedIndustries.includes(opt.value)
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => toggleIndustry(opt.value)}
+                    className={`py-2 px-2.5 rounded-xl text-xs font-semibold border text-left transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/60 font-bold'
+                        : 'bg-[#161820] text-[#CBD5E1] border-white/10 hover:border-white/25'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           <div className="space-y-1.5">

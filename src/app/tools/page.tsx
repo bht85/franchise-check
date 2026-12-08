@@ -59,6 +59,7 @@ export default async function FreeToolsPage() {
         <FreeToolsClient
           isLoggedIn={personalization.isLoggedIn}
           savedCalculator={personalization.savedCalculator}
+          ownCapitalMan={personalization.ownCapitalMan}
         />
       </main>
     </div>

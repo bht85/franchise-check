@@ -20,11 +20,13 @@ import { cn } from '@/lib/utils'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
 import type { ToolCalculatorPrefs } from '@/lib/user-matching'
 import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
+import { useLoginHref } from '@/lib/use-login-href'
 import { formatKRW } from '@/types'
 
 interface FreeToolsClientProps {
   isLoggedIn?: boolean
   savedCalculator?: ToolCalculatorPrefs | null
+  ownCapitalMan?: number | null
 }
 
 type ToolTab = 'bep' | 'startup' | 'delivery'
@@ -155,12 +157,14 @@ function NumberSliderField({
 export default function FreeToolsClient({
   isLoggedIn = false,
   savedCalculator = null,
+  ownCapitalMan = null,
 }: FreeToolsClientProps) {
   const [activeTab, setActiveTab] = useState<ToolTab>('bep')
   const [copied, setCopied] = useState(false)
   const [isRestoredNotice, setIsRestoredNotice] = useState(Boolean(savedCalculator))
   const [isSaving, setIsSaving] = useState(false)
   const [saveStatus, setSaveStatus] = useState<'saved' | 'error' | null>(null)
+  const loginHref = useLoginHref('/tools')
 
   // 공정위 공식 브랜드 수치 불러오기 상태
   const [ftcQuery, setFtcQuery] = useState('')
@@ -215,7 +219,9 @@ export default function FreeToolsClient({
   const [labor, setLabor] = useState(savedCalculator?.labor ?? 450)
   const [etcPct, setEtcPct] = useState(savedCalculator?.etcPct ?? 8)
   const [deliverySharePct, setDeliverySharePct] = useState(savedCalculator?.deliverySharePct ?? 30)
-  const [initialInvest, setInitialInvest] = useState(savedCalculator?.initialInvest ?? 8500)
+  const [initialInvest, setInitialInvest] = useState(
+    savedCalculator?.initialInvest ?? (ownCapitalMan && ownCapitalMan > 0 ? ownCapitalMan : 8500)
+  )
 
   const bepResult = useMemo(() => {
     const cogsCost = Math.round((monthlySales * cogsPct) / 100)
@@ -527,7 +533,7 @@ export default function FreeToolsClient({
       </button>
     ) : (
       <Link
-        href="/login?redirect_to=%2Ftools"
+        href={loginHref}
         className="w-full py-2.5 rounded-xl bg-white/6 hover:bg-white/10 border border-white/12 text-xs font-semibold text-[#CBD5E1] flex items-center justify-center gap-1.5 transition-colors"
       >
         <Save size={13} className="text-[#F59E0B]" />

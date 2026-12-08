@@ -15,6 +15,7 @@ export interface ServerPersonalizationResult {
   savedCalculator: ToolCalculatorPrefs | null
   savedCompares: SavedCompareEntry[]
   sessionBrands: string[]
+  ownCapitalMan: number | null
 }
 
 /**
@@ -32,6 +33,7 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
       savedCalculator: null,
       savedCompares: [],
       sessionBrands: [],
+      ownCapitalMan: null,
     }
   }
 
@@ -49,6 +51,7 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
         savedCalculator: null,
         savedCompares: [],
         sessionBrands: [],
+        ownCapitalMan: null,
       }
     }
 
@@ -118,6 +121,10 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
         )
       : []
 
+    const rawOwnCap = Number(rawPrefs.own_capital ?? 0)
+    const ownCapitalMan =
+      Number.isFinite(rawOwnCap) && rawOwnCap > 0 ? Math.round(rawOwnCap / 10000) : null
+
     const matchContext = buildPersonalizedMatchContext(mergedPrefs, brandIndustryHints)
     const hasCustomProfileOrSession =
       matchContext.hasRegionPreference ||
@@ -133,6 +140,7 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
       savedCalculator,
       savedCompares,
       sessionBrands,
+      ownCapitalMan,
     }
   } catch {
     return {
@@ -142,6 +150,7 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
       savedCalculator: null,
       savedCompares: [],
       sessionBrands: [],
+      ownCapitalMan: null,
     }
   }
 }

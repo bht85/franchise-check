@@ -23,6 +23,7 @@ import { formatKRW } from '@/types'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
 import type { SavedCompareEntry } from '@/lib/user-matching'
 import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
+import { useLoginHref } from '@/lib/use-login-href'
 
 interface BrandCompareClientProps {
   isLoggedIn?: boolean
@@ -86,6 +87,7 @@ export default function BrandCompareClient({
   const [copiedLink, setCopiedLink] = useState(false)
   const [copiedText, setCopiedText] = useState(false)
   const searchBoxRef = useRef<HTMLDivElement | null>(null)
+  const loginHref = useLoginHref('/compare')
 
   const syncUrl = (nextBrands: FtcBrandSummary[]) => {
     if (typeof window === 'undefined') return
@@ -637,7 +639,7 @@ export default function BrandCompareClient({
                 </button>
               ) : (
                 <Link
-                  href="/login?redirect_to=%2Fcompare"
+                  href={loginHref}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B0C10] hover:bg-white/8 border border-white/12 text-xs font-semibold text-[#CBD5E1] transition-colors"
                 >
                   <Bookmark size={13} className="text-[#F59E0B]" />

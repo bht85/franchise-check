@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
 
   const prefs = (profile?.preferences as Record<string, unknown> | null) ?? {}
   const premiumCredits = Math.max(0, Number(prefs.premium_credits ?? 0))
-  const savedRegion = sanitizeText(prefs.target_region, 60)
+  const savedRegion = sanitizeText(prefs.target_region, 140)
 
   // 기본 브랜드 검증은 무제한 무료 제공 (단, 봇 남용 방지를 위해 계정당 최대 30개 상한만 유지)
   if (count !== null && count >= 30) {

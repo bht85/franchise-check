@@ -9,7 +9,7 @@ export default async function NewSessionPage() {
   } = await supabase.auth.getUser()
 
   if (!user) {
-    redirect('/login')
+    redirect('/login?redirect_to=%2Fsession%2Fnew')
   }
 
   return <NewSessionClient />

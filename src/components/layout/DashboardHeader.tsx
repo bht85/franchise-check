@@ -7,6 +7,7 @@ import { Plus, UserCircle, LogOut } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import OnboardingModal from '@/components/ui/OnboardingModal'
+import { useLoginHref } from '@/lib/use-login-href'
 
 interface DashboardHeaderProps {
   sessionCount?: number
@@ -21,6 +22,7 @@ export default function DashboardHeader({
 }: DashboardHeaderProps) {
   const router = useRouter()
   const pathname = usePathname()
+  const loginHref = useLoginHref(pathname || '/dashboard')
   const supabase = createSupabaseBrowserClient()
   const [avatarUrl, setAvatarUrl] = useState<string | null>(initialAvatarUrl ?? null)
   const [isLoggedIn, setIsLoggedIn] = useState(initialLoggedIn ?? false)
@@ -119,7 +121,7 @@ export default function DashboardHeader({
             </>
           ) : (
             <Link
-              href="/login"
+              href={loginHref}
               className="text-sm font-semibold text-white bg-white/8 border border-white/12 hover:bg-white/14 px-3.5 py-2 rounded-xl transition-colors"
             >
               로그인
