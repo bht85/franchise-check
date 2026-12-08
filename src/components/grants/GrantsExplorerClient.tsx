@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import type { BizGrantItem, GrantCategoryFilter } from '@/lib/bizinfo-api'
 import type { PersonalizedMatchContext } from '@/lib/user-matching'
+import { useClientPersonalization } from '@/lib/use-client-personalization'
 import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
 
 interface GrantsExplorerClientProps {
@@ -58,9 +59,9 @@ const REGION_CHIPS = [
 const KEYWORD_SUGGESTIONS = ['프랜차이즈', '소상공인', '창업자금', '임대료', '특례보증', '간판'] as const
 
 export default function GrantsExplorerClient({
-  isLoggedIn = false,
-  hasCustomProfileOrSession = false,
-  matchContext = null,
+  isLoggedIn: initialLoggedIn,
+  hasCustomProfileOrSession: initialHasCustom = false,
+  matchContext: initialMatchContext = null,
 }: GrantsExplorerClientProps) {
   const searchParams = useSearchParams()
   const initCat = searchParams.get('category') as GrantCategoryFilter | null
@@ -72,23 +73,23 @@ export default function GrantsExplorerClient({
   const usePersonalAuto =
     !hasExplicitQuery &&
     Boolean(
-      matchContext &&
-        hasCustomProfileOrSession &&
-        (matchContext.hasRegionPreference || matchContext.grantCategory !== 'founder')
+      initialMatchContext &&
+        initialHasCustom &&
+        (initialMatchContext.hasRegionPreference || initialMatchContext.grantCategory !== 'founder')
     )
 
   const [category, setCategory] = useState<GrantCategoryFilter>(() => {
     if (initCat && CATEGORY_TABS.some((t) => t.id === initCat)) return initCat
-    if (usePersonalAuto && matchContext) return matchContext.grantCategory
+    if (usePersonalAuto && initialMatchContext) return initialMatchContext.grantCategory
     return 'founder'
   })
   const [region, setRegion] = useState<string>(() => {
     if (initRegion && (REGION_CHIPS as readonly string[]).includes(initRegion)) return initRegion
-    if (usePersonalAuto && matchContext?.hasRegionPreference) return matchContext.grantRegion
+    if (usePersonalAuto && initialMatchContext?.hasRegionPreference) return initialMatchContext.grantRegion
     return '전체'
   })
   const [sigunguHint, setSigunguHint] = useState<string>(
-    initGu || (usePersonalAuto ? matchContext?.sigunguHint ?? '' : '')
+    initGu || (usePersonalAuto ? initialMatchContext?.sigunguHint ?? '' : '')
   )
   const [isPersonalizedActive, setIsPersonalizedActive] = useState(usePersonalAuto)
   const [query, setQuery] = useState<string>(initQ)
@@ -98,6 +99,24 @@ export default function GrantsExplorerClient({
   const [totalMatched, setTotalMatched] = useState<number>(0)
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
+
+  const clientPersonal = useClientPersonalization(initialLoggedIn !== undefined, (loaded) => {
+    if (hasExplicitQuery) return
+    const ctx = loaded.matchContext
+    const shouldAuto = Boolean(
+      ctx &&
+        loaded.hasCustomProfileOrSession &&
+        (ctx.hasRegionPreference || ctx.grantCategory !== 'founder')
+    )
+    if (!shouldAuto || !ctx) return
+    setIsPersonalizedActive(true)
+    if (ctx.grantCategory) setCategory(ctx.grantCategory)
+    if (ctx.hasRegionPreference && ctx.grantRegion) setRegion(ctx.grantRegion)
+    if (ctx.sigunguHint) setSigunguHint(ctx.sigunguHint)
+  })
+
+  const isLoggedIn = initialLoggedIn ?? Boolean(clientPersonal?.isLoggedIn)
+  const matchContext = initialMatchContext ?? clientPersonal?.matchContext ?? null
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 260)

@@ -38,13 +38,21 @@ export function isTrustedHost(rawHost: string | null | undefined): boolean {
 }
 
 export function getClientIp(req: Request): string {
+  // Vercel Edge가 강제로 설정하는 신뢰 헤더를 최우선 사용해 X-Forwarded-For 스푸핑 우회 방지
+  const vercelXff = req.headers.get('x-vercel-forwarded-for')
+  if (vercelXff) {
+    const first = vercelXff.split(',')[0]?.trim()
+    if (first) return first.slice(0, 64)
+  }
+  const cfIp = req.headers.get('cf-connecting-ip')?.trim()
+  if (cfIp) return cfIp.slice(0, 64)
+  const realIp = req.headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp.slice(0, 64)
   const xff = req.headers.get('x-forwarded-for')
   if (xff) {
     const first = xff.split(',')[0]?.trim()
     if (first) return first.slice(0, 64)
   }
-  const realIp = req.headers.get('x-real-ip')?.trim()
-  if (realIp) return realIp.slice(0, 64)
   return 'unknown'
 }
 
@@ -221,4 +229,43 @@ export function isAdminUser(email: string | null | undefined): boolean {
 
   if (allowedAdmins.length === 0) return false
   return allowedAdmins.includes(normalizedUser)
+}
+
+/**
+ * JSON-LD <script> 내부의 </script> 탈출 XSS 공격 원천 차단
+ */
+export function safeJsonLd(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+}
+
+const SUSPICIOUS_PROBE_REGEX =
+  /(?:^|\/)(?:\.env(?:\.|$)|\.git(?:\/|$)|\.svn(?:\/|$)|\.hg(?:\/|$)|\.aws(?:\/|$)|\.ssh(?:\/|$)|\.htaccess|\.htpasswd|\.ds_store|wp-admin(?:\/|$)|wp-login\.php|wp-content(?:\/|$)|wp-includes(?:\/|$)|xmlrpc\.php|phpmyadmin|adminer|cgi-bin(?:\/|$)|actuator(?:\/|$)|server-status)|(?:\.(?:php|asp|aspx|jsp|cgi|pl|bak|old|orig|swp|sql|tar|gz|zip))$/i
+
+/**
+ * .env / .git / WordPress / PHP 등 자동화 해킹 취약점 스캐닝 경로 탐지
+ */
+export function isSuspiciousProbePath(pathname: string): boolean {
+  if (!pathname || pathname === '/') return false
+  if (pathname.includes('..') || pathname.includes('\0')) return true
+  return SUSPICIOUS_PROBE_REGEX.test(pathname)
+}
+
+const SEARCH_CRAWLER_UA_REGEX =
+  /(?:googlebot|adsbot-google|mediapartners-google|google-inspectiontool|yeti|naver|daum|bingbot|msnbot|applebot|duckduckbot|slurp|kakaotalk-scrap|facebookexternalhit|twitterbot|linkedinbot)/i
+
+const MALICIOUS_SCANNER_UA_REGEX =
+  /(?:sqlmap|nikto|nuclei|acunetix|nessus|openvas|masscan|zgrab|dirbuster|gobuster|wpscan|wfuzz|hydra|havij|netsparker|appscan|burp|paros|python-httpx|scrapy|zmeu|morfeus|shodan)/i
+
+export function isSearchEngineCrawler(userAgent: string | null | undefined): boolean {
+  if (!userAgent) return false
+  return SEARCH_CRAWLER_UA_REGEX.test(userAgent)
+}
+
+export function isMaliciousScannerUa(userAgent: string | null | undefined): boolean {
+  if (!userAgent) return false
+  if (isSearchEngineCrawler(userAgent)) return false
+  return MALICIOUS_SCANNER_UA_REGEX.test(userAgent)
 }

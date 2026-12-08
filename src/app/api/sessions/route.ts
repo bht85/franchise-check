@@ -14,13 +14,24 @@ export async function GET() {
   } = await supabase.auth.getUser()
   if (!user) return new Response('Unauthorized', { status: 401 })
 
+  const rl = checkRateLimit(`sessions-list:${user.id}`, 60, 60_000)
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    )
+  }
+
   const { data, error } = await supabase
     .from('brand_sessions')
     .select('*, brand:brands(*)')
     .eq('user_id', user.id)
     .order('updated_at', { ascending: false })
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) {
+    console.error('[api/sessions] list failed:', error.message)
+    return NextResponse.json({ error: '세션 목록을 불러오지 못했습니다.' }, { status: 500 })
+  }
 
   return NextResponse.json({ sessions: data })
 }

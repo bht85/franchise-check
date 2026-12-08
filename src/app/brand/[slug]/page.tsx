@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -15,10 +16,27 @@ import {
 } from 'lucide-react'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import FtcDeepInsights from '@/components/ftc/FtcDeepInsights'
-import { findFtcBrandRecord, getFtcPeerBrands } from '@/lib/ftc-api'
+import { findFtcBrandRecord, getFtcPeerBrands, getTopFtcBrandsForSeo } from '@/lib/ftc-api'
+import { safeJsonLd } from '@/lib/security'
 import { formatKRW } from '@/types'
 
 export const revalidate = 86400
+export const dynamicParams = true
+
+const getCachedBrandRecord = cache(async (query: string) =>
+  findFtcBrandRecord(query).catch(() => null)
+)
+
+export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
+  try {
+    const topBrands = await getTopFtcBrandsForSeo(20)
+    return topBrands
+      .filter((b) => b.brandName && !b.brandName.includes('/'))
+      .map((b) => ({ slug: b.brandName }))
+  } catch {
+    return []
+  }
+}
 
 interface Props {
   params: Promise<{ slug: string }>
@@ -35,7 +53,7 @@ function safeDecode(raw: string): string {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const decoded = safeDecode(slug)
-  const brand = decoded ? await findFtcBrandRecord(decoded).catch(() => null) : null
+  const brand = decoded ? await getCachedBrandRecord(decoded) : null
 
   if (!brand) {
     return {
@@ -76,7 +94,7 @@ export default async function BrandDetailSeoPage({ params }: Props) {
   const decoded = safeDecode(slug)
   if (!decoded) notFound()
 
-  const brand = await findFtcBrandRecord(decoded).catch(() => null)
+  const brand = await getCachedBrandRecord(decoded)
   if (!brand) notFound()
 
   const peers = await getFtcPeerBrands(brand, 6).catch(() => [])
@@ -142,7 +160,7 @@ export default async function BrandDetailSeoPage({ params }: Props) {
     <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <DashboardHeader />
 

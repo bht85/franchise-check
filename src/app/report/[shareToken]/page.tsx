@@ -23,7 +23,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     .maybeSingle()
 
   if (!report) {
-    return { title: '가맹검증 공유 리포트' }
+    return {
+      title: '가맹검증 공유 리포트',
+      robots: { index: false, follow: false },
+    }
   }
 
   const reportData = report.report_data as ReportData
@@ -35,6 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${brandName} 가맹검증 브리핑 (${score}점) | 가맹검증`,
     description: `${verdictTitle} · 계약 서명 전 가족·동업자와 함께 핵심 확인 사항을 점검해 보세요.`,
+    robots: { index: false, follow: false },
     openGraph: {
       title: `${brandName} 가맹계약 안전 브리핑 (${score}점)`,
       description: verdictTitle,

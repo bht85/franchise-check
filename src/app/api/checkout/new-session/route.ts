@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getRequestBaseUrl } from '@/lib/utils'
-import { verifySameOrigin } from '@/lib/security'
+import { checkRateLimit, getClientIp, verifySameOrigin } from '@/lib/security'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,6 +15,15 @@ export async function POST(request: Request) {
   if (!verifySameOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden origin' }, { status: 403 })
   }
+  const ip = getClientIp(request)
+  const rl = checkRateLimit(`checkout-new:${ip}`, 20, 60_000)
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    )
+  }
+
   const baseUrl = getRequestBaseUrl(request)
   const supabase = await createSupabaseServerClient()
   const {
@@ -30,6 +39,7 @@ export async function POST(request: Request) {
       maxAge: 600,
       sameSite: 'lax',
       httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
     })
     return res
   }

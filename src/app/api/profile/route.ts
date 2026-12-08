@@ -5,6 +5,7 @@ import {
   sanitizeText,
   verifySameOrigin,
 } from '@/lib/security'
+import { fetchUserPersonalizationByUserId } from '@/lib/server-personalization'
 import type { SavedCompareEntry, ToolCalculatorPrefs } from '@/lib/user-matching'
 
 const ALLOWED_LOAN_VALUES = new Set(['', 'no', 'partial', 'major', 'true', 'false'])
@@ -88,13 +89,28 @@ function sanitizeSavedCompares(raw: unknown): SavedCompareEntry[] | null {
   return result
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const supabase = await createSupabaseServerClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) {
     return NextResponse.json({ authenticated: false, needsOnboarding: false }, { status: 401 })
+  }
+
+  const rl = checkRateLimit(`profile-get:${user.id}`, 60, 60_000)
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    )
+  }
+
+  if (req.nextUrl.searchParams.get('full') === '1') {
+    const personalization = await fetchUserPersonalizationByUserId(user.id)
+    return NextResponse.json(personalization, {
+      headers: { 'Cache-Control': 'private, no-store' },
+    })
   }
 
   const admin = createSupabaseAdminClient()
@@ -109,16 +125,19 @@ export async function GET() {
   const hasIndustry = Boolean(String(prefs.target_industry ?? '').trim())
   const onboardingDone = prefs.onboarding_done === true
 
-  return NextResponse.json({
-    authenticated: true,
-    needsOnboarding: !onboardingDone && !hasRegion && !hasIndustry,
-    preferences: {
-      target_region: String(prefs.target_region ?? ''),
-      target_industry: String(prefs.target_industry ?? ''),
-      use_loan: String(prefs.use_loan ?? ''),
-      open_timeline: String(prefs.open_timeline ?? ''),
+  return NextResponse.json(
+    {
+      authenticated: true,
+      needsOnboarding: !onboardingDone && !hasRegion && !hasIndustry,
+      preferences: {
+        target_region: String(prefs.target_region ?? ''),
+        target_industry: String(prefs.target_industry ?? ''),
+        use_loan: String(prefs.use_loan ?? ''),
+        open_timeline: String(prefs.open_timeline ?? ''),
+      },
     },
-  })
+    { headers: { 'Cache-Control': 'private, no-store' } }
+  )
 }
 
 export async function POST(req: NextRequest) {

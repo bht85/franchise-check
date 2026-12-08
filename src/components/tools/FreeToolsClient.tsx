@@ -19,6 +19,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
 import type { ToolCalculatorPrefs } from '@/lib/user-matching'
+import { useClientPersonalization } from '@/lib/use-client-personalization'
 import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
 import { useLoginHref } from '@/lib/use-login-href'
 import { formatKRW } from '@/types'
@@ -155,10 +156,11 @@ function NumberSliderField({
 }
 
 export default function FreeToolsClient({
-  isLoggedIn = false,
+  isLoggedIn: initialLoggedIn,
   savedCalculator = null,
   ownCapitalMan = null,
 }: FreeToolsClientProps) {
+  const hydratedClientCalcRef = useRef(Boolean(savedCalculator))
   const [activeTab, setActiveTab] = useState<ToolTab>('bep')
   const [copied, setCopied] = useState(false)
   const [isRestoredNotice, setIsRestoredNotice] = useState(Boolean(savedCalculator))
@@ -300,6 +302,40 @@ export default function FreeToolsClient({
   const [monthlyFixedForDelivery, setMonthlyFixedForDelivery] = useState(
     savedCalculator?.monthlyFixedForDelivery ?? 400
   ) // 만원
+
+  const clientPersonal = useClientPersonalization(initialLoggedIn !== undefined, (loaded) => {
+    if (hydratedClientCalcRef.current) return
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('brand')) {
+      return
+    }
+    hydratedClientCalcRef.current = true
+    const calc = loaded.savedCalculator
+    if (calc) {
+      setIsRestoredNotice(true)
+      setMonthlySales(calc.monthlySales)
+      setCogsPct(calc.cogsPct)
+      setRent(calc.rent)
+      setLabor(calc.labor)
+      setEtcPct(calc.etcPct)
+      setDeliverySharePct(calc.deliverySharePct)
+      setInitialInvest(calc.initialInvest)
+      setStorePyeong(calc.storePyeong)
+      setInteriorPerPyeong(calc.interiorPerPyeong)
+      setHqBaseFees(calc.hqBaseFees)
+      setEquipmentCost(calc.equipmentCost)
+      setPropertyCost(calc.propertyCost)
+      if (Array.isArray(calc.selectedExtras)) setSelectedExtras(calc.selectedExtras)
+      setMenuPrice(calc.menuPrice)
+      setFoodAndPackCost(calc.foodAndPackCost)
+      setPlatformFeePct(calc.platformFeePct)
+      setOwnerDeliveryFee(calc.ownerDeliveryFee)
+      setCouponAdCost(calc.couponAdCost)
+      setMonthlyFixedForDelivery(calc.monthlyFixedForDelivery)
+    } else if (loaded.ownCapitalMan && loaded.ownCapitalMan > 0) {
+      setInitialInvest(loaded.ownCapitalMan)
+    }
+  })
+  const isLoggedIn = initialLoggedIn ?? Boolean(clientPersonal?.isLoggedIn)
 
   const deliveryResult = useMemo(() => {
     const platformFeeWon = Math.round((menuPrice * platformFeePct) / 100)

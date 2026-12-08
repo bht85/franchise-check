@@ -261,7 +261,7 @@ export async function POST(req: NextRequest) {
     if (saveRes.error || !saveRes.data) {
       console.error('Report save error:', saveRes.error || 'No report returned')
       return NextResponse.json(
-        { error: saveRes.error?.message || '리포트 저장 실패' },
+        { error: '리포트 저장에 실패했습니다. 잠시 후 다시 시도해주세요.' },
         { status: 500 }
       )
     }

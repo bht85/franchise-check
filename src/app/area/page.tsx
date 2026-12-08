@@ -2,7 +2,9 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import AreaCheckerClient from '@/components/area/AreaCheckerClient'
-import { getServerPersonalization } from '@/lib/server-personalization'
+import { safeJsonLd } from '@/lib/security'
+
+export const revalidate = 3600
 
 export const metadata: Metadata = {
   title: '우리 동네 상권 경쟁밀도 · 영업 점포 수 무료 조회 | 가맹검증',
@@ -16,9 +18,7 @@ export const metadata: Metadata = {
   },
 }
 
-export default async function AreaCheckerPage() {
-  const personalization = await getServerPersonalization()
-
+export default function AreaCheckerPage() {
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
@@ -33,9 +33,9 @@ export default async function AreaCheckerPage() {
     <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
-      <DashboardHeader initialLoggedIn={personalization.isLoggedIn} />
+      <DashboardHeader />
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <div className="max-w-2xl mb-8">
@@ -54,11 +54,7 @@ export default async function AreaCheckerPage() {
         </div>
 
         <Suspense fallback={<div className="h-64 bg-[#13151C] rounded-2xl border border-white/10 animate-pulse" />}>
-          <AreaCheckerClient
-            isLoggedIn={personalization.isLoggedIn}
-            hasCustomProfileOrSession={personalization.hasCustomProfileOrSession}
-            matchContext={personalization.matchContext}
-          />
+          <AreaCheckerClient />
         </Suspense>
       </main>
     </div>

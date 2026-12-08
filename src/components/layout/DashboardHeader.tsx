@@ -29,6 +29,11 @@ export default function DashboardHeader({
 
   useEffect(() => {
     if (initialLoggedIn !== undefined) return
+    if (typeof document === 'undefined') return
+    const hasAuthCookie = document.cookie
+      .split(';')
+      .some((part) => part.trim().startsWith('sb-'))
+    if (!hasAuthCookie) return
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
         setIsLoggedIn(true)

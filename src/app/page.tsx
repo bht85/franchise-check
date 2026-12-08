@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ArrowRight, Check, X, Calculator, Scale, MapPin, Landmark } from 'lucide-react'
 import { HeroEntrance, Reveal } from '@/components/ui/MotionPrimitives'
 import PublicBrandLookup from '@/components/home/PublicBrandLookup'
+import { safeJsonLd } from '@/lib/security'
 
 const COMPARISON_ITEMS = [
   {
@@ -121,7 +122,7 @@ export default function LandingPage() {
     <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(homeJsonLd) }}
       />
       {/* 고정 헤더 + 모바일 빠른 메뉴 */}
       <header className="sticky top-0 z-40 bg-[#0B0C10]/90 backdrop-blur-md border-b border-white/10">

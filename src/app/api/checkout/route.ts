@@ -53,6 +53,7 @@ export async function POST(request: Request) {
       maxAge: 600,
       sameSite: 'lax',
       httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
     })
     return res
   }

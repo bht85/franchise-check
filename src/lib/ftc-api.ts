@@ -4,6 +4,7 @@
 // - 동종 업종(중분류) 평균 매출·폐점률·창업비용 벤치마크 자동 산출
 // ============================================================
 
+import { unstable_cache } from 'next/cache'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 
 export interface FtcIndustryBenchmark {
@@ -866,6 +867,59 @@ export async function searchFtcBrands(
  * 공정위 가맹점 및 직영점 현황 API(FftcBrandFrcsDropInfo3_Service)에서
  * 직영점 수(dmsCnt)와 17개 시·도별 가맹점·직영점 분포를 조회
  */
+async function fetchFtcRegionalStoresRemote(brandMnno: string): Promise<{
+  directStoreCount: number | null
+  regionalStores: FtcRegionStoreItem[]
+}> {
+  const encodedKey = getEncodedServiceKey()
+  if (!encodedKey) throw new Error('NO_FTC_KEY')
+
+  const url = `https://apis.data.go.kr/1130000/FftcBrandFrcsDropInfo3_Service/getbrandFrcsDmsstus2?serviceKey=${encodedKey}&pageNo=1&numOfRows=30&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&brandMnno=${encodeURIComponent(brandMnno)}`
+  const res = await fetch(url, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(2800),
+  })
+  if (!res.ok) throw new Error(`HTTP_${res.status}`)
+  const json = (await res.json()) as {
+    resultCode?: string
+    items?: Array<{ areaNm?: string; frcsCnt?: number; dmsCnt?: number }>
+  }
+  if (json.resultCode !== '00') {
+    throw new Error(`FTC_${json.resultCode ?? 'ERR'}`)
+  }
+  if (!Array.isArray(json.items) || json.items.length === 0) {
+    return { directStoreCount: null, regionalStores: [] }
+  }
+
+  const totalRow = json.items.find((x) => x.areaNm === '전체')
+  const regionRows = json.items.filter((x) => x.areaNm && x.areaNm !== '전체')
+
+  const regionalStores: FtcRegionStoreItem[] = regionRows
+    .map((row) => {
+      const franchiseCount = Number(row.frcsCnt ?? 0)
+      const directCount = Number(row.dmsCnt ?? 0)
+      return {
+        area: String(row.areaNm).trim(),
+        franchiseCount,
+        directCount,
+        totalCount: franchiseCount + directCount,
+      }
+    })
+    .sort((a, b) => b.totalCount - a.totalCount)
+
+  const directStoreCount = totalRow
+    ? Number(totalRow.dmsCnt ?? 0)
+    : regionalStores.reduce((sum, r) => sum + r.directCount, 0)
+
+  return { directStoreCount, regionalStores }
+}
+
+const getCachedFtcRegionalStores = unstable_cache(
+  async (brandMnno: string) => fetchFtcRegionalStoresRemote(brandMnno),
+  ['ftc-regional-stores-v1'],
+  { revalidate: 86400 }
+)
+
 export async function fetchFtcRegionalStores(brandMnno?: string): Promise<{
   directStoreCount: number | null
   regionalStores: FtcRegionStoreItem[]
@@ -881,50 +935,10 @@ export async function fetchFtcRegionalStores(brandMnno?: string): Promise<{
     }
   }
 
-  const encodedKey = getEncodedServiceKey()
-  if (!encodedKey) return { directStoreCount: null, regionalStores: [] }
+  if (!getEncodedServiceKey()) return { directStoreCount: null, regionalStores: [] }
 
   try {
-    const url = `https://apis.data.go.kr/1130000/FftcBrandFrcsDropInfo3_Service/getbrandFrcsDmsstus2?serviceKey=${encodedKey}&pageNo=1&numOfRows=30&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&brandMnno=${encodeURIComponent(brandMnno)}`
-    const res = await fetch(url, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!res.ok) return { directStoreCount: null, regionalStores: [] }
-    const json = (await res.json()) as {
-      resultCode?: string
-      items?: Array<{ areaNm?: string; frcsCnt?: number; dmsCnt?: number }>
-    }
-    if (json.resultCode !== '00') {
-      return { directStoreCount: null, regionalStores: [] }
-    }
-    if (!Array.isArray(json.items) || json.items.length === 0) {
-      const empty = { directStoreCount: null, regionalStores: [] as FtcRegionStoreItem[] }
-      setBoundedCache(cache, brandMnno, { ...empty, expiresAt: now + CACHE_TTL_MS })
-      return empty
-    }
-
-    const totalRow = json.items.find((x) => x.areaNm === '전체')
-    const regionRows = json.items.filter((x) => x.areaNm && x.areaNm !== '전체')
-
-    const regionalStores: FtcRegionStoreItem[] = regionRows
-      .map((row) => {
-        const franchiseCount = Number(row.frcsCnt ?? 0)
-        const directCount = Number(row.dmsCnt ?? 0)
-        return {
-          area: String(row.areaNm).trim(),
-          franchiseCount,
-          directCount,
-          totalCount: franchiseCount + directCount,
-        }
-      })
-      .sort((a, b) => b.totalCount - a.totalCount)
-
-    const directStoreCount = totalRow
-      ? Number(totalRow.dmsCnt ?? 0)
-      : regionalStores.reduce((sum, r) => sum + r.directCount, 0)
-
-    const result = { directStoreCount, regionalStores }
+    const result = await getCachedFtcRegionalStores(brandMnno)
     setBoundedCache(cache, brandMnno, { ...result, expiresAt: now + CACHE_TTL_MS })
     return result
   } catch {
@@ -961,6 +975,53 @@ function parseThousandWonRange(raw?: string | number | null): {
   return { avgWon, text }
 }
 
+async function fetchFtcInteriorCostRemote(brandMnno: string): Promise<FtcInteriorCost | null> {
+  const encodedKey = getEncodedServiceKey()
+  if (!encodedKey) throw new Error('NO_FTC_KEY')
+
+  const url = `https://apis.data.go.kr/1130000/FftcBrandFrcsIntInfo2_Service/getbrandFrcsBzmnIntrrctinfo?serviceKey=${encodedKey}&pageNo=1&numOfRows=5&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&brandMnno=${encodeURIComponent(brandMnno)}`
+  const res = await fetch(url, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(2800),
+  })
+  if (!res.ok) throw new Error(`HTTP_${res.status}`)
+  const json = (await res.json()) as {
+    resultCode?: string
+    items?: Array<{
+      storCrtraAr?: number
+      unitArIntrrAmtScopeVal?: string
+      intrrAmtScopeVal?: string
+    }>
+  }
+  if (json.resultCode !== '00') {
+    throw new Error(`FTC_${json.resultCode ?? 'ERR'}`)
+  }
+  if (!Array.isArray(json.items) || json.items.length === 0) {
+    return null
+  }
+
+  const row = json.items[0]
+  const unitParsed = parseThousandWonRange(row.unitArIntrrAmtScopeVal)
+  const totalParsed = parseThousandWonRange(row.intrrAmtScopeVal)
+  const standardAreaPyeong = Math.max(0, Math.round(Number(row.storCrtraAr ?? 0)))
+
+  return unitParsed || totalParsed
+    ? {
+        standardAreaPyeong,
+        unitAreaCostRangeText: unitParsed?.text ?? '미공시',
+        totalCostRangeText: totalParsed?.text ?? '미공시',
+        unitAreaCostAvgWon: unitParsed?.avgWon ?? 0,
+        totalCostAvgWon: totalParsed?.avgWon ?? 0,
+      }
+    : null
+}
+
+const getCachedFtcInteriorCost = unstable_cache(
+  async (brandMnno: string) => fetchFtcInteriorCostRemote(brandMnno),
+  ['ftc-interior-cost-v1'],
+  { revalidate: 86400 }
+)
+
 /**
  * 공정위 브랜드 가맹점 인테리어 비용정보 API(FftcBrandFrcsIntInfo2_Service)에서
  * 기준 면적(평), 3.3㎡당 인테리어 단가, 총 인테리어 비용 범위 조회
@@ -971,49 +1032,10 @@ export async function fetchFtcInteriorCost(brandMnno?: string): Promise<FtcInter
   const cache = (globalForFtc.__ftcInteriorCache ??= new Map())
   const cached = getBoundedCache(cache, brandMnno, now)
   if (cached !== undefined) return cached.interiorCost
-
-  const encodedKey = getEncodedServiceKey()
-  if (!encodedKey) return null
+  if (!getEncodedServiceKey()) return null
 
   try {
-    const url = `https://apis.data.go.kr/1130000/FftcBrandFrcsIntInfo2_Service/getbrandFrcsBzmnIntrrctinfo?serviceKey=${encodedKey}&pageNo=1&numOfRows=5&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&brandMnno=${encodeURIComponent(brandMnno)}`
-    const res = await fetch(url, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!res.ok) return null
-    const json = (await res.json()) as {
-      resultCode?: string
-      items?: Array<{
-        storCrtraAr?: number
-        unitArIntrrAmtScopeVal?: string
-        intrrAmtScopeVal?: string
-      }>
-    }
-    if (json.resultCode !== '00') {
-      return null
-    }
-    if (!Array.isArray(json.items) || json.items.length === 0) {
-      setBoundedCache(cache, brandMnno, { interiorCost: null, expiresAt: now + CACHE_TTL_MS })
-      return null
-    }
-
-    const row = json.items[0]
-    const unitParsed = parseThousandWonRange(row.unitArIntrrAmtScopeVal)
-    const totalParsed = parseThousandWonRange(row.intrrAmtScopeVal)
-    const standardAreaPyeong = Math.max(0, Math.round(Number(row.storCrtraAr ?? 0)))
-
-    const interiorCost: FtcInteriorCost | null =
-      unitParsed || totalParsed
-        ? {
-            standardAreaPyeong,
-            unitAreaCostRangeText: unitParsed?.text ?? '미공시',
-            totalCostRangeText: totalParsed?.text ?? '미공시',
-            unitAreaCostAvgWon: unitParsed?.avgWon ?? 0,
-            totalCostAvgWon: totalParsed?.avgWon ?? 0,
-          }
-        : null
-
+    const interiorCost = await getCachedFtcInteriorCost(brandMnno)
     setBoundedCache(cache, brandMnno, { interiorCost, expiresAt: now + CACHE_TTL_MS })
     return interiorCost
   } catch {
@@ -1054,6 +1076,116 @@ function parseSignedThousandWonRange(raw?: string | number | null): {
   return { avgWon, text }
 }
 
+async function fetchFtcHqFinancialRemote(hqMnno: string): Promise<FtcHqFinancial | null> {
+  const encodedKey = getEncodedServiceKey()
+  if (!encodedKey) throw new Error('NO_FTC_KEY')
+
+  const url = `https://apis.data.go.kr/1130000/FftcjnghdqrtrsFnnrInfo3_Service/getjnghdqrtrsFnlttinfo2?serviceKey=${encodedKey}&pageNo=1&numOfRows=5&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&jnghdqrtrsMnno=${encodeURIComponent(hqMnno)}`
+  const res = await fetch(url, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(2800),
+  })
+  if (!res.ok) throw new Error(`HTTP_${res.status}`)
+  const json = (await res.json()) as {
+    resultCode?: string
+    items?: Array<{
+      acntgYr?: string
+      assetsAmtScopeVal?: string
+      caplAmtScopeVal?: string
+      debtAmtScopeVal?: string
+      slsAmtScopeVal?: string
+      bsnProfitAmtScopeVal?: string
+      thstrmNtpfAmtScopeVal?: string
+      fnlttWrtYn?: string
+    }>
+  }
+  if (json.resultCode !== '00') {
+    throw new Error(`FTC_${json.resultCode ?? 'ERR'}`)
+  }
+  if (!Array.isArray(json.items) || json.items.length === 0) {
+    return null
+  }
+
+  const row = json.items[0]
+  if (row.fnlttWrtYn === 'N') {
+    return null
+  }
+
+  const assets = parseSignedThousandWonRange(row.assetsAmtScopeVal)
+  const capital = parseSignedThousandWonRange(row.caplAmtScopeVal)
+  const debt = parseSignedThousandWonRange(row.debtAmtScopeVal)
+  const sales = parseSignedThousandWonRange(row.slsAmtScopeVal)
+  const opProfit = parseSignedThousandWonRange(row.bsnProfitAmtScopeVal)
+  const netInc = parseSignedThousandWonRange(row.thstrmNtpfAmtScopeVal)
+
+  if (!assets && !sales && !capital) {
+    return null
+  }
+
+  const assetsAvgWon = assets?.avgWon ?? 0
+  const capitalAvgWon = capital?.avgWon ?? 0
+  const debtAvgWon = debt?.avgWon ?? 0
+  const salesAvgWon = sales?.avgWon ?? 0
+  const operatingProfitAvgWon = opProfit?.avgWon ?? 0
+  const netIncomeAvgWon = netInc?.avgWon ?? 0
+
+  const isCapitalImpaired = capital !== null && capitalAvgWon <= 0
+  const isOperatingLoss = opProfit !== null && operatingProfitAvgWon < 0
+  const debtRatioPct =
+    capital && capitalAvgWon > 0 && debt
+      ? Math.round((debtAvgWon / capitalAvgWon) * 100)
+      : null
+  const operatingMarginPct =
+    sales && salesAvgWon > 0 && opProfit
+      ? Math.round((operatingProfitAvgWon / salesAvgWon) * 1000) / 10
+      : null
+
+  let healthGrade: 'healthy' | 'caution' | 'danger' = 'healthy'
+  let healthLabel = '재무 안정'
+
+  if (isCapitalImpaired) {
+    healthGrade = 'danger'
+    healthLabel = '자본잠식 위험'
+  } else if (
+    (isOperatingLoss && netIncomeAvgWon < 0) ||
+    (debtRatioPct !== null && debtRatioPct >= 300)
+  ) {
+    healthGrade = 'danger'
+    healthLabel = isOperatingLoss ? '적자·재무 위험' : `고부채 위험 (${debtRatioPct}%)`
+  } else if (isOperatingLoss || (debtRatioPct !== null && debtRatioPct >= 200)) {
+    healthGrade = 'caution'
+    healthLabel = isOperatingLoss ? '영업손실 주의' : `부채비율 주의 (${debtRatioPct}%)`
+  }
+
+  return {
+    accountingYear: String(row.acntgYr ?? '2024'),
+    assetsText: assets?.text ?? '미공시',
+    capitalText: capital?.text ?? '미공시',
+    debtText: debt?.text ?? '미공시',
+    salesText: sales?.text ?? '미공시',
+    operatingProfitText: opProfit?.text ?? '미공시',
+    netIncomeText: netInc?.text ?? '미공시',
+    assetsAvgWon,
+    capitalAvgWon,
+    debtAvgWon,
+    salesAvgWon,
+    operatingProfitAvgWon,
+    netIncomeAvgWon,
+    debtRatioPct,
+    operatingMarginPct,
+    isCapitalImpaired,
+    isOperatingLoss,
+    healthGrade,
+    healthLabel,
+  }
+}
+
+const getCachedFtcHqFinancial = unstable_cache(
+  async (hqMnno: string) => fetchFtcHqFinancialRemote(hqMnno),
+  ['ftc-hq-financial-v1'],
+  { revalidate: 86400 }
+)
+
 /**
  * 공정위 가맹본부 재무정보 API(FftcjnghdqrtrsFnnrInfo3_Service/getjnghdqrtrsFnlttinfo2)에서
  * 본사 자산·자본·부채·매출·영업이익·당기순이익 및 부채비율·자본잠식·영업손실 건전성 조회
@@ -1064,119 +1196,64 @@ export async function fetchFtcHqFinancial(hqMnno?: string): Promise<FtcHqFinanci
   const cache = (globalForFtc.__ftcHqFinancialCache ??= new Map())
   const cached = getBoundedCache(cache, hqMnno, now)
   if (cached !== undefined) return cached.hqFinancial
-
-  const encodedKey = getEncodedServiceKey()
-  if (!encodedKey) return null
+  if (!getEncodedServiceKey()) return null
 
   try {
-    const url = `https://apis.data.go.kr/1130000/FftcjnghdqrtrsFnnrInfo3_Service/getjnghdqrtrsFnlttinfo2?serviceKey=${encodedKey}&pageNo=1&numOfRows=5&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&jnghdqrtrsMnno=${encodeURIComponent(hqMnno)}`
-    const res = await fetch(url, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!res.ok) return null
-    const json = (await res.json()) as {
-      resultCode?: string
-      items?: Array<{
-        acntgYr?: string
-        assetsAmtScopeVal?: string
-        caplAmtScopeVal?: string
-        debtAmtScopeVal?: string
-        slsAmtScopeVal?: string
-        bsnProfitAmtScopeVal?: string
-        thstrmNtpfAmtScopeVal?: string
-        fnlttWrtYn?: string
-      }>
-    }
-    if (json.resultCode !== '00') {
-      return null
-    }
-    if (!Array.isArray(json.items) || json.items.length === 0) {
-      setBoundedCache(cache, hqMnno, { hqFinancial: null, expiresAt: now + CACHE_TTL_MS })
-      return null
-    }
-
-    const row = json.items[0]
-    if (row.fnlttWrtYn === 'N') {
-      setBoundedCache(cache, hqMnno, { hqFinancial: null, expiresAt: now + CACHE_TTL_MS })
-      return null
-    }
-
-    const assets = parseSignedThousandWonRange(row.assetsAmtScopeVal)
-    const capital = parseSignedThousandWonRange(row.caplAmtScopeVal)
-    const debt = parseSignedThousandWonRange(row.debtAmtScopeVal)
-    const sales = parseSignedThousandWonRange(row.slsAmtScopeVal)
-    const opProfit = parseSignedThousandWonRange(row.bsnProfitAmtScopeVal)
-    const netInc = parseSignedThousandWonRange(row.thstrmNtpfAmtScopeVal)
-
-    if (!assets && !sales && !capital) {
-      setBoundedCache(cache, hqMnno, { hqFinancial: null, expiresAt: now + CACHE_TTL_MS })
-      return null
-    }
-
-    const assetsAvgWon = assets?.avgWon ?? 0
-    const capitalAvgWon = capital?.avgWon ?? 0
-    const debtAvgWon = debt?.avgWon ?? 0
-    const salesAvgWon = sales?.avgWon ?? 0
-    const operatingProfitAvgWon = opProfit?.avgWon ?? 0
-    const netIncomeAvgWon = netInc?.avgWon ?? 0
-
-    const isCapitalImpaired = capital !== null && capitalAvgWon <= 0
-    const isOperatingLoss = opProfit !== null && operatingProfitAvgWon < 0
-    const debtRatioPct =
-      capital && capitalAvgWon > 0 && debt
-        ? Math.round((debtAvgWon / capitalAvgWon) * 100)
-        : null
-    const operatingMarginPct =
-      sales && salesAvgWon > 0 && opProfit
-        ? Math.round((operatingProfitAvgWon / salesAvgWon) * 1000) / 10
-        : null
-
-    let healthGrade: 'healthy' | 'caution' | 'danger' = 'healthy'
-    let healthLabel = '재무 안정'
-
-    if (isCapitalImpaired) {
-      healthGrade = 'danger'
-      healthLabel = '자본잠식 위험'
-    } else if (
-      (isOperatingLoss && netIncomeAvgWon < 0) ||
-      (debtRatioPct !== null && debtRatioPct >= 300)
-    ) {
-      healthGrade = 'danger'
-      healthLabel = isOperatingLoss ? '적자·재무 위험' : `고부채 위험 (${debtRatioPct}%)`
-    } else if (isOperatingLoss || (debtRatioPct !== null && debtRatioPct >= 200)) {
-      healthGrade = 'caution'
-      healthLabel = isOperatingLoss ? '영업손실 주의' : `부채비율 주의 (${debtRatioPct}%)`
-    }
-
-    const hqFinancial: FtcHqFinancial = {
-      accountingYear: String(row.acntgYr ?? '2024'),
-      assetsText: assets?.text ?? '미공시',
-      capitalText: capital?.text ?? '미공시',
-      debtText: debt?.text ?? '미공시',
-      salesText: sales?.text ?? '미공시',
-      operatingProfitText: opProfit?.text ?? '미공시',
-      netIncomeText: netInc?.text ?? '미공시',
-      assetsAvgWon,
-      capitalAvgWon,
-      debtAvgWon,
-      salesAvgWon,
-      operatingProfitAvgWon,
-      netIncomeAvgWon,
-      debtRatioPct,
-      operatingMarginPct,
-      isCapitalImpaired,
-      isOperatingLoss,
-      healthGrade,
-      healthLabel,
-    }
-
+    const hqFinancial = await getCachedFtcHqFinancial(hqMnno)
     setBoundedCache(cache, hqMnno, { hqFinancial, expiresAt: now + CACHE_TTL_MS })
     return hqFinancial
   } catch {
     return null
   }
 }
+
+async function fetchFtcLawViolationRemote(hqMnno: string): Promise<FtcLawViolation | null> {
+  const encodedKey = getEncodedServiceKey()
+  if (!encodedKey) throw new Error('NO_FTC_KEY')
+
+  const url = `https://apis.data.go.kr/1130000/FftcJnghdqrtrsExctvVioltInfo2_Service/getjnghdqrtrsLawVioltinfo?serviceKey=${encodedKey}&pageNo=1&numOfRows=5&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&jnghdqrtrsMnno=${encodeURIComponent(hqMnno)}`
+  const res = await fetch(url, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(2800),
+  })
+  if (!res.ok) throw new Error(`HTTP_${res.status}`)
+  const json = (await res.json()) as {
+    resultCode?: string
+    items?: Array<{
+      jngBizCrtraYr?: string
+      ftcCorecActnCnt?: number
+      cvlstFailrCnt?: number
+      petyAdjuCnt?: number
+    }>
+  }
+  if (json.resultCode !== '00') {
+    throw new Error(`FTC_${json.resultCode ?? 'ERR'}`)
+  }
+  if (!Array.isArray(json.items) || json.items.length === 0) {
+    return null
+  }
+
+  const row = json.items[0]
+  const ftcCorrectionCount = Math.max(0, Number(row?.ftcCorecActnCnt ?? 0))
+  const civilLossCount = Math.max(0, Number(row?.cvlstFailrCnt ?? 0))
+  const criminalPenaltyCount = Math.max(0, Number(row?.petyAdjuCnt ?? 0))
+  const totalCount = ftcCorrectionCount + civilLossCount + criminalPenaltyCount
+
+  return {
+    year: String(row?.jngBizCrtraYr ?? FTC_TARGET_YEAR),
+    ftcCorrectionCount,
+    civilLossCount,
+    criminalPenaltyCount,
+    totalCount,
+    hasViolation: totalCount > 0,
+  }
+}
+
+const getCachedFtcLawViolation = unstable_cache(
+  async (hqMnno: string) => fetchFtcLawViolationRemote(hqMnno),
+  ['ftc-law-violation-v1'],
+  { revalidate: 86400 }
+)
 
 /**
  * 공정위 가맹본부 법 위반정보 API(FftcJnghdqrtrsExctvVioltInfo2_Service/getjnghdqrtrsLawVioltinfo)에서
@@ -1188,49 +1265,10 @@ export async function fetchFtcLawViolation(hqMnno?: string): Promise<FtcLawViola
   const cache = (globalForFtc.__ftcLawViolationCache ??= new Map())
   const cached = getBoundedCache(cache, hqMnno, now)
   if (cached !== undefined) return cached.lawViolation
-
-  const encodedKey = getEncodedServiceKey()
-  if (!encodedKey) return null
+  if (!getEncodedServiceKey()) return null
 
   try {
-    const url = `https://apis.data.go.kr/1130000/FftcJnghdqrtrsExctvVioltInfo2_Service/getjnghdqrtrsLawVioltinfo?serviceKey=${encodedKey}&pageNo=1&numOfRows=5&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&jnghdqrtrsMnno=${encodeURIComponent(hqMnno)}`
-    const res = await fetch(url, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!res.ok) return null
-    const json = (await res.json()) as {
-      resultCode?: string
-      items?: Array<{
-        jngBizCrtraYr?: string
-        ftcCorecActnCnt?: number
-        cvlstFailrCnt?: number
-        petyAdjuCnt?: number
-      }>
-    }
-    if (json.resultCode !== '00') {
-      return null
-    }
-    if (!Array.isArray(json.items) || json.items.length === 0) {
-      setBoundedCache(cache, hqMnno, { lawViolation: null, expiresAt: now + CACHE_TTL_MS })
-      return null
-    }
-
-    const row = json.items[0]
-    const ftcCorrectionCount = Math.max(0, Number(row?.ftcCorecActnCnt ?? 0))
-    const civilLossCount = Math.max(0, Number(row?.cvlstFailrCnt ?? 0))
-    const criminalPenaltyCount = Math.max(0, Number(row?.petyAdjuCnt ?? 0))
-    const totalCount = ftcCorrectionCount + civilLossCount + criminalPenaltyCount
-
-    const lawViolation: FtcLawViolation = {
-      year: String(row?.jngBizCrtraYr ?? FTC_TARGET_YEAR),
-      ftcCorrectionCount,
-      civilLossCount,
-      criminalPenaltyCount,
-      totalCount,
-      hasViolation: totalCount > 0,
-    }
-
+    const lawViolation = await getCachedFtcLawViolation(hqMnno)
     setBoundedCache(cache, hqMnno, { lawViolation, expiresAt: now + CACHE_TTL_MS })
     return lawViolation
   } catch {

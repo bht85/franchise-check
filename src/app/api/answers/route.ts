@@ -25,6 +25,14 @@ export async function GET(req: NextRequest) {
   } = await supabase.auth.getUser()
   if (!user) return new Response('Unauthorized', { status: 401 })
 
+  const rl = checkRateLimit(`answers-get:${user.id}`, 90, 60_000)
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    )
+  }
+
   const { searchParams } = new URL(req.url)
   const sessionId = searchParams.get('session_id')
   if (!isValidUuid(sessionId)) {

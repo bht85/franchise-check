@@ -166,9 +166,15 @@ export async function POST(req: NextRequest) {
       .update({ parse_status: 'failed' })
       .eq('id', document_id)
 
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : '분석 중 오류가 발생했습니다.' },
-      { status: 500 }
-    )
+    const rawMsg = error instanceof Error ? error.message : ''
+    console.error('[api/documents/analyze] error:', rawMsg)
+    const safeClientMsg =
+      rawMsg.includes('스캔된 이미지형 PDF') ||
+      rawMsg.includes('지원하지 않거나 손상된 파일') ||
+      rawMsg.includes('파일을 불러올 수 없습니다')
+        ? rawMsg
+        : '문서 분석 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
+
+    return NextResponse.json({ error: safeClientMsg }, { status: 500 })
   }
 }

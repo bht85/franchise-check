@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase/server'
 import {
   buildPersonalizedMatchContext,
   type PersonalizedMatchContext,
@@ -18,53 +18,34 @@ export interface ServerPersonalizationResult {
   ownCapitalMan: number | null
 }
 
+const EMPTY_PERSONALIZATION: ServerPersonalizationResult = {
+  isLoggedIn: false,
+  hasCustomProfileOrSession: false,
+  matchContext: null,
+  savedCalculator: null,
+  savedCompares: [],
+  sessionBrands: [],
+  ownCapitalMan: null,
+}
+
 /**
- * 비로그인 방문자는 sb- 인증 쿠키 확인만으로 DB 호출을 0회로 건너뛰고,
- * 로그인 사용자에게만 저장된 희망 지역·업종·대출 조건 + 계산기/비교함 기록을 반환합니다.
+ * user.id 기반 개인화 컨텍스트 조회 (SSR 및 /api/profile?full=1 공용 헬퍼)
  */
-export async function getServerPersonalization(): Promise<ServerPersonalizationResult> {
-  const cookieStore = await cookies()
-  const hasAuthCookie = cookieStore.getAll().some((c) => c.name.startsWith('sb-'))
-  if (!hasAuthCookie) {
-    return {
-      isLoggedIn: false,
-      hasCustomProfileOrSession: false,
-      matchContext: null,
-      savedCalculator: null,
-      savedCompares: [],
-      sessionBrands: [],
-      ownCapitalMan: null,
-    }
-  }
-
+export async function fetchUserPersonalizationByUserId(
+  userId: string
+): Promise<ServerPersonalizationResult> {
   try {
-    const supabase = await createSupabaseServerClient()
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
-    if (!user) {
-      return {
-        isLoggedIn: false,
-        hasCustomProfileOrSession: false,
-        matchContext: null,
-        savedCalculator: null,
-        savedCompares: [],
-        sessionBrands: [],
-        ownCapitalMan: null,
-      }
-    }
-
+    const admin = createSupabaseAdminClient()
     const [{ data: profile }, { data: sessions }] = await Promise.all([
-      supabase
+      admin
         .from('user_profiles')
         .select('preferences')
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .maybeSingle(),
-      supabase
+      admin
         .from('brand_sessions')
         .select('brand:brands(brand_name, expected_location), reports(report_data)')
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .order('updated_at', { ascending: false })
         .limit(8),
     ])
@@ -143,14 +124,33 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
       ownCapitalMan,
     }
   } catch {
-    return {
-      isLoggedIn: false,
-      hasCustomProfileOrSession: false,
-      matchContext: null,
-      savedCalculator: null,
-      savedCompares: [],
-      sessionBrands: [],
-      ownCapitalMan: null,
+    return { ...EMPTY_PERSONALIZATION }
+  }
+}
+
+/**
+ * 비로그인 방문자는 sb- 인증 쿠키 확인만으로 DB 호출을 0회로 건너뛰고,
+ * 로그인 사용자에게만 저장된 희망 지역·업종·대출 조건 + 계산기/비교함 기록을 반환합니다.
+ */
+export async function getServerPersonalization(): Promise<ServerPersonalizationResult> {
+  const cookieStore = await cookies()
+  const hasAuthCookie = cookieStore.getAll().some((c) => c.name.startsWith('sb-'))
+  if (!hasAuthCookie) {
+    return { ...EMPTY_PERSONALIZATION }
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user) {
+      return { ...EMPTY_PERSONALIZATION }
     }
+
+    return await fetchUserPersonalizationByUserId(user.id)
+  } catch {
+    return { ...EMPTY_PERSONALIZATION }
   }
 }

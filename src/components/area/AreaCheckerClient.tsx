@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { SDSC_CATEGORIES, type DongCompetitionAnalysis, type RegionOption } from '@/lib/sdsc-api'
 import type { PersonalizedMatchContext } from '@/lib/user-matching'
+import { useClientPersonalization } from '@/lib/use-client-personalization'
 import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
 
 interface AreaCheckerClientProps {
@@ -68,27 +69,26 @@ const POPULAR_AREAS = [
 ] as const
 
 export default function AreaCheckerClient({
-  isLoggedIn = false,
-  hasCustomProfileOrSession = false,
-  matchContext = null,
+  isLoggedIn: initialLoggedIn,
+  hasCustomProfileOrSession: initialHasCustom = false,
+  matchContext: initialMatchContext = null,
 }: AreaCheckerClientProps) {
   const searchParams = useSearchParams()
   const rawSidoParam = searchParams.get('sido')?.trim() ?? ''
   const rawGuParam = searchParams.get('gu')?.trim() ?? ''
   const rawCatParam = searchParams.get('category')?.trim() ?? ''
-
   const hasExplicitQuery = Boolean(rawSidoParam || rawGuParam || rawCatParam)
-  const usePersonalAuto =
+
+  const initialAuto =
     !hasExplicitQuery &&
     Boolean(
-      matchContext &&
-        hasCustomProfileOrSession &&
-        (matchContext.hasRegionPreference || matchContext.areaCategoryId !== 'cafe')
+      initialMatchContext &&
+        initialHasCustom &&
+        (initialMatchContext.hasRegionPreference || initialMatchContext.areaCategoryId !== 'cafe')
     )
-
-  const effSidoParam = rawSidoParam || (usePersonalAuto ? matchContext?.areaSidoCode ?? '' : '')
-  const effGuParam = rawGuParam || (usePersonalAuto ? matchContext?.sigunguHint ?? '' : '')
-  const effCatParam = rawCatParam || (usePersonalAuto ? matchContext?.areaCategoryId ?? '' : '')
+  const effSidoParam = rawSidoParam || (initialAuto ? initialMatchContext?.areaSidoCode ?? '' : '')
+  const effGuParam = rawGuParam || (initialAuto ? initialMatchContext?.sigunguHint ?? '' : '')
+  const effCatParam = rawCatParam || (initialAuto ? initialMatchContext?.areaCategoryId ?? '' : '')
 
   const hasCustomRegionParam =
     (/^\d{2}$/.test(effSidoParam) && effSidoParam !== '11') || Boolean(effGuParam)
@@ -111,12 +111,56 @@ export default function AreaCheckerClient({
   const [selectedCategory, setSelectedCategory] = useState(() =>
     effCatParam && SDSC_CATEGORIES.some((c) => c.id === effCatParam) ? effCatParam : 'cafe'
   )
-  const [isPersonalizedActive, setIsPersonalizedActive] = useState(usePersonalAuto)
+  const [isPersonalizedActive, setIsPersonalizedActive] = useState(initialAuto)
   const pendingGuHintRef = useRef(effGuParam)
+  const sigunguListRef = useRef<RegionOption[]>(sigunguList)
+  const selectedSidoRef = useRef(selectedSido)
 
   const [analysis, setAnalysis] = useState<DongCompetitionAnalysis | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  const clientPersonal = useClientPersonalization(initialLoggedIn !== undefined, (loaded) => {
+    if (hasExplicitQuery) return
+    const ctx = loaded.matchContext
+    const shouldAuto = Boolean(
+      ctx &&
+        loaded.hasCustomProfileOrSession &&
+        (ctx.hasRegionPreference || ctx.areaCategoryId !== 'cafe')
+    )
+    if (!shouldAuto || !ctx) return
+    setIsPersonalizedActive(true)
+    if (ctx.areaCategoryId && SDSC_CATEGORIES.some((c) => c.id === ctx.areaCategoryId)) {
+      setSelectedCategory(ctx.areaCategoryId)
+    }
+    const nextSido = /^\d{2}$/.test(ctx.areaSidoCode ?? '') ? ctx.areaSidoCode! : ''
+    const guHint = ctx.sigunguHint ?? ''
+    pendingGuHintRef.current = guHint
+    if (nextSido && nextSido !== selectedSidoRef.current) {
+      setSelectedSido(nextSido)
+    } else if (guHint && sigunguListRef.current.length > 0) {
+      const guNorm = guHint.replace(/(시|군|구)$/, '').trim()
+      const matched =
+        guNorm.length >= 2
+          ? sigunguListRef.current.find((x) => x.name.includes(guHint) || x.name.includes(guNorm))
+          : undefined
+      if (matched) {
+        pendingGuHintRef.current = ''
+        setSelectedSigungu(matched.code)
+      }
+    }
+  })
+
+  const isLoggedIn = initialLoggedIn ?? Boolean(clientPersonal?.isLoggedIn)
+  const matchContext = initialMatchContext ?? clientPersonal?.matchContext ?? null
+
+  useEffect(() => {
+    selectedSidoRef.current = selectedSido
+  }, [selectedSido])
+
+  useEffect(() => {
+    sigunguListRef.current = sigunguList
+  }, [sigunguList])
 
   // 1) 시·도 목록 최초 로드
   useEffect(() => {
