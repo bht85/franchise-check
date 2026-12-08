@@ -12,9 +12,10 @@ import {
   ChevronUp,
   Loader2,
   Repeat,
+  Hammer,
 } from 'lucide-react'
 import { formatKRW } from '@/types'
-import type { FtcRegionStoreItem, FtcYearPoint } from '@/lib/ftc-api'
+import type { FtcInteriorCost, FtcRegionStoreItem, FtcYearPoint } from '@/lib/ftc-api'
 
 interface DeepInsightProps {
   brandName: string
@@ -33,6 +34,7 @@ interface DeepInsightProps {
   estimatedAvgPyeong?: number | null
   history?: FtcYearPoint[]
   regionalStores?: FtcRegionStoreItem[]
+  interiorCost?: FtcInteriorCost | null
   loadingRegional?: boolean
 }
 
@@ -69,6 +71,7 @@ export default function FtcDeepInsights({
   estimatedAvgPyeong,
   history = [],
   regionalStores = [],
+  interiorCost = null,
   loadingRegional = false,
 }: DeepInsightProps) {
   const defaultPyeong =
@@ -396,6 +399,44 @@ export default function FtcDeepInsights({
           )}
         </div>
       </div>
+
+      {/* 4. 공정위 공식 평당 인테리어 비용 (별도공사 거품 비교 기준) */}
+      {interiorCost && (
+        <div className="bg-[#0B0C10] print:bg-slate-50 border border-[#F59E0B]/25 print:border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-xs font-bold text-[#F8FAFC] print:text-slate-900 flex items-center gap-1.5">
+              <Hammer size={14} className="text-[#F59E0B] print:text-amber-600" />
+              공정위 공식 신고 인테리어 비용
+              {interiorCost.standardAreaPyeong > 0 && (
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-white/8 print:bg-white text-[#CBD5E1] print:text-slate-700">
+                  기준 면적 {interiorCost.standardAreaPyeong}평
+                </span>
+              )}
+            </p>
+            <p className="text-[11px] text-[#9CA3AF] print:text-slate-600 break-keep">
+              본사 견적서의 평당 인테리어 단가가 아래 공식 범위를 크게 초과하거나 별도공사(철거·전기증설·냉난방·간판)가 빠져 있는지 대조해 보세요.
+            </p>
+          </div>
+          <div className="flex items-center gap-3 shrink-0 tabular-nums">
+            <div className="bg-[#161820] print:bg-white border border-white/10 print:border-slate-200 rounded-xl px-3.5 py-2 text-right">
+              <span className="block text-[10px] text-[#8E95A2] print:text-slate-500">
+                3.3㎡(1평)당 공식 단가
+              </span>
+              <span className="text-sm font-extrabold text-[#F59E0B] print:text-amber-700">
+                {interiorCost.unitAreaCostRangeText}
+              </span>
+            </div>
+            <div className="bg-[#161820] print:bg-white border border-white/10 print:border-slate-200 rounded-xl px-3.5 py-2 text-right">
+              <span className="block text-[10px] text-[#8E95A2] print:text-slate-500">
+                기준 면적 총액
+              </span>
+              <span className="text-sm font-extrabold text-white print:text-slate-900">
+                {interiorCost.totalCostRangeText}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -206,6 +206,7 @@ export default function BrandCompareClient() {
                     ...b,
                     directStoreCount: data.brand?.directStoreCount ?? b.directStoreCount,
                     regionalStores: data.brand?.regionalStores ?? b.regionalStores,
+                    interiorCost: data.brand?.interiorCost ?? b.interiorCost,
                   }
                 : b
             )
@@ -231,6 +232,7 @@ export default function BrandCompareClient() {
         bestSalesIdx: -1,
         bestAreaSalesIdx: -1,
         lowestCostIdx: -1,
+        lowestInteriorIdx: -1,
         bestRatioIdx: -1,
         lowestClosureIdx: -1,
         lowestTurnoverIdx: -1,
@@ -267,6 +269,11 @@ export default function BrandCompareClient() {
       bestSalesIdx: maxIdx((b) => (b.monthlyAvgSalesWon > 0 ? b.monthlyAvgSalesWon : null)),
       bestAreaSalesIdx: maxIdx((b) => (b.areaMonthlySalesWon > 0 ? b.areaMonthlySalesWon : null)),
       lowestCostIdx: minIdx((b) => (b.totalStartupCostWon > 0 ? b.totalStartupCostWon : null)),
+      lowestInteriorIdx: minIdx((b) =>
+        b.interiorCost && b.interiorCost.unitAreaCostAvgWon > 0
+          ? b.interiorCost.unitAreaCostAvgWon
+          : null
+      ),
       bestRatioIdx: maxIdx((b) => getSalesToCostRatio(b)),
       lowestClosureIdx: minIdx((b) => (b.storeCount >= 5 ? b.closureRatePct : null)),
       lowestTurnoverIdx: minIdx((b) => (b.storeCount >= 5 ? b.turnoverRatePct : null)),
@@ -837,6 +844,42 @@ export default function BrandCompareClient() {
                               <div>교육·보증 {formatKRW(b.educationFeeWon + b.depositWon)}</div>
                               <div>인테리어·설비 {formatKRW(b.otherStartupFeeWon)}</div>
                             </div>
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
+
+                  {/* 8-2. 공식 평당 인테리어 비용 */}
+                  <tr>
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/10">
+                      공식 평당 인테리어
+                    </td>
+                    {brands.map((b, i) => {
+                      const ic = b.interiorCost
+                      const isCheapest = winners.lowestInteriorIdx === i
+                      return (
+                        <td key={i} className="p-3.5 sm:p-4 border-r border-white/6 last:border-r-0">
+                          {ic ? (
+                            <>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-extrabold text-white">
+                                  평당 {ic.unitAreaCostRangeText}
+                                </span>
+                                {isCheapest && (
+                                  <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                                    단가 우위
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-[#8E95A2] mt-0.5">
+                                {ic.standardAreaPyeong > 0
+                                  ? `기준 ${ic.standardAreaPyeong}평 · 총 ${ic.totalCostRangeText}`
+                                  : `총 ${ic.totalCostRangeText}`}
+                              </p>
+                            </>
+                          ) : (
+                            <span className="text-xs text-[#717784]">별도 미공시</span>
                           )}
                         </td>
                       )

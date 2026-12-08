@@ -686,6 +686,29 @@ export class RiskEngine {
       })
     }
 
+    const userInteriorPerPyeong = Number(
+      getAnswerValue(input.answersByKey, 'interior_cost_per_pyeong') ?? 0
+    )
+    const officialUnitInterior = ftc.interiorCost?.unitAreaCostAvgWon ?? 0
+    if (
+      userInteriorPerPyeong > 0 &&
+      officialUnitInterior > 0 &&
+      userInteriorPerPyeong > officialUnitInterior * 1.25
+    ) {
+      const overPct = Math.round(
+        ((userInteriorPerPyeong - officialUnitInterior) / officialUnitInterior) * 100
+      )
+      flags.push({
+        session_id: input.sessionId,
+        flag_type: 'discrepancy',
+        severity: overPct >= 40 ? 'critical' : 'warning',
+        title: `제시받은 평당 인테리어비가 공정위 공식 단가보다 ${overPct}% 높음`,
+        description: `입력하신 평당 인테리어비(${formatKRW(userInteriorPerPyeong)})가 공정위 공식 신고 평당 인테리어 범위(${ftc.interiorCost?.unitAreaCostRangeText})보다 높습니다. 본사 지정 시공 거품이나 별도공사 포함 여부를 비교견적으로 대조하세요.`,
+        related_question_ids: [],
+        related_doc_fields: ['interior_cost'],
+      })
+    }
+
     const bench = ftc.industryBenchmark
     if (
       bench &&

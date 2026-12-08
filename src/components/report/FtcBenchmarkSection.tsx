@@ -123,6 +123,7 @@ export default function FtcBenchmarkSection({ ftc }: { ftc: FtcSummaryData }) {
           estimatedAvgPyeong={ftc.estimatedAvgPyeong}
           history={ftc.history}
           regionalStores={ftc.regionalStores}
+          interiorCost={ftc.interiorCost}
         />
       </div>
 

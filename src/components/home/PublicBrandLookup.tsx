@@ -150,6 +150,7 @@ export default function PublicBrandLookup() {
                     ...prev,
                     directStoreCount: data.brand?.directStoreCount ?? prev.directStoreCount,
                     regionalStores: data.brand?.regionalStores ?? [],
+                    interiorCost: data.brand?.interiorCost ?? null,
                   }
                 : prev
             )
@@ -521,6 +522,7 @@ export default function PublicBrandLookup() {
             estimatedAvgPyeong={selected.estimatedAvgPyeong}
             history={selected.history}
             regionalStores={selected.regionalStores}
+            interiorCost={selected.interiorCost}
             loadingRegional={loadingDetail}
           />
 

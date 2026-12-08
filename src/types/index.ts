@@ -362,6 +362,13 @@ export interface ReportData {
       directCount: number
       totalCount: number
     }>
+    interiorCost?: {
+      standardAreaPyeong: number
+      unitAreaCostRangeText: string
+      totalCostRangeText: string
+      unitAreaCostAvgWon: number
+      totalCostAvgWon: number
+    } | null
     industryBenchmark?: {
       categoryName: string
       brandCount: number

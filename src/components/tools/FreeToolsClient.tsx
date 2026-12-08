@@ -324,7 +324,7 @@ export default function FreeToolsClient() {
     )
   }
 
-  const applyFtcToCalculators = (item: FtcBrandSummary) => {
+  const applyBrandValues = (item: FtcBrandSummary) => {
     skipNextFtcSearchRef.current = true
     setAppliedFtcBrand(item)
     setFtcQuery(item.brandName)
@@ -333,6 +333,17 @@ export default function FreeToolsClient() {
     if (item.monthlyAvgSalesWon > 0) {
       setMonthlySales(Math.round(item.monthlyAvgSalesWon / 10000))
     }
+
+    const ic = item.interiorCost
+    const nextPyeong = ic && ic.standardAreaPyeong > 0 ? ic.standardAreaPyeong : storePyeong
+    const nextPerPyeong =
+      ic && ic.unitAreaCostAvgWon > 0
+        ? Math.max(50, Math.round(ic.unitAreaCostAvgWon / 10000))
+        : interiorPerPyeong
+
+    if (ic && ic.standardAreaPyeong > 0) setStorePyeong(ic.standardAreaPyeong)
+    if (ic && ic.unitAreaCostAvgWon > 0) setInteriorPerPyeong(nextPerPyeong)
+
     if (item.totalStartupCostWon > 0) {
       const totalMan = Math.round(item.totalStartupCostWon / 10000)
       setInitialInvest(totalMan)
@@ -340,12 +351,27 @@ export default function FreeToolsClient() {
         (item.franchiseFeeWon + item.educationFeeWon + item.depositWon) / 10000
       )
       setHqBaseFees(baseFeeMan)
-      const etcFacilityMan = Math.max(500, totalMan - baseFeeMan - storePyeong * interiorPerPyeong)
+      const etcFacilityMan = Math.max(500, totalMan - baseFeeMan - nextPyeong * nextPerPyeong)
       setEquipmentCost(etcFacilityMan)
     }
   }
 
-  // URL ?brand=... 진입 시 해당 브랜드 공정위 수치 자동 반영
+  const applyFtcToCalculators = (item: FtcBrandSummary) => {
+    applyBrandValues(item)
+    // 공정위 공식 평당 인테리어 비용(기준 면적·평당 단가)도 상세 API에서 비동기 자동 반영
+    const params = new URLSearchParams({ brand: item.brandName })
+    if (item.hqName) params.set('hq', item.hqName)
+    fetch(`/api/ftc/brands/detail?${params.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { brand?: FtcBrandSummary | null } | null) => {
+        if (d?.brand?.interiorCost) {
+          applyBrandValues(d.brand)
+        }
+      })
+      .catch(() => null)
+  }
+
+  // URL ?brand=... 진입 시 해당 브랜드 공정위 수치(인테리어 단가 포함) 자동 반영
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const brandParam = params.get('brand')?.trim()
@@ -353,10 +379,10 @@ export default function FreeToolsClient() {
     let cancelled = false
     ;(async () => {
       try {
-        const res = await fetch(`/api/ftc/brands/search?q=${encodeURIComponent(brandParam)}&limit=1`)
+        const res = await fetch(`/api/ftc/brands/detail?brand=${encodeURIComponent(brandParam)}`)
         if (!res.ok || cancelled) return
-        const data = (await res.json()) as { brands?: FtcBrandSummary[] }
-        const top = data.brands?.[0]
+        const data = (await res.json()) as { brand?: FtcBrandSummary | null }
+        const top = data.brand
         if (!cancelled && top) {
           skipNextFtcSearchRef.current = true
           setAppliedFtcBrand(top)
@@ -365,6 +391,14 @@ export default function FreeToolsClient() {
           if (top.monthlyAvgSalesWon > 0) {
             setMonthlySales(Math.round(top.monthlyAvgSalesWon / 10000))
           }
+          const ic = top.interiorCost
+          const pyeong = ic && ic.standardAreaPyeong > 0 ? ic.standardAreaPyeong : 15
+          const perPyeong =
+            ic && ic.unitAreaCostAvgWon > 0
+              ? Math.max(50, Math.round(ic.unitAreaCostAvgWon / 10000))
+              : 180
+          if (ic && ic.standardAreaPyeong > 0) setStorePyeong(pyeong)
+          if (ic && ic.unitAreaCostAvgWon > 0) setInteriorPerPyeong(perPyeong)
           if (top.totalStartupCostWon > 0) {
             const totalMan = Math.round(top.totalStartupCostWon / 10000)
             setInitialInvest(totalMan)
@@ -372,7 +406,7 @@ export default function FreeToolsClient() {
               (top.franchiseFeeWon + top.educationFeeWon + top.depositWon) / 10000
             )
             setHqBaseFees(baseFeeMan)
-            setEquipmentCost(Math.max(500, totalMan - baseFeeMan - 15 * 180))
+            setEquipmentCost(Math.max(500, totalMan - baseFeeMan - pyeong * perPyeong))
           }
         }
       } catch {

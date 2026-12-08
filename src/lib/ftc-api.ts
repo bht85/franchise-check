@@ -34,6 +34,14 @@ export interface FtcRegionStoreItem {
   totalCount: number
 }
 
+export interface FtcInteriorCost {
+  standardAreaPyeong: number
+  unitAreaCostRangeText: string
+  totalCostRangeText: string
+  unitAreaCostAvgWon: number
+  totalCostAvgWon: number
+}
+
 export interface FtcBrandSummary {
   year: string
   brandMnno?: string
@@ -66,6 +74,7 @@ export interface FtcBrandSummary {
   totalStartupCostWon: number
   history?: FtcYearPoint[]
   regionalStores?: FtcRegionStoreItem[]
+  interiorCost?: FtcInteriorCost | null
   industryBenchmark?: FtcIndustryBenchmark | null
 }
 
@@ -200,6 +209,11 @@ interface RegionalCacheEntry {
   expiresAt: number
 }
 
+interface InteriorCacheEntry {
+  interiorCost: FtcInteriorCost | null
+  expiresAt: number
+}
+
 const REGIONAL_CACHE_MAX_SIZE = 500
 
 const globalForFtc = globalThis as typeof globalThis & {
@@ -210,6 +224,7 @@ const globalForFtc = globalThis as typeof globalThis & {
   }
   __ftcBundleInFlight?: Promise<{ bundle: FtcCatalogBundle; indexed: IndexedFtcRecord[] }>
   __ftcRegionalCache?: Map<string, RegionalCacheEntry>
+  __ftcInteriorCache?: Map<string, InteriorCacheEntry>
 }
 
 function decodeHtmlEntities(value: string): string {
@@ -855,6 +870,96 @@ export async function fetchFtcDirectStoreCount(brandMnno?: string): Promise<numb
   return res.directStoreCount
 }
 
+function parseThousandWonRange(raw?: string | number | null): {
+  avgWon: number
+  text: string
+} | null {
+  if (raw == null) return null
+  const str = String(raw).trim()
+  if (!str) return null
+  const nums = str
+    .split('~')
+    .map((part) => Number(part.replace(/[^0-9.]/g, '')))
+    .filter((n) => Number.isFinite(n) && n > 0)
+  if (nums.length === 0) return null
+  const minK = nums[0]
+  const maxK = nums.length >= 2 ? nums[1] : nums[0]
+  const avgWon = Math.round(((minK + maxK) / 2) * 1000)
+  const minMan = Math.round(minK / 10)
+  const maxMan = Math.round(maxK / 10)
+  const text =
+    minMan === maxMan
+      ? `${minMan.toLocaleString()}만원`
+      : `${minMan.toLocaleString()}~${maxMan.toLocaleString()}만원`
+  return { avgWon, text }
+}
+
+/**
+ * 공정위 브랜드 가맹점 인테리어 비용정보 API(FftcBrandFrcsIntInfo2_Service)에서
+ * 기준 면적(평), 3.3㎡당 인테리어 단가, 총 인테리어 비용 범위 조회
+ */
+export async function fetchFtcInteriorCost(brandMnno?: string): Promise<FtcInteriorCost | null> {
+  if (!brandMnno) return null
+  const now = Date.now()
+  if (!globalForFtc.__ftcInteriorCache) {
+    globalForFtc.__ftcInteriorCache = new Map()
+  }
+  const cache = globalForFtc.__ftcInteriorCache
+  const cached = cache.get(brandMnno)
+  if (cached !== undefined) {
+    if (cached.expiresAt > now) return cached.interiorCost
+    cache.delete(brandMnno)
+  }
+
+  const encodedKey = getEncodedServiceKey()
+  if (!encodedKey) return null
+
+  try {
+    const url = `https://apis.data.go.kr/1130000/FftcBrandFrcsIntInfo2_Service/getbrandFrcsBzmnIntrrctinfo?serviceKey=${encodedKey}&pageNo=1&numOfRows=5&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&brandMnno=${encodeURIComponent(brandMnno)}`
+    const res = await fetch(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!res.ok) return null
+    const json = (await res.json()) as {
+      resultCode?: string
+      items?: Array<{
+        storCrtraAr?: number
+        unitArIntrrAmtScopeVal?: string
+        intrrAmtScopeVal?: string
+      }>
+    }
+    if (json.resultCode !== '00' || !Array.isArray(json.items) || json.items.length === 0) {
+      return null
+    }
+
+    const row = json.items[0]
+    const unitParsed = parseThousandWonRange(row.unitArIntrrAmtScopeVal)
+    const totalParsed = parseThousandWonRange(row.intrrAmtScopeVal)
+    const standardAreaPyeong = Math.max(0, Math.round(Number(row.storCrtraAr ?? 0)))
+
+    const interiorCost: FtcInteriorCost | null =
+      unitParsed || totalParsed
+        ? {
+            standardAreaPyeong,
+            unitAreaCostRangeText: unitParsed?.text ?? '미공시',
+            totalCostRangeText: totalParsed?.text ?? '미공시',
+            unitAreaCostAvgWon: unitParsed?.avgWon ?? 0,
+            totalCostAvgWon: totalParsed?.avgWon ?? 0,
+          }
+        : null
+
+    if (cache.size >= REGIONAL_CACHE_MAX_SIZE) {
+      const oldestKey = cache.keys().next().value
+      if (oldestKey) cache.delete(oldestKey)
+    }
+    cache.set(brandMnno, { interiorCost, expiresAt: now + CACHE_TTL_MS })
+    return interiorCost
+  } catch {
+    return null
+  }
+}
+
 export async function findFtcBrandRecord(
   brandName: string,
   hqName?: string | null
@@ -897,11 +1002,15 @@ export async function findFtcBrandRecord(
 
   if (!matched) return null
 
-  const { directStoreCount, regionalStores } = await fetchFtcRegionalStores(matched.brandMnno)
+  const [{ directStoreCount, regionalStores }, interiorCost] = await Promise.all([
+    fetchFtcRegionalStores(matched.brandMnno),
+    fetchFtcInteriorCost(matched.brandMnno),
+  ])
   return {
     ...matched,
     directStoreCount,
     regionalStores,
+    interiorCost,
   }
 }
 
@@ -960,11 +1069,15 @@ export async function compareFtcBrands(
       const enrichedPeers = await Promise.all(
         peerCandidates.map(async (peer) => {
           const withBench = attachBenchmark(peer, benchmarks)
-          const { directStoreCount, regionalStores } = await fetchFtcRegionalStores(peer.brandMnno)
+          const [{ directStoreCount, regionalStores }, interiorCost] = await Promise.all([
+            fetchFtcRegionalStores(peer.brandMnno),
+            fetchFtcInteriorCost(peer.brandMnno),
+          ])
           return {
             ...withBench,
             directStoreCount,
             regionalStores,
+            interiorCost,
           }
         })
       )
