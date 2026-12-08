@@ -9,6 +9,8 @@ export async function proxy(request: NextRequest) {
     pathname === '/' ||
     pathname === '/compare' ||
     pathname.startsWith('/compare/') ||
+    pathname === '/area' ||
+    pathname.startsWith('/area/') ||
     pathname === '/pricing' ||
     pathname === '/privacy' ||
     pathname === '/resources' ||
