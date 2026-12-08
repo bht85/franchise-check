@@ -19,7 +19,9 @@ export async function proxy(request: NextRequest) {
     pathname === '/tools' ||
     pathname.startsWith('/tools/') ||
     pathname.startsWith('/auth/') ||
-    pathname.startsWith('/report/')
+    pathname.startsWith('/report/') ||
+    pathname === '/robots.txt' ||
+    pathname === '/sitemap.xml'
 
   // 공개 페이지와 API 라우트는 미들웨어 Auth 왕복을 생략
   if (pathname.startsWith('/api/') || (isPublicRoute && !isAuthRoute)) {
@@ -107,6 +109,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }
