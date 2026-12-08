@@ -28,6 +28,11 @@ export const metadata: Metadata = {
     type: 'website',
     images: [{ url: '/images/hero-dossier.jpg', width: 1200, height: 900, alt: '가맹검증 계약 실사 자료' }],
   },
+  verification: {
+    other: {
+      'naver-site-verification': 'e37523555c5889274cae81d9a3d2b6f7c3d9ad76',
+    },
+  },
 }
 
 export default function RootLayout({
