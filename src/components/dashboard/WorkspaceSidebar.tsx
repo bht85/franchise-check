@@ -9,8 +9,10 @@ import {
   ExternalLink,
   AlertTriangle,
   PlayCircle,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { searchBizinfoGrants, type BizGrantItem } from '@/lib/bizinfo-api'
+import type { PersonalizedMatchContext } from '@/lib/user-matching'
 
 interface NextResumeInfo {
   id: string
@@ -23,6 +25,7 @@ interface NextResumeInfo {
 interface WorkspaceSidebarProps {
   candidateBrands: string[]
   nextSession: NextResumeInfo | null
+  matchContext: PersonalizedMatchContext
 }
 
 function formatGrantBadge(grant: BizGrantItem): { text: string; urgent: boolean } {
@@ -36,11 +39,31 @@ function formatGrantBadge(grant: BizGrantItem): { text: string; urgent: boolean 
 export default async function WorkspaceSidebar({
   candidateBrands,
   nextSession,
+  matchContext,
 }: WorkspaceSidebarProps) {
   let grants: BizGrantItem[] = []
   let totalMatched = 0
+  let effectiveCategory = matchContext.grantCategory
+
   try {
-    const res = await searchBizinfoGrants({ category: 'founder', limit: 3 })
+    let res = await searchBizinfoGrants({
+      region: matchContext.grantRegion,
+      category: effectiveCategory,
+      sigunguHint: matchContext.sigunguHint,
+      industryKeywords: matchContext.industryKeywords,
+      limit: 3,
+    })
+    // 특정 분야+지역 필터에서 0건이면 해당 지역 소상공인 전체(founder)로 안전 폴백
+    if (res.items.length === 0 && effectiveCategory !== 'founder') {
+      effectiveCategory = 'founder'
+      res = await searchBizinfoGrants({
+        region: matchContext.grantRegion,
+        category: 'founder',
+        sigunguHint: matchContext.sigunguHint,
+        industryKeywords: matchContext.industryKeywords,
+        limit: 3,
+      })
+    }
     grants = res.items.slice(0, 3)
     totalMatched = res.totalMatched
   } catch {
@@ -65,6 +88,31 @@ export default async function WorkspaceSidebar({
     candidateBrands.length >= 2
       ? `${candidateBrands.slice(0, 3).join(' · ')}${candidateBrands.length > 3 ? ' 외' : ''} 매출·폐점률·재무·법 위반 나란히 보기`
       : '공식 월평균 매출·폐점률·인테리어비·본사 재무 한눈에 대조'
+
+  const grantsParams = new URLSearchParams()
+  if (matchContext.hasRegionPreference) grantsParams.set('region', matchContext.grantRegion)
+  if (effectiveCategory !== 'founder') grantsParams.set('category', effectiveCategory)
+  if (matchContext.sigunguHint) grantsParams.set('gu', matchContext.sigunguHint)
+  const grantsHref = grantsParams.toString() ? `/grants?${grantsParams.toString()}` : '/grants'
+
+  const areaParams = new URLSearchParams({
+    sido: matchContext.areaSidoCode,
+    category: matchContext.areaCategoryId,
+  })
+  if (matchContext.sigunguHint) areaParams.set('gu', matchContext.sigunguHint)
+  const areaHref = `/area?${areaParams.toString()}`
+
+  const filterBadgeLabel = matchContext.hasRegionPreference
+    ? `${matchContext.grantRegion}${matchContext.sigunguHint ? ` ${matchContext.sigunguHint}` : ''} · ${
+        effectiveCategory === 'finance'
+          ? '정책자금'
+          : effectiveCategory === 'management'
+          ? '전환/경영'
+          : '맞춤'
+      }`
+    : matchContext.hasLoanPreference
+    ? '정책자금·보증 우선'
+    : null
 
   return (
     <div className="space-y-4 static lg:sticky lg:top-24">
@@ -124,7 +172,7 @@ export default async function WorkspaceSidebar({
         )}
       </section>
 
-      {/* 2. 지금 신청 가능한 소상공인 지원금 · 정책자금 TOP 3 */}
+      {/* 2. 지금 신청 가능한 소상공인 지원금 · 정책자금 TOP 3 (프로필·업종 맞춤) */}
       <section className="bg-[#13151C] rounded-2xl p-5 border border-white/10">
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <div className="flex items-center gap-2">
@@ -139,13 +187,29 @@ export default async function WorkspaceSidebar({
             </span>
           )}
         </div>
-        <p className="text-xs text-[#9CA3AF] mb-4 leading-relaxed break-keep">
-          기업마당 기준 예비창업·소상공인 맞춤 공고입니다.
-        </p>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+          {filterBadgeLabel ? (
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#F59E0B]/15 text-[#FBBF24] border border-[#F59E0B]/25">
+              {filterBadgeLabel}
+            </span>
+          ) : (
+            <p className="text-xs text-[#9CA3AF] leading-relaxed break-keep">
+              기업마당 소상공인 맞춤 공고입니다.
+            </p>
+          )}
+          <Link
+            href="/profile"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#9CA3AF] hover:text-[#F59E0B] transition-colors"
+          >
+            <SlidersHorizontal size={11} />
+            {matchContext.hasRegionPreference ? '조건 변경' : '내 지역·업종 설정'}
+          </Link>
+        </div>
 
         {grants.length === 0 ? (
           <div className="text-xs text-[#9CA3AF] py-4 text-center bg-white/5 rounded-xl">
-            현재 지원사업 공고를 불러올 수 없습니다.
+            현재 조건에 맞는 지원사업이 없습니다.
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -183,10 +247,12 @@ export default async function WorkspaceSidebar({
         )}
 
         <Link
-          href="/grants"
+          href={grantsHref}
           className="mt-3.5 flex items-center justify-center gap-1.5 w-full py-2.5 min-h-[40px] bg-white/6 border border-white/10 text-xs font-semibold text-[#CBD5E1] rounded-xl hover:bg-white/10 hover:text-white transition-colors"
         >
-          지역·조건별 지원금 더 보기
+          {matchContext.hasRegionPreference
+            ? `${matchContext.grantRegion} 지원사업 전체 보기`
+            : '지역·조건별 지원금 더 보기'}
           <ArrowRight size={13} />
         </Link>
       </section>
@@ -196,7 +262,7 @@ export default async function WorkspaceSidebar({
         <h2 className="font-bold text-white text-sm mb-3">점포·계약 실전 도구</h2>
         <div className="space-y-2">
           <Link
-            href="/area"
+            href={areaHref}
             className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#0B0C10] border border-white/8 hover:border-[#F59E0B]/45 transition-colors group"
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -206,7 +272,9 @@ export default async function WorkspaceSidebar({
                   동네 상권 밀집도 조회
                 </p>
                 <p className="text-[11px] text-[#8E95A2] truncate">
-                  입점 후보 동 경쟁 점포·프랜차이즈 확인
+                  {matchContext.hasRegionPreference
+                    ? `${matchContext.grantRegion}${matchContext.sigunguHint ? ` ${matchContext.sigunguHint}` : ''} · ${matchContext.industryLabel} 바로 조회`
+                    : `${matchContext.industryLabel} 후보 동 경쟁 점포 확인`}
                 </p>
               </div>
             </div>

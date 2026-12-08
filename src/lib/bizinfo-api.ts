@@ -372,12 +372,23 @@ export async function searchBizinfoGrants(params: {
   region?: string
   category?: GrantCategoryFilter
   query?: string
+  sigunguHint?: string
+  industryKeywords?: string[]
   limit?: number
 }): Promise<{ totalMatched: number; items: BizGrantItem[] }> {
-  const { region = '전체', category = 'founder', query = '', limit = 30 } = params
+  const {
+    region = '전체',
+    category = 'founder',
+    query = '',
+    sigunguHint = '',
+    industryKeywords = [],
+    limit = 30,
+  } = params
   const all = await loadAllBizinfoGrants()
 
   const normQuery = query.trim().toLowerCase()
+  const normSigungu = sigunguHint.replace(/(시|군|구)$/, '').trim()
+  const normIndustry = industryKeywords.map((k) => k.trim()).filter(Boolean)
   const regionTerms = region !== '전체' ? REGION_KEYWORDS[region] ?? [region] : null
 
   const filtered = all.filter((item) => {
@@ -430,9 +441,23 @@ export async function searchBizinfoGrants(params: {
     return true
   })
 
-  // 마감 임박 / 소상공인 관련도 / 최신 등록순 정렬
+  // 마감 임박 / 시·군·구 & 업종 맞춤도 / 소상공인 관련도 / 최신 등록순 정렬
+  const getPersonalBoost = (item: BizGrantItem): number => {
+    let boost = 0
+    const text = `${item.orgName} ${item.title} ${item.summaryText} ${item.hashtags.join(' ')}`
+    if (normSigungu && normSigungu.length >= 2 && text.includes(normSigungu)) {
+      boost += 40
+    }
+    if (normIndustry.length > 0 && normIndustry.some((kw) => text.includes(kw))) {
+      boost += 12
+    }
+    return boost
+  }
+
   filtered.sort((a, b) => {
-    if (a.relevanceScore !== b.relevanceScore) return b.relevanceScore - a.relevanceScore
+    const scoreA = a.relevanceScore + getPersonalBoost(a)
+    const scoreB = b.relevanceScore + getPersonalBoost(b)
+    if (scoreA !== scoreB) return scoreB - scoreA
     if (a.isDeadlineSoon !== b.isDeadlineSoon) return a.isDeadlineSoon ? -1 : 1
     return b.createdAt.localeCompare(a.createdAt)
   })

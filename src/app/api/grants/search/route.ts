@@ -26,11 +26,12 @@ export async function GET(req: NextRequest) {
     ? rawCategory
     : 'founder'
   const query = sanitizeText(req.nextUrl.searchParams.get('q') ?? '', 50)
+  const sigunguHint = sanitizeText(req.nextUrl.searchParams.get('gu') ?? '', 20)
   const limitParam = Number(req.nextUrl.searchParams.get('limit') ?? 30)
   const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 60) : 30
 
   try {
-    const result = await searchBizinfoGrants({ region, category, query, limit })
+    const result = await searchBizinfoGrants({ region, category, query, sigunguHint, limit })
     return NextResponse.json(result, {
       headers: {
         'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=3600',

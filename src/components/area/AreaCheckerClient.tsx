@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import {
   MapPin,
   Store,
@@ -59,17 +60,32 @@ const POPULAR_AREAS = [
 ] as const
 
 export default function AreaCheckerClient() {
+  const searchParams = useSearchParams()
+  const rawSidoParam = searchParams.get('sido')?.trim() ?? ''
+  const rawGuParam = searchParams.get('gu')?.trim() ?? ''
+  const rawCatParam = searchParams.get('category')?.trim() ?? ''
+  const hasCustomRegionParam =
+    (/^\d{2}$/.test(rawSidoParam) && rawSidoParam !== '11') || Boolean(rawGuParam)
+  const initialSidoCode = /^\d{2}$/.test(rawSidoParam) ? rawSidoParam : '11'
+
   const [sidoList, setSidoList] = useState<RegionOption[]>([{ code: '11', name: '서울특별시' }])
-  const [sigunguList, setSigunguList] = useState<RegionOption[]>([{ code: '11440', name: '마포구' }])
-  const [dongList, setDongList] = useState<RegionOption[]>([{ code: '11440660', name: '서교동' }])
+  const [sigunguList, setSigunguList] = useState<RegionOption[]>(() =>
+    hasCustomRegionParam ? [] : [{ code: '11440', name: '마포구' }]
+  )
+  const [dongList, setDongList] = useState<RegionOption[]>(() =>
+    hasCustomRegionParam ? [] : [{ code: '11440660', name: '서교동' }]
+  )
 
-  const [sigunguParent, setSigunguParent] = useState('11')
-  const [dongParent, setDongParent] = useState('11440')
+  const [sigunguParent, setSigunguParent] = useState(() => (hasCustomRegionParam ? '' : '11'))
+  const [dongParent, setDongParent] = useState(() => (hasCustomRegionParam ? '' : '11440'))
 
-  const [selectedSido, setSelectedSido] = useState('11')
-  const [selectedSigungu, setSelectedSigungu] = useState('11440')
-  const [selectedDong, setSelectedDong] = useState('11440660')
-  const [selectedCategory, setSelectedCategory] = useState('cafe')
+  const [selectedSido, setSelectedSido] = useState(initialSidoCode)
+  const [selectedSigungu, setSelectedSigungu] = useState(() => (hasCustomRegionParam ? '' : '11440'))
+  const [selectedDong, setSelectedDong] = useState(() => (hasCustomRegionParam ? '' : '11440660'))
+  const [selectedCategory, setSelectedCategory] = useState(() =>
+    rawCatParam && SDSC_CATEGORIES.some((c) => c.id === rawCatParam) ? rawCatParam : 'cafe'
+  )
+  const pendingGuHintRef = useRef(rawGuParam)
 
   const [analysis, setAnalysis] = useState<DongCompetitionAnalysis | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -113,8 +129,19 @@ export default function AreaCheckerClient() {
             setSelectedDong('')
             setIsLoading(false)
           } else {
+            const guHint = pendingGuHintRef.current
+            pendingGuHintRef.current = ''
+            const guNorm = guHint.replace(/(시|군|구)$/, '').trim()
+            const matchedByHint =
+              guNorm.length >= 2
+                ? items.find((x) => x.name.includes(guHint) || x.name.includes(guNorm))
+                : undefined
             setSelectedSigungu((prev) =>
-              items.some((x) => x.code === prev) ? prev : items[0].code
+              matchedByHint
+                ? matchedByHint.code
+                : items.some((x) => x.code === prev)
+                ? prev
+                : items[0].code
             )
           }
         }

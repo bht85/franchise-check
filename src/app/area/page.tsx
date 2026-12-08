@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import AreaCheckerClient from '@/components/area/AreaCheckerClient'
@@ -34,7 +35,9 @@ export default function AreaCheckerPage() {
           </p>
         </div>
 
-        <AreaCheckerClient />
+        <Suspense fallback={<div className="h-64 bg-[#13151C] rounded-2xl border border-white/10 animate-pulse" />}>
+          <AreaCheckerClient />
+        </Suspense>
       </main>
     </div>
   )

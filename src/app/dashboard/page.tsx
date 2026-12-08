@@ -9,6 +9,7 @@ import type { BrandSession, Brand, ReportData, ScoreLevel } from '@/types'
 import { getScoreLevel, SCORE_LEVEL_CONFIG } from '@/types'
 import { isAdminUser } from '@/lib/security'
 import WorkspaceSidebar from '@/components/dashboard/WorkspaceSidebar'
+import { buildPersonalizedMatchContext, type UserPreferencesShape } from '@/lib/user-matching'
 
 const SCORE_TONE: Record<ScoreLevel, { box: string; badge: string; label: string }> = {
   good: {
@@ -41,11 +42,18 @@ export default async function DashboardPage() {
   if (!user) redirect('/login')
   const userId = user.id
 
-  const { data: sessions, error } = await supabase
-    .from('brand_sessions')
-    .select('*, brand:brands(*), reports(report_data)')
-    .eq('user_id', userId)
-    .order('updated_at', { ascending: false })
+  const [{ data: sessions, error }, { data: profile }] = await Promise.all([
+    supabase
+      .from('brand_sessions')
+      .select('*, brand:brands(*), reports(report_data)')
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false }),
+    supabase
+      .from('user_profiles')
+      .select('preferences')
+      .eq('user_id', userId)
+      .maybeSingle(),
+  ])
 
   if (error) {
     console.error('Supabase query error:', error)
@@ -55,6 +63,24 @@ export default async function DashboardPage() {
     brand: Brand
     reports: { report_data: ReportData }[] | { report_data: ReportData } | null
   })[]
+  const rawPrefs = (profile?.preferences as UserPreferencesShape | null) ?? {}
+  const sessionLocationFallback =
+    typedSessions.map((s) => s.brand?.expected_location).find((loc) => Boolean(loc?.trim())) ?? ''
+  const mergedPrefs: UserPreferencesShape = {
+    ...rawPrefs,
+    target_region: rawPrefs.target_region || sessionLocationFallback,
+  }
+  const brandIndustryHints = typedSessions
+    .flatMap((s) => {
+      const rd = Array.isArray(s.reports) ? s.reports[0]?.report_data : s.reports?.report_data
+      return [
+        rd?.ftc_summary?.categoryMedium,
+        rd?.ftc_summary?.categoryLarge,
+        s.brand?.brand_name,
+      ]
+    })
+    .filter((c): c is string => Boolean(c))
+  const matchContext = buildPersonalizedMatchContext(mergedPrefs, brandIndustryHints)
 
   const completedCount = typedSessions.filter((s) => s.status === 'completed').length
   const inProgressCount = typedSessions.length - completedCount
@@ -422,6 +448,7 @@ export default async function DashboardPage() {
               <WorkspaceSidebar
                 candidateBrands={candidateBrands}
                 nextSession={nextSessionInfo}
+                matchContext={matchContext}
               />
             </Suspense>
           </aside>

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import {
   Search,
   ExternalLink,
@@ -49,10 +50,21 @@ const REGION_CHIPS = [
 const KEYWORD_SUGGESTIONS = ['프랜차이즈', '소상공인', '창업자금', '임대료', '특례보증', '간판'] as const
 
 export default function GrantsExplorerClient() {
-  const [category, setCategory] = useState<GrantCategoryFilter>('founder')
-  const [region, setRegion] = useState<string>('전체')
-  const [query, setQuery] = useState<string>('')
-  const [debouncedQuery, setDebouncedQuery] = useState<string>('')
+  const searchParams = useSearchParams()
+  const initCat = searchParams.get('category') as GrantCategoryFilter | null
+  const initRegion = searchParams.get('region')
+  const initGu = searchParams.get('gu')?.trim() ?? ''
+  const initQ = searchParams.get('q')?.trim() ?? ''
+
+  const [category, setCategory] = useState<GrantCategoryFilter>(() =>
+    initCat && CATEGORY_TABS.some((t) => t.id === initCat) ? initCat : 'founder'
+  )
+  const [region, setRegion] = useState<string>(() =>
+    initRegion && (REGION_CHIPS as readonly string[]).includes(initRegion) ? initRegion : '전체'
+  )
+  const [sigunguHint] = useState<string>(initGu)
+  const [query, setQuery] = useState<string>(initQ)
+  const [debouncedQuery, setDebouncedQuery] = useState<string>(initQ)
 
   const [items, setItems] = useState<BizGrantItem[]>([])
   const [totalMatched, setTotalMatched] = useState<number>(0)
@@ -74,6 +86,7 @@ export default function GrantsExplorerClient() {
           limit: '30',
         })
         if (debouncedQuery) params.set('q', debouncedQuery)
+        if (sigunguHint) params.set('gu', sigunguHint)
         const res = await fetch(`/api/grants/search?${params.toString()}`)
         const data = (await res.json()) as {
           items?: BizGrantItem[]
@@ -99,7 +112,7 @@ export default function GrantsExplorerClient() {
     return () => {
       cancelled = true
     }
-  }, [category, region, debouncedQuery])
+  }, [category, region, sigunguHint, debouncedQuery])
 
   return (
     <div className="space-y-6">
