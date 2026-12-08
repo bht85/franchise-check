@@ -30,11 +30,11 @@ interface GrantsExplorerClientProps {
 }
 
 const CATEGORY_TABS: Array<{ id: GrantCategoryFilter; label: string }> = [
-  { id: 'founder', label: '소상공인 · 프랜차이즈 추천' },
-  { id: 'finance', label: '정책자금 · 특례보증 · 융자' },
-  { id: 'startup', label: '점포 창업 · 임대료 지원' },
-  { id: 'management', label: '간판 · 설비 · 법률 · 운영' },
-  { id: 'all', label: '기타 포함 전체 공고' },
+  { id: 'founder', label: '외식 · 프랜차이즈 추천' },
+  { id: 'finance', label: '초기자금 · 특례보증' },
+  { id: 'startup', label: '간판 · 키오스크 · 위생설비' },
+  { id: 'management', label: '고정비 · 고용 · 수수료' },
+  { id: 'all', label: '기타 포함 전체' },
 ]
 
 const REGION_CHIPS = [
@@ -58,7 +58,16 @@ const REGION_CHIPS = [
   '제주',
 ] as const
 
-const KEYWORD_SUGGESTIONS = ['프랜차이즈', '소상공인', '창업자금', '임대료', '특례보증', '간판'] as const
+const KEYWORD_SUGGESTIONS = [
+  '음식점',
+  '외식',
+  '프랜차이즈',
+  '창업자금',
+  '특례보증',
+  '간판',
+  '위생',
+  '키오스크',
+] as const
 
 export default function GrantsExplorerClient({
   isLoggedIn: initialLoggedIn,
@@ -366,8 +375,8 @@ export default function GrantsExplorerClient({
               ).toLocaleString()}번째 · ${page}/${totalPages}페이지)`
             : ''}
         </p>
-        <p className="text-[11px] text-[#717784]">
-          농어촌·제조·R&amp;D 제외 · 자영업·프랜차이즈 소상공인 해당 공고 우선 선별 (기업마당)
+        <p className="text-xs text-[#9CA3AF]">
+          마켓행사·온라인몰·상인회 제외 · 음식점·카페·프랜차이즈 창업자 실전 지원금 우선 선별
         </p>
       </div>
 
@@ -399,14 +408,12 @@ export default function GrantsExplorerClient({
                 {/* 상단 배지 */}
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                   <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/35">
+                      {item.purposeTag || item.fieldName || '소상공인'}
+                    </span>
                     {item.fieldName && (
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30">
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white/8 text-[#CBD5E1]">
                         {item.fieldName}
-                      </span>
-                    )}
-                    {item.targetName && (
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-white/8 text-[#CBD5E1]">
-                        {item.targetName}
                       </span>
                     )}
                   </div>
@@ -436,8 +443,14 @@ export default function GrantsExplorerClient({
 
                 {/* 요약 */}
                 {item.summaryText && (
-                  <p className="text-[13px] text-[#CBD5E1] leading-relaxed line-clamp-3 mb-3 break-keep">
+                  <p className="text-[13px] text-[#CBD5E1] leading-relaxed line-clamp-3 mb-2.5 break-keep">
                     {item.summaryText}
+                  </p>
+                )}
+
+                {item.purposeReason && (
+                  <p className="text-xs font-semibold text-[#FBBF24] bg-[#F59E0B]/8 border border-[#F59E0B]/20 rounded-lg px-2.5 py-1.5 mb-3 break-keep">
+                    ✓ {item.purposeReason}
                   </p>
                 )}
               </div>

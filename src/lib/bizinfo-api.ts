@@ -17,6 +17,8 @@ export interface BizGrantItem {
   execOrgName: string
   fieldName: string
   targetName: string
+  purposeTag: string
+  purposeReason: string
   summaryText: string
   applyPeriod: string
   dDay: number | null
@@ -176,6 +178,40 @@ const EXCLUDE_PATTERNS = [
   '조달',
 ]
 
+// 일반 오프라인 음식점·카페 창업자가 직접 신청하기 어려운 마켓·온라인몰·상인회·B2B·폐업 공고
+const NON_STORE_FOUNDER_EXCLUDE = [
+  '골목형상점가',
+  '상점가 지정',
+  '상인회',
+  '전통시장 활성화',
+  '제로마켓',
+  '플리마켓',
+  '프리마켓',
+  '야시장',
+  '박람회',
+  '전시회',
+  '면세장',
+  '전용판매장',
+  '라이브커머스',
+  '온라인쇼핑몰',
+  '온라인 쇼핑몰',
+  '온라인 홍보관',
+  '온라인 홍보 지원',
+  '홈쇼핑',
+  '이커머스',
+  'e커머스',
+  '디자인개발',
+  '시제품',
+  '특허',
+  '지식재산',
+  '중소유통업',
+  '물류창고',
+  '폐업',
+  '재기지원',
+  '희망리턴',
+  '철거지원',
+]
+
 const SMALL_BIZ_POSITIVE = [
   '소상공인',
   '자영업',
@@ -186,9 +222,10 @@ const SMALL_BIZ_POSITIVE = [
   '음식점',
   '식품위생',
   '식품진흥',
+  '식품안심',
+  '먹거리',
   '카페',
   '상권',
-  '골목',
   '착한가격',
   '간판',
   '임대료',
@@ -198,6 +235,9 @@ const SMALL_BIZ_POSITIVE = [
   '생애 첫 창업',
   '생애 최초',
   '창업자금',
+  '키오스크',
+  '디지털 주문',
+  '스마트상점',
 ]
 
 const SPECIFIC_REGION_NAMES = Object.keys(REGION_KEYWORDS)
@@ -210,6 +250,30 @@ function isExcludedNonRetail(raw: {
 }): boolean {
   const hay = `${raw.title} ${raw.targetName} ${raw.summaryText} ${raw.hashtags.join(' ')}`.toLowerCase()
   return EXCLUDE_PATTERNS.some((kw) => hay.includes(kw))
+}
+
+function isExcludedForFoodFounder(raw: {
+  title: string
+  targetName: string
+  summaryText: string
+  hashtags: string[]
+}): boolean {
+  if (isExcludedNonRetail(raw)) return true
+  const hay = `${raw.title} ${raw.targetName} ${raw.summaryText} ${raw.hashtags.join(' ')}`.toLowerCase()
+  if (NON_STORE_FOUNDER_EXCLUDE.some((kw) => hay.includes(kw))) return true
+  // '중소기업' 대상 자금이면서 본문/제목에 소상공인·자영업·외식·창업 특례 언급이 전혀 없으면 제외
+  if (
+    raw.targetName.includes('중소기업') &&
+    !hay.includes('소상공인') &&
+    !hay.includes('자영업') &&
+    !hay.includes('음식점') &&
+    !hay.includes('외식') &&
+    !hay.includes('프랜차이즈') &&
+    !hay.includes('청년창업')
+  ) {
+    return true
+  }
+  return false
 }
 
 function isSmallBizOrFranchiseRelevant(raw: {
@@ -225,28 +289,115 @@ function isSmallBizOrFranchiseRelevant(raw: {
   return SMALL_BIZ_POSITIVE.some((kw) => hay.includes(kw))
 }
 
-function computeFounderRelevance(raw: {
+function classifyFounderGrant(raw: {
   title: string
   fieldName: string
   targetName: string
   summaryText: string
   hashtags: string[]
-}): number {
+}): { score: number; purposeTag: string; purposeReason: string } {
   const text = `${raw.title} ${raw.targetName} ${raw.hashtags.join(' ')} ${raw.summaryText}`.toLowerCase()
-  if (isExcludedNonRetail(raw)) return -100
+  if (isExcludedNonRetail(raw)) {
+    return { score: -100, purposeTag: '일반 지원', purposeReason: '소상공인·일반 지원 공고' }
+  }
 
   let score = 0
-  if (text.includes('프랜차이즈') || text.includes('가맹')) score += 60
-  if (raw.targetName.includes('소상공인') || text.includes('소상공인')) score += 40
-  if (text.includes('자영업') || text.includes('외식') || text.includes('음식점') || text.includes('식품진흥')) score += 28
-  if (text.includes('예비창업') || text.includes('초기창업') || text.includes('청년창업') || text.includes('생애 첫')) score += 24
-  if (text.includes('정책자금') || text.includes('특례보증') || text.includes('융자') || text.includes('이차보전')) score += 20
-  if (text.includes('점포') || text.includes('임대료') || text.includes('간판') || text.includes('인테리어') || text.includes('키오스크')) score += 20
-  if (raw.fieldName === '금융' || raw.fieldName === '창업') score += 10
-  if (raw.fieldName === '경영' || raw.fieldName === '내수') score += 6
-  // 폐업·재기 지원은 예비·초기 창업자 기본 추천에서 후순위 배치
-  if (text.includes('폐업') || text.includes('재기지원')) score -= 35
-  return score
+  const isFoodOrFranchise =
+    text.includes('프랜차이즈') ||
+    text.includes('가맹') ||
+    text.includes('외식') ||
+    text.includes('음식점') ||
+    text.includes('식품위생') ||
+    text.includes('식품안심') ||
+    text.includes('먹거리') ||
+    text.includes('카페')
+  const isFacility =
+    text.includes('간판') ||
+    text.includes('키오스크') ||
+    text.includes('디지털 주문') ||
+    text.includes('스마트기기') ||
+    text.includes('스마트상점') ||
+    text.includes('인테리어') ||
+    text.includes('청소비') ||
+    text.includes('위생등급')
+  const isStartupSeed =
+    text.includes('예비창업') ||
+    text.includes('초기창업') ||
+    text.includes('청년창업') ||
+    text.includes('청년가게') ||
+    text.includes('생애 첫') ||
+    text.includes('생애 최초') ||
+    text.includes('창업자금')
+  const isFinance =
+    text.includes('정책자금') ||
+    text.includes('특례보증') ||
+    text.includes('융자') ||
+    text.includes('이차보전') ||
+    text.includes('이자비용') ||
+    text.includes('비즈플러스')
+  const isFixedCost =
+    text.includes('고용보험') ||
+    text.includes('산재보험') ||
+    text.includes('카드수수료') ||
+    text.includes('배달수수료') ||
+    text.includes('임대료') ||
+    text.includes('법률')
+
+  if (text.includes('프랜차이즈') || text.includes('가맹')) score += 75
+  if (
+    text.includes('외식') ||
+    text.includes('음식점') ||
+    text.includes('식품위생') ||
+    text.includes('식품안심') ||
+    text.includes('먹거리') ||
+    text.includes('카페')
+  ) {
+    score += 70
+  }
+  if (isFacility) score += 50
+  if (isStartupSeed) score += 45
+  if (isFinance) score += 35
+  if (isFixedCost) score += 34
+  if (raw.targetName.includes('소상공인') || text.includes('소상공인')) score += 24
+  if (text.includes('자영업') || text.includes('점포')) score += 16
+  if (raw.fieldName === '금융' || raw.fieldName === '창업') score += 8
+  if (isExcludedForFoodFounder(raw)) score -= 80
+
+  let purposeTag = '소상공인 일반'
+  let purposeReason = '자영업·소상공인 운영 및 경영 지원'
+
+  if (text.includes('프랜차이즈') || text.includes('가맹')) {
+    purposeTag = '프랜차이즈 · 가맹 특화'
+    purposeReason = '가맹점주·프랜차이즈 창업자 대상 직접 지원'
+  } else if (
+    text.includes('외식') ||
+    text.includes('음식점') ||
+    text.includes('식품위생') ||
+    text.includes('식품안심') ||
+    text.includes('먹거리') ||
+    text.includes('카페')
+  ) {
+    purposeTag = isFacility ? '음식점 위생 · 설비' : '음식점 · 카페 맞춤'
+    purposeReason = isFacility
+      ? '음식점 위생관리·디지털 주문·매장 설비비 절감'
+      : '외식업·카페 창업을 준비하는 예비 점주 맞춤 공고'
+  } else if (isFacility) {
+    purposeTag = '간판 · 키오스크 · 설비'
+    purposeReason = '매장 오픈 시 간판·키오스크 등 초기 시설비 절감'
+  } else if (isStartupSeed) {
+    purposeTag = '초기 · 청년 창업 지원'
+    purposeReason = '생애 첫 창업 및 청년 예비 점주 자금·보증 지원'
+  } else if (isFinance) {
+    purposeTag = '창업자금 · 특례보증'
+    purposeReason = '고금리 대출 전 저금리 정책자금·이자보전 활용'
+  } else if (isFixedCost) {
+    purposeTag = '고정비 · 수수료 절감'
+    purposeReason = '고용보험료·카드수수료 등 매월 매장 고정비 부담 완화'
+  } else if (isFoodOrFranchise) {
+    purposeTag = '외식 · 소상공인 맞춤'
+  }
+
+  return { score, purposeTag, purposeReason }
 }
 
 async function fetchBizinfoPage(pageNo: number, numOfRows: number, key: string): Promise<{
@@ -325,7 +476,11 @@ async function loadAllBizinfoGrants(): Promise<BizGrantItem[]> {
         .map((t) => t.trim())
         .filter(Boolean)
       const deadline = parseDeadline(r.reqstBeginEndDe)
-      const relevanceScore = computeFounderRelevance({
+      const {
+        score: relevanceScore,
+        purposeTag,
+        purposeReason,
+      } = classifyFounderGrant({
         title,
         fieldName,
         targetName,
@@ -341,6 +496,8 @@ async function loadAllBizinfoGrants(): Promise<BizGrantItem[]> {
         execOrgName: String(r.excInsttNm ?? '').trim(),
         fieldName,
         targetName,
+        purposeTag,
+        purposeReason,
         summaryText,
         applyPeriod: deadline.applyPeriod,
         dDay: deadline.dDay,
@@ -404,22 +561,52 @@ export async function searchBizinfoGrants(params: {
     if (item.isClosed) return false
 
     const smallBizFit = isSmallBizOrFranchiseRelevant(item)
+    const foodFounderFit = !isExcludedForFoodFounder(item)
+    const itemText = `${item.title} ${item.summaryText} ${item.hashtags.join(' ')}`.toLowerCase()
 
     if (category === 'founder') {
-      if (!smallBizFit || item.relevanceScore < 25) return false
+      if (!smallBizFit || !foodFounderFit || item.relevanceScore < 42) return false
     } else if (category === 'finance') {
       const fin =
         item.fieldName === '금융' ||
-        item.title.includes('자금') ||
-        item.title.includes('융자') ||
-        item.title.includes('보증')
-      if (!fin || !smallBizFit) return false
+        itemText.includes('자금') ||
+        itemText.includes('융자') ||
+        itemText.includes('보증') ||
+        itemText.includes('이자') ||
+        itemText.includes('비즈플러스')
+      if (!fin || !smallBizFit || !foodFounderFit) return false
     } else if (category === 'startup') {
-      const st = item.fieldName === '창업' || item.title.includes('창업')
-      if (!st || !smallBizFit) return false
+      // 점포 오픈 시 간판·키오스크·위생설비·점포 창업 지원 공고
+      const fac =
+        item.fieldName === '창업' ||
+        itemText.includes('간판') ||
+        itemText.includes('키오스크') ||
+        itemText.includes('디지털 주문') ||
+        itemText.includes('스마트기기') ||
+        itemText.includes('스마트상점') ||
+        itemText.includes('위생') ||
+        itemText.includes('청소비') ||
+        itemText.includes('인테리어') ||
+        itemText.includes('생애 첫') ||
+        itemText.includes('청년창업') ||
+        itemText.includes('청년가게') ||
+        itemText.includes('점포')
+      if (!fac || !smallBizFit || !foodFounderFit) return false
     } else if (category === 'management') {
-      const mgmt = item.fieldName === '경영' || item.fieldName === '내수'
-      if (!mgmt || !smallBizFit) return false
+      // 고정비(고용·산재보험, 카드·배달수수료, 임대료) 및 가맹 법률·외식 경영 지원
+      const fixedOrOps =
+        itemText.includes('보험') ||
+        itemText.includes('수수료') ||
+        itemText.includes('임대료') ||
+        itemText.includes('법률') ||
+        itemText.includes('프랜차이즈') ||
+        itemText.includes('가맹') ||
+        itemText.includes('외식') ||
+        itemText.includes('음식점') ||
+        itemText.includes('착한가격')
+      if (!fixedOrOps || !smallBizFit || !foodFounderFit) return false
+    } else if (category === 'all') {
+      if (!smallBizFit) return false
     }
 
     if (regionList.length > 0) {
