@@ -3,6 +3,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import {
   buildPersonalizedMatchContext,
   type PersonalizedMatchContext,
+  type SavedCompareEntry,
+  type ToolCalculatorPrefs,
   type UserPreferencesShape,
 } from '@/lib/user-matching'
 
@@ -10,11 +12,14 @@ export interface ServerPersonalizationResult {
   isLoggedIn: boolean
   hasCustomProfileOrSession: boolean
   matchContext: PersonalizedMatchContext | null
+  savedCalculator: ToolCalculatorPrefs | null
+  savedCompares: SavedCompareEntry[]
+  sessionBrands: string[]
 }
 
 /**
  * 비로그인 방문자는 sb- 인증 쿠키 확인만으로 DB 호출을 0회로 건너뛰고,
- * 로그인 사용자에게만 저장된 희망 지역·업종·대출 조건 + 검토 브랜드 정보를 반환합니다.
+ * 로그인 사용자에게만 저장된 희망 지역·업종·대출 조건 + 계산기/비교함 기록을 반환합니다.
  */
 export async function getServerPersonalization(): Promise<ServerPersonalizationResult> {
   const cookieStore = await cookies()
@@ -24,6 +29,9 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
       isLoggedIn: false,
       hasCustomProfileOrSession: false,
       matchContext: null,
+      savedCalculator: null,
+      savedCompares: [],
+      sessionBrands: [],
     }
   }
 
@@ -38,6 +46,9 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
         isLoggedIn: false,
         hasCustomProfileOrSession: false,
         matchContext: null,
+        savedCalculator: null,
+        savedCompares: [],
+        sessionBrands: [],
       }
     }
 
@@ -52,7 +63,7 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
         .select('brand:brands(brand_name, expected_location), reports(report_data)')
         .eq('user_id', user.id)
         .order('updated_at', { ascending: false })
-        .limit(5),
+        .limit(8),
     ])
 
     const rawPrefs = (profile?.preferences as UserPreferencesShape | null) ?? {}
@@ -86,6 +97,27 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
       })
       .filter((c): c is string => Boolean(c))
 
+    const sessionBrands = Array.from(
+      new Set(
+        typedSessions
+          .map((s) => s.brand?.brand_name?.trim())
+          .filter((n): n is string => Boolean(n))
+      )
+    ).slice(0, 4)
+
+    const savedCalculator =
+      rawPrefs.tool_calculator &&
+      typeof rawPrefs.tool_calculator === 'object' &&
+      !Array.isArray(rawPrefs.tool_calculator)
+        ? (rawPrefs.tool_calculator as ToolCalculatorPrefs)
+        : null
+
+    const savedCompares = Array.isArray(rawPrefs.saved_compares)
+      ? (rawPrefs.saved_compares as SavedCompareEntry[]).filter(
+          (c) => c && Array.isArray(c.brands) && c.brands.length > 0
+        )
+      : []
+
     const matchContext = buildPersonalizedMatchContext(mergedPrefs, brandIndustryHints)
     const hasCustomProfileOrSession =
       matchContext.hasRegionPreference ||
@@ -98,12 +130,18 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
       isLoggedIn: true,
       hasCustomProfileOrSession,
       matchContext,
+      savedCalculator,
+      savedCompares,
+      sessionBrands,
     }
   } catch {
     return {
       isLoggedIn: false,
       hasCustomProfileOrSession: false,
       matchContext: null,
+      savedCalculator: null,
+      savedCompares: [],
+      sessionBrands: [],
     }
   }
 }

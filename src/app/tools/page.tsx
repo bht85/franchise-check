@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import FreeToolsClient from '@/components/tools/FreeToolsClient'
+import { getServerPersonalization } from '@/lib/server-personalization'
 
 export const metadata: Metadata = {
   title: '자영업·프랜차이즈 무료 창업 계산기 3종 | 가맹검증',
@@ -13,7 +14,9 @@ export const metadata: Metadata = {
   },
 }
 
-export default function FreeToolsPage() {
+export default async function FreeToolsPage() {
+  const personalization = await getServerPersonalization()
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
@@ -33,7 +36,7 @@ export default function FreeToolsPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <DashboardHeader />
+      <DashboardHeader initialLoggedIn={personalization.isLoggedIn} />
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <div className="max-w-2xl mb-8 sm:mb-10">
@@ -41,7 +44,9 @@ export default function FreeToolsPage() {
             <span className="text-sm font-black tracking-wider text-[#F59E0B] uppercase">
               FREE FOUNDER TOOLS
             </span>
-            <span className="text-xs text-[#717784]">로그인 없이 즉시 사용</span>
+            <span className="text-xs text-[#717784]">
+              {personalization.isLoggedIn ? '내 계산 조건 저장·불러오기 지원' : '로그인 없이 즉시 사용'}
+            </span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight mb-3 break-keep">
             계약 전 직접 두드려보는 <span className="text-[#F59E0B]">실전 손익 · 창업비</span> 계산기
@@ -51,7 +56,10 @@ export default function FreeToolsPage() {
           </p>
         </div>
 
-        <FreeToolsClient />
+        <FreeToolsClient
+          isLoggedIn={personalization.isLoggedIn}
+          savedCalculator={personalization.savedCalculator}
+        />
       </main>
     </div>
   )

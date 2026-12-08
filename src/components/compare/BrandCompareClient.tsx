@@ -17,9 +17,18 @@ import {
   TrendingUp,
   TrendingDown,
   RotateCcw,
+  Bookmark,
 } from 'lucide-react'
 import { formatKRW } from '@/types'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
+import type { SavedCompareEntry } from '@/lib/user-matching'
+import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
+
+interface BrandCompareClientProps {
+  isLoggedIn?: boolean
+  savedCompares?: SavedCompareEntry[]
+  sessionBrands?: string[]
+}
 
 const BATTLE_PRESETS: Array<{ label: string; brands: string[] }> = [
   { label: '저가커피 4대장', brands: ['메가커피', '컴포즈커피', '빽다방', '더벤티'] },
@@ -57,10 +66,18 @@ function getSalesToCostRatio(b: FtcBrandSummary): number | null {
   return Math.round((b.annualAvgSalesWon / b.totalStartupCostWon) * 10) / 10
 }
 
-export default function BrandCompareClient() {
+export default function BrandCompareClient({
+  isLoggedIn = false,
+  savedCompares: initialSavedCompares = [],
+  sessionBrands = [],
+}: BrandCompareClientProps) {
   const [brands, setBrands] = useState<FtcBrandSummary[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [activePreset, setActivePreset] = useState<string>('저가커피 4대장')
+  const [savedCompares, setSavedCompares] = useState<SavedCompareEntry[]>(initialSavedCompares)
+  const [isSavingCompare, setIsSavingCompare] = useState(false)
+  const [saveFeedback, setSaveFeedback] = useState<'saved' | 'error' | null>(null)
+  const [personalNoticeLabel, setPersonalNoticeLabel] = useState<string>('')
 
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<FtcBrandSummary[]>([])
@@ -85,23 +102,36 @@ export default function BrandCompareClient() {
     window.history.replaceState({}, '', url.toString())
   }
 
-  // 최초 진입 시 URL ?brands=... 파라미터 또는 기본 프리셋(저가커피 4대장) 로드
+  // 최초 진입 시 URL ?brands=... → 저장 비교함 최신 조합 → 내 가맹검증 후보 → 기본 프리셋 순으로 로드
   useEffect(() => {
     let cancelled = false
     const params = new URLSearchParams(window.location.search)
     const rawBrands = params.get('brands')?.trim() ?? ''
     const fillPeers = params.get('peers') === '1'
+    const firstSaved = initialSavedCompares[0]
     const initialList = rawBrands
       ? rawBrands
           .split(',')
           .map((s) => s.trim())
           .filter(Boolean)
           .slice(0, 4)
+      : firstSaved && firstSaved.brands.length > 0
+      ? firstSaved.brands
+      : sessionBrands.length > 0
+      ? sessionBrands
       : BATTLE_PRESETS[0].brands
 
     ;(async () => {
       try {
-        if (rawBrands) setActivePreset('')
+        if (rawBrands) {
+          setActivePreset('')
+        } else if (firstSaved && firstSaved.brands.length > 0) {
+          setActivePreset(`saved:${firstSaved.id}`)
+          setPersonalNoticeLabel(`저장한 비교 조합 「${firstSaved.name}」`)
+        } else if (sessionBrands.length > 0) {
+          setActivePreset('session-brands')
+          setPersonalNoticeLabel(`내 가맹검증 후보 ${sessionBrands.length}개`)
+        }
         const qs = new URLSearchParams({ brands: initialList.join(',') })
         if (fillPeers || initialList.length === 1) qs.set('peers', '1')
         const res = await fetch(`/api/ftc/brands/compare?${qs.toString()}`)
@@ -121,6 +151,7 @@ export default function BrandCompareClient() {
     return () => {
       cancelled = true
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // 브랜드 추가 검색 자동완성
@@ -161,6 +192,9 @@ export default function BrandCompareClient() {
 
   const loadPreset = async (label: string, presetBrands: string[]) => {
     setActivePreset(label)
+    if (!label.startsWith('saved:') && label !== 'session-brands') {
+      setPersonalNoticeLabel('')
+    }
     setIsLoading(true)
     try {
       const res = await fetch(
@@ -314,8 +348,72 @@ export default function BrandCompareClient() {
     }
   }
 
+  const persistSavedCompares = async (nextList: SavedCompareEntry[]) => {
+    const res = await fetch('/api/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preferences: { saved_compares: nextList } }),
+    })
+    if (!res.ok) throw new Error('저장 실패')
+  }
+
+  const handleSaveCurrentCompare = async () => {
+    if (!isLoggedIn || brands.length === 0 || isSavingCompare) return
+    setIsSavingCompare(true)
+    setSaveFeedback(null)
+    try {
+      const names = brands.map((b) => b.brandName)
+      const label = names.length === 1 ? names[0] : `${names[0]} 외 ${names.length - 1}개`
+      const id = `cmp-${Date.now()}`
+      const nextEntry: SavedCompareEntry = {
+        id,
+        name: label,
+        brands: names,
+        savedAt: new Date().toISOString(),
+      }
+      // 동일 브랜드 조합이 이미 있으면 최신으로 교체
+      const filtered = savedCompares.filter(
+        (c) => c.brands.join('|') !== names.join('|')
+      )
+      const nextList = [nextEntry, ...filtered].slice(0, 10)
+      await persistSavedCompares(nextList)
+      setSavedCompares(nextList)
+      setActivePreset(`saved:${id}`)
+      setSaveFeedback('saved')
+      setTimeout(() => setSaveFeedback(null), 2200)
+    } catch {
+      setSaveFeedback('error')
+    } finally {
+      setIsSavingCompare(false)
+    }
+  }
+
+  const handleDeleteSavedCompare = async (id: string) => {
+    const nextList = savedCompares.filter((c) => c.id !== id)
+    setSavedCompares(nextList)
+    if (activePreset === `saved:${id}`) setActivePreset('')
+    try {
+      await persistSavedCompares(nextList)
+    } catch {
+      // 무시
+    }
+  }
+
   return (
     <div className="space-y-6">
+      <PersonalizationNotice
+        mode="compare"
+        isLoggedIn={isLoggedIn}
+        isPersonalizedActive={Boolean(personalNoticeLabel)}
+        summaryLabel={personalNoticeLabel}
+        loginRedirectPath="/compare"
+        hideProfileLink
+        onResetToDefault={() => {
+          setPersonalNoticeLabel('')
+          loadPreset(BATTLE_PRESETS[0].label, BATTLE_PRESETS[0].brands)
+        }}
+      />
+
       {/* 상단 컨트롤 바: 원탭 라이벌 프리셋 + 브랜드 추가 검색 */}
       <div className="bg-[#13151C] border border-white/10 rounded-2xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -421,7 +519,64 @@ export default function BrandCompareClient() {
           </div>
         </div>
 
-        {/* 현재 담긴 브랜드 칩 + 카톡 링크 복사 / 초기화 */}
+        {/* 내 저장 비교함 / 내 가맹검증 후보 빠른 불러오기 (로그인 시) */}
+        {isLoggedIn && (savedCompares.length > 0 || sessionBrands.length > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-white/8">
+            <span className="text-xs font-bold text-[#F59E0B] shrink-0 mr-1 flex items-center gap-1">
+              <Bookmark size={12} /> 내 비교함:
+            </span>
+            {sessionBrands.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPersonalNoticeLabel(`내 가맹검증 후보 ${sessionBrands.length}개`)
+                  loadPreset('session-brands', sessionBrands)
+                }}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                  activePreset === 'session-brands'
+                    ? 'bg-[#F59E0B]/20 text-[#FBBF24] border-[#F59E0B]/50'
+                    : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40 hover:text-white'
+                }`}
+              >
+                내 가맹검증 후보 ({sessionBrands.length})
+              </button>
+            )}
+            {savedCompares.map((entry) => {
+              const active = activePreset === `saved:${entry.id}`
+              return (
+                <div
+                  key={entry.id}
+                  className={`inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                    active
+                      ? 'bg-[#F59E0B]/20 text-[#FBBF24] border-[#F59E0B]/50'
+                      : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPersonalNoticeLabel(`저장한 비교 조합 「${entry.name}」`)
+                      loadPreset(`saved:${entry.id}`, entry.brands)
+                    }}
+                    className="hover:text-white cursor-pointer"
+                  >
+                    {entry.name}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSavedCompare(entry.id)}
+                    aria-label={`${entry.name} 삭제`}
+                    className="text-[#717784] hover:text-rose-400 p-0.5 cursor-pointer"
+                  >
+                    <X size={11} />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {/* 현재 담긴 브랜드 칩 + 저장 / 카톡 링크 복사 / 초기화 */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-white/8">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs text-[#9CA3AF] mr-1">
@@ -459,7 +614,36 @@ export default function BrandCompareClient() {
           </div>
 
           {brands.length > 0 && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {isLoggedIn ? (
+                <button
+                  type="button"
+                  onClick={handleSaveCurrentCompare}
+                  disabled={isSavingCompare}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B0C10] hover:bg-white/8 border border-[#F59E0B]/35 text-xs font-bold text-[#FBBF24] transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {isSavingCompare ? (
+                    <Loader2 size={13} className="animate-spin" />
+                  ) : saveFeedback === 'saved' ? (
+                    <Check size={13} className="text-emerald-400" />
+                  ) : (
+                    <Bookmark size={13} />
+                  )}
+                  {saveFeedback === 'saved'
+                    ? '내 비교함에 저장됨!'
+                    : saveFeedback === 'error'
+                    ? '저장 오류'
+                    : '내 비교함에 저장'}
+                </button>
+              ) : (
+                <Link
+                  href="/login?redirect_to=%2Fcompare"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B0C10] hover:bg-white/8 border border-white/12 text-xs font-semibold text-[#CBD5E1] transition-colors"
+                >
+                  <Bookmark size={13} className="text-[#F59E0B]" />
+                  로그인 후 저장
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={handleCopyTextSummary}

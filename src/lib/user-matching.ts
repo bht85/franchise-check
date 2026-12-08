@@ -1,11 +1,44 @@
 import type { GrantCategoryFilter } from '@/lib/bizinfo-api'
 
+export interface ToolCalculatorPrefs {
+  monthlySales: number
+  cogsPct: number
+  rent: number
+  labor: number
+  etcPct: number
+  deliverySharePct: number
+  initialInvest: number
+  storePyeong: number
+  interiorPerPyeong: number
+  hqBaseFees: number
+  equipmentCost: number
+  propertyCost: number
+  selectedExtras: string[]
+  menuPrice: number
+  foodAndPackCost: number
+  platformFeePct: number
+  ownerDeliveryFee: number
+  couponAdCost: number
+  monthlyFixedForDelivery: number
+  lastBrandName?: string
+  updatedAt?: string
+}
+
+export interface SavedCompareEntry {
+  id: string
+  name: string
+  brands: string[]
+  savedAt: string
+}
+
 export interface UserPreferencesShape {
   target_region?: unknown
   target_industry?: unknown
   open_timeline?: unknown
   use_loan?: unknown
   own_capital?: unknown
+  tool_calculator?: unknown
+  saved_compares?: unknown
 }
 
 export interface PersonalizedMatchContext {

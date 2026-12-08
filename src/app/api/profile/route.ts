@@ -5,9 +5,88 @@ import {
   sanitizeText,
   verifySameOrigin,
 } from '@/lib/security'
+import type { SavedCompareEntry, ToolCalculatorPrefs } from '@/lib/user-matching'
 
 const ALLOWED_LOAN_VALUES = new Set(['', 'no', 'partial', 'major', 'true', 'false'])
 const ALLOWED_TIMELINE_VALUES = new Set(['', 'within_2m', 'within_6m', 'after_6m', 'transfer'])
+const ALLOWED_EXTRA_KEYS = new Set([
+  'demolition',
+  'electric',
+  'hvac',
+  'signage',
+  'gas_duct',
+  'reserve',
+])
+
+function clampNum(val: unknown, min: number, max: number, fallback: number): number {
+  const n = Number(val)
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(max, Math.max(min, Math.round(n * 10) / 10))
+}
+
+function sanitizeToolCalculator(raw: unknown): ToolCalculatorPrefs | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const r = raw as Record<string, unknown>
+  const extras = Array.isArray(r.selectedExtras)
+    ? r.selectedExtras
+        .map((k) => String(k))
+        .filter((k) => ALLOWED_EXTRA_KEYS.has(k))
+        .slice(0, 10)
+    : ['demolition', 'electric', 'hvac', 'signage', 'reserve']
+
+  const lastBrandName = sanitizeText(r.lastBrandName ?? '', 60)
+  return {
+    monthlySales: clampNum(r.monthlySales, 0, 100_000, 3500),
+    cogsPct: clampNum(r.cogsPct, 0, 95, 38),
+    rent: clampNum(r.rent, 0, 50_000, 220),
+    labor: clampNum(r.labor, 0, 50_000, 450),
+    etcPct: clampNum(r.etcPct, 0, 80, 8),
+    deliverySharePct: clampNum(r.deliverySharePct, 0, 100, 30),
+    initialInvest: clampNum(r.initialInvest, 0, 500_000, 8500),
+    storePyeong: clampNum(r.storePyeong, 1, 500, 15),
+    interiorPerPyeong: clampNum(r.interiorPerPyeong, 0, 2000, 180),
+    hqBaseFees: clampNum(r.hqBaseFees, 0, 100_000, 1500),
+    equipmentCost: clampNum(r.equipmentCost, 0, 100_000, 2500),
+    propertyCost: clampNum(r.propertyCost, 0, 500_000, 3000),
+    selectedExtras: extras,
+    menuPrice: clampNum(r.menuPrice, 1000, 500_000, 22000),
+    foodAndPackCost: clampNum(r.foodAndPackCost, 0, 500_000, 7500),
+    platformFeePct: clampNum(r.platformFeePct, 0, 50, 12.8),
+    ownerDeliveryFee: clampNum(r.ownerDeliveryFee, 0, 50_000, 3200),
+    couponAdCost: clampNum(r.couponAdCost, 0, 50_000, 1000),
+    monthlyFixedForDelivery: clampNum(r.monthlyFixedForDelivery, 0, 50_000, 400),
+    ...(lastBrandName ? { lastBrandName } : {}),
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+function sanitizeSavedCompares(raw: unknown): SavedCompareEntry[] | null {
+  if (!Array.isArray(raw)) return null
+  const result: SavedCompareEntry[] = []
+  const seenIds = new Set<string>()
+  for (const item of raw.slice(0, 10)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const obj = item as Record<string, unknown>
+    const id = sanitizeText(obj.id ?? '', 40) || `cmp-${Date.now()}-${result.length}`
+    if (seenIds.has(id)) continue
+    const brands = Array.isArray(obj.brands)
+      ? Array.from(
+          new Set(obj.brands.map((b) => sanitizeText(b, 60)).filter((b) => b.length > 0))
+        ).slice(0, 4)
+      : []
+    if (brands.length === 0) continue
+    seenIds.add(id)
+    const defaultName =
+      brands.length === 1 ? brands[0] : `${brands[0]} 외 ${brands.length - 1}개`
+    result.push({
+      id,
+      name: sanitizeText(obj.name ?? '', 40) || defaultName,
+      brands,
+      savedAt: sanitizeText(obj.savedAt ?? '', 40) || new Date().toISOString(),
+    })
+  }
+  return result
+}
 
 export async function POST(req: NextRequest) {
   if (!verifySameOrigin(req)) {
@@ -89,6 +168,16 @@ export async function POST(req: NextRequest) {
     const optedIn = incoming.marketing_opt_in === true || incoming.marketing_opt_in === 'true'
     safeUpdates.marketing_opt_in = optedIn
     safeUpdates.marketing_opt_in_at = optedIn ? new Date().toISOString() : null
+  }
+
+  if ('tool_calculator' in incoming) {
+    const calc = sanitizeToolCalculator(incoming.tool_calculator)
+    if (calc) safeUpdates.tool_calculator = calc
+  }
+
+  if ('saved_compares' in incoming) {
+    const list = sanitizeSavedCompares(incoming.saved_compares)
+    if (list !== null) safeUpdates.saved_compares = list
   }
 
   const mergedPreferences: Record<string, unknown> = {

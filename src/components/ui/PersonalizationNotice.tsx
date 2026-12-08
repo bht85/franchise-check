@@ -5,12 +5,54 @@ import Link from 'next/link'
 import { Sparkles, Lightbulb, SlidersHorizontal, RotateCcw, X, ArrowRight } from 'lucide-react'
 
 interface PersonalizationNoticeProps {
-  mode: 'area' | 'grants'
+  mode: 'area' | 'grants' | 'tools' | 'compare'
   isLoggedIn: boolean
   isPersonalizedActive: boolean
   summaryLabel: string
   loginRedirectPath: string
   onResetToDefault?: () => void
+  hideProfileLink?: boolean
+}
+
+const UNSET_COPY: Record<
+  PersonalizationNoticeProps['mode'],
+  { loggedIn: string; loggedOut: string; loggedInCta: string; loggedOutCta: string; ctaHref: string }
+> = {
+  area: {
+    loggedIn: '희망 지역과 업종을 10초만 등록하면, 다음부터 내 후보 동네 상권만 바로 열립니다.',
+    loggedOut: '로그인하고 희망 지역·업종을 저장해 두면, 매번 고르지 않아도 내 기준 상권만 바로 확인할 수 있습니다.',
+    loggedInCta: '내 조건 등록하기',
+    loggedOutCta: '로그인하고 맞춤 설정',
+    ctaHref: '/profile',
+  },
+  grants: {
+    loggedIn: '희망 지역과 업종을 10초만 등록하면, 다음부터 내 조건 지원금만 바로 열립니다.',
+    loggedOut: '로그인하고 희망 지역·업종을 저장해 두면, 매번 고르지 않아도 내 기준 지원금만 바로 확인할 수 있습니다.',
+    loggedInCta: '내 조건 등록하기',
+    loggedOutCta: '로그인하고 맞춤 설정',
+    ctaHref: '/profile',
+  },
+  tools: {
+    loggedIn: '월세·인건비·보증금 등 내 점포 조건을 입력한 뒤 “내 계산 조건 저장”을 누르면 브랜드만 바꿔가며 실수익을 비교할 수 있습니다.',
+    loggedOut: '로그인하고 내 월세·인건비·보증금 조건을 저장해 두면, 브랜드만 바꿔가며 실수익을 바로 비교할 수 있습니다.',
+    loggedInCta: '내 정보로 이동',
+    loggedOutCta: '로그인하고 저장하기',
+    ctaHref: '/profile',
+  },
+  compare: {
+    loggedIn: '고민 중인 브랜드를 담은 뒤 “내 비교함에 저장”을 누르면, 내 비교 조합 기록을 언제든 한 번에 다시 꺼내볼 수 있습니다.',
+    loggedOut: '로그인하고 비교 중인 브랜드를 저장해 두면, 내 비교 조합 기록을 언제든 다시 열어볼 수 있습니다.',
+    loggedInCta: '내 가맹검증 보기',
+    loggedOutCta: '로그인하고 기록 저장',
+    ctaHref: '/dashboard',
+  },
+}
+
+const RESET_LABELS: Record<PersonalizationNoticeProps['mode'], string> = {
+  area: '기본 지역 보기',
+  grants: '전국 전체 보기',
+  tools: '기본 예시로 초기화',
+  compare: '기본 조합 보기',
 }
 
 export default function PersonalizationNotice({
@@ -20,6 +62,7 @@ export default function PersonalizationNotice({
   summaryLabel,
   loginRedirectPath,
   onResetToDefault,
+  hideProfileLink = false,
 }: PersonalizationNoticeProps) {
   const [dismissed, setDismissed] = useState(false)
 
@@ -31,18 +74,32 @@ export default function PersonalizationNotice({
             <Sparkles size={14} />
           </div>
           <p className="text-xs sm:text-sm text-[#F8FAFC] leading-snug break-keep">
-            내 창업 조건(<strong className="text-[#FBBF24]">{summaryLabel}</strong>) 기준으로 자동 조회 중입니다.
+            {mode === 'tools' ? (
+              <>
+                저장해 둔 내 점포 계산 기준(<strong className="text-[#FBBF24]">{summaryLabel}</strong>)을 불러왔습니다.
+              </>
+            ) : mode === 'compare' ? (
+              <>
+                <strong className="text-[#FBBF24]">{summaryLabel}</strong> 기준으로 자동 불러왔습니다.
+              </>
+            ) : (
+              <>
+                내 창업 조건(<strong className="text-[#FBBF24]">{summaryLabel}</strong>) 기준으로 자동 조회 중입니다.
+              </>
+            )}
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href="/profile"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0B0C10]/70 hover:bg-[#0B0C10] border border-white/15 text-[11px] font-semibold text-white transition-colors"
-          >
-            <SlidersHorizontal size={11} className="text-[#F59E0B]" />
-            조건 변경
-          </Link>
+          {!hideProfileLink && (
+            <Link
+              href="/profile"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0B0C10]/70 hover:bg-[#0B0C10] border border-white/15 text-[11px] font-semibold text-white transition-colors"
+            >
+              <SlidersHorizontal size={11} className="text-[#F59E0B]" />
+              조건 변경
+            </Link>
+          )}
           {onResetToDefault && (
             <button
               type="button"
@@ -50,7 +107,7 @@ export default function PersonalizationNotice({
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/8 hover:bg-white/14 text-[11px] font-semibold text-[#CBD5E1] transition-colors cursor-pointer"
             >
               <RotateCcw size={11} />
-              {mode === 'grants' ? '전국 전체 보기' : '기본 지역 보기'}
+              {RESET_LABELS[mode]}
             </button>
           )}
         </div>
@@ -60,6 +117,9 @@ export default function PersonalizationNotice({
 
   if (dismissed) return null
 
+  const copy = UNSET_COPY[mode]
+  const showCtaButton = !isLoggedIn || mode === 'area' || mode === 'grants'
+
   return (
     <div className="mb-5 rounded-2xl border border-white/12 bg-[#13151C] px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2.5 min-w-0">
@@ -67,34 +127,24 @@ export default function PersonalizationNotice({
           <Lightbulb size={14} />
         </div>
         <p className="text-xs sm:text-sm text-[#CBD5E1] leading-snug break-keep">
-          {isLoggedIn ? (
-            <>
-              희망 지역과 업종을 10초만 등록하면, 다음부터{' '}
-              <strong className="text-white">
-                {mode === 'area' ? '내 후보 동네 상권' : '내 조건 맞춤 지원금'}
-              </strong>
-              만 바로 열립니다.
-            </>
-          ) : (
-            <>
-              로그인하고 희망 지역·업종을 저장해 두면, 매번 고르지 않아도{' '}
-              <strong className="text-white">
-                {mode === 'area' ? '내 기준 상권' : '내 기준 지원금'}
-              </strong>
-              만 바로 확인할 수 있습니다.
-            </>
-          )}
+          {isLoggedIn ? copy.loggedIn : copy.loggedOut}
         </p>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        <Link
-          href={isLoggedIn ? '/profile' : `/login?redirect_to=${encodeURIComponent(loginRedirectPath)}`}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] text-[11px] font-extrabold transition-colors"
-        >
-          {isLoggedIn ? '내 조건 등록하기' : '로그인하고 맞춤 설정'}
-          <ArrowRight size={11} />
-        </Link>
+        {showCtaButton && (
+          <Link
+            href={
+              isLoggedIn
+                ? copy.ctaHref
+                : `/login?redirect_to=${encodeURIComponent(loginRedirectPath)}`
+            }
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] text-[11px] font-extrabold transition-colors"
+          >
+            {isLoggedIn ? copy.loggedInCta : copy.loggedOutCta}
+            <ArrowRight size={11} />
+          </Link>
+        )}
         <button
           type="button"
           onClick={() => setDismissed(true)}

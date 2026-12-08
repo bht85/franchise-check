@@ -14,10 +14,18 @@ import {
   Search,
   Loader2,
   Building2,
+  Save,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
+import type { ToolCalculatorPrefs } from '@/lib/user-matching'
+import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
 import { formatKRW } from '@/types'
+
+interface FreeToolsClientProps {
+  isLoggedIn?: boolean
+  savedCalculator?: ToolCalculatorPrefs | null
+}
 
 type ToolTab = 'bep' | 'startup' | 'delivery'
 
@@ -144,9 +152,15 @@ function NumberSliderField({
   )
 }
 
-export default function FreeToolsClient() {
+export default function FreeToolsClient({
+  isLoggedIn = false,
+  savedCalculator = null,
+}: FreeToolsClientProps) {
   const [activeTab, setActiveTab] = useState<ToolTab>('bep')
   const [copied, setCopied] = useState(false)
+  const [isRestoredNotice, setIsRestoredNotice] = useState(Boolean(savedCalculator))
+  const [isSaving, setIsSaving] = useState(false)
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'error' | null>(null)
 
   // 공정위 공식 브랜드 수치 불러오기 상태
   const [ftcQuery, setFtcQuery] = useState('')
@@ -195,13 +209,13 @@ export default function FreeToolsClient() {
   }, [])
 
   // ── 1) 실수익 · 원금회수(BEP) 상태 (단위: 만원, %) ──
-  const [monthlySales, setMonthlySales] = useState(3500)
-  const [cogsPct, setCogsPct] = useState(38)
-  const [rent, setRent] = useState(220)
-  const [labor, setLabor] = useState(450)
-  const [etcPct, setEtcPct] = useState(8)
-  const [deliverySharePct, setDeliverySharePct] = useState(30)
-  const [initialInvest, setInitialInvest] = useState(8500)
+  const [monthlySales, setMonthlySales] = useState(savedCalculator?.monthlySales ?? 3500)
+  const [cogsPct, setCogsPct] = useState(savedCalculator?.cogsPct ?? 38)
+  const [rent, setRent] = useState(savedCalculator?.rent ?? 220)
+  const [labor, setLabor] = useState(savedCalculator?.labor ?? 450)
+  const [etcPct, setEtcPct] = useState(savedCalculator?.etcPct ?? 8)
+  const [deliverySharePct, setDeliverySharePct] = useState(savedCalculator?.deliverySharePct ?? 30)
+  const [initialInvest, setInitialInvest] = useState(savedCalculator?.initialInvest ?? 8500)
 
   const bepResult = useMemo(() => {
     const cogsCost = Math.round((monthlySales * cogsPct) / 100)
@@ -236,18 +250,20 @@ export default function FreeToolsClient() {
   }, [monthlySales, cogsPct, rent, labor, etcPct, deliverySharePct, initialInvest])
 
   // ── 2) 인테리어 · 숨은 별도공사 총창업비 상태 (단위: 평, 만원) ──
-  const [storePyeong, setStorePyeong] = useState(15)
-  const [interiorPerPyeong, setInteriorPerPyeong] = useState(180)
-  const [hqBaseFees, setHqBaseFees] = useState(1500) // 가맹비+교육비+보증금
-  const [equipmentCost, setEquipmentCost] = useState(2500) // 기기+집기
-  const [propertyCost, setPropertyCost] = useState(3000) // 임대보증금+권리금
-  const [selectedExtras, setSelectedExtras] = useState<string[]>([
-    'demolition',
-    'electric',
-    'hvac',
-    'signage',
-    'reserve',
-  ])
+  const [storePyeong, setStorePyeong] = useState(savedCalculator?.storePyeong ?? 15)
+  const [interiorPerPyeong, setInteriorPerPyeong] = useState(savedCalculator?.interiorPerPyeong ?? 180)
+  const [hqBaseFees, setHqBaseFees] = useState(savedCalculator?.hqBaseFees ?? 1500) // 가맹비+교육비+보증금
+  const [equipmentCost, setEquipmentCost] = useState(savedCalculator?.equipmentCost ?? 2500) // 기기+집기
+  const [propertyCost, setPropertyCost] = useState(savedCalculator?.propertyCost ?? 3000) // 임대보증금+권리금
+  const [selectedExtras, setSelectedExtras] = useState<string[]>(
+    savedCalculator?.selectedExtras ?? [
+      'demolition',
+      'electric',
+      'hvac',
+      'signage',
+      'reserve',
+    ]
+  )
 
   const startupResult = useMemo(() => {
     const baseInterior = storePyeong * interiorPerPyeong
@@ -270,12 +286,14 @@ export default function FreeToolsClient() {
   }, [storePyeong, interiorPerPyeong, hqBaseFees, equipmentCost, propertyCost, selectedExtras])
 
   // ── 3) 배달앱 수수료 · 메뉴 건당 실마진 상태 (단위: 원, %, 만원) ──
-  const [menuPrice, setMenuPrice] = useState(22000)
-  const [foodAndPackCost, setFoodAndPackCost] = useState(7500)
-  const [platformFeePct, setPlatformFeePct] = useState(12.8)
-  const [ownerDeliveryFee, setOwnerDeliveryFee] = useState(3200)
-  const [couponAdCost, setCouponAdCost] = useState(1000)
-  const [monthlyFixedForDelivery, setMonthlyFixedForDelivery] = useState(400) // 만원
+  const [menuPrice, setMenuPrice] = useState(savedCalculator?.menuPrice ?? 22000)
+  const [foodAndPackCost, setFoodAndPackCost] = useState(savedCalculator?.foodAndPackCost ?? 7500)
+  const [platformFeePct, setPlatformFeePct] = useState(savedCalculator?.platformFeePct ?? 12.8)
+  const [ownerDeliveryFee, setOwnerDeliveryFee] = useState(savedCalculator?.ownerDeliveryFee ?? 3200)
+  const [couponAdCost, setCouponAdCost] = useState(savedCalculator?.couponAdCost ?? 1000)
+  const [monthlyFixedForDelivery, setMonthlyFixedForDelivery] = useState(
+    savedCalculator?.monthlyFixedForDelivery ?? 400
+  ) // 만원
 
   const deliveryResult = useMemo(() => {
     const platformFeeWon = Math.round((menuPrice * platformFeePct) / 100)
@@ -418,12 +436,121 @@ export default function FreeToolsClient() {
     }
   }, [])
 
+  const handleSaveCalculator = async () => {
+    if (!isLoggedIn || isSaving) return
+    setIsSaving(true)
+    setSaveStatus(null)
+    try {
+      const payload: ToolCalculatorPrefs = {
+        monthlySales,
+        cogsPct,
+        rent,
+        labor,
+        etcPct,
+        deliverySharePct,
+        initialInvest,
+        storePyeong,
+        interiorPerPyeong,
+        hqBaseFees,
+        equipmentCost,
+        propertyCost,
+        selectedExtras,
+        menuPrice,
+        foodAndPackCost,
+        platformFeePct,
+        ownerDeliveryFee,
+        couponAdCost,
+        monthlyFixedForDelivery,
+        ...(appliedFtcBrand?.brandName ? { lastBrandName: appliedFtcBrand.brandName } : {}),
+      }
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferences: { tool_calculator: payload } }),
+      })
+      if (!res.ok) throw new Error('저장 실패')
+      setSaveStatus('saved')
+      setIsRestoredNotice(true)
+      setTimeout(() => setSaveStatus(null), 2500)
+    } catch {
+      setSaveStatus('error')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleResetAllDefaults = () => {
+    setIsRestoredNotice(false)
+    setAppliedFtcBrand(null)
+    setFtcQuery('')
+    setMonthlySales(3500)
+    setCogsPct(38)
+    setRent(220)
+    setLabor(450)
+    setEtcPct(8)
+    setDeliverySharePct(30)
+    setInitialInvest(8500)
+    setStorePyeong(15)
+    setInteriorPerPyeong(180)
+    setHqBaseFees(1500)
+    setEquipmentCost(2500)
+    setPropertyCost(3000)
+    setSelectedExtras(['demolition', 'electric', 'hvac', 'signage', 'reserve'])
+    setMenuPrice(22000)
+    setFoodAndPackCost(7500)
+    setPlatformFeePct(12.8)
+    setOwnerDeliveryFee(3200)
+    setCouponAdCost(1000)
+    setMonthlyFixedForDelivery(400)
+  }
+
+  const renderSaveButton = () =>
+    isLoggedIn ? (
+      <button
+        type="button"
+        onClick={handleSaveCalculator}
+        disabled={isSaving}
+        className="w-full py-2.5 rounded-xl bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/40 text-xs sm:text-sm font-bold text-[#FBBF24] flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+      >
+        {isSaving ? (
+          <Loader2 size={14} className="animate-spin" />
+        ) : saveStatus === 'saved' ? (
+          <Check size={14} className="text-emerald-400" />
+        ) : (
+          <Save size={14} />
+        )}
+        {saveStatus === 'saved'
+          ? '내 점포 조건 저장 완료!'
+          : saveStatus === 'error'
+          ? '저장 오류 · 다시 시도'
+          : '내 점포 계산 조건 저장하기'}
+      </button>
+    ) : (
+      <Link
+        href="/login?redirect_to=%2Ftools"
+        className="w-full py-2.5 rounded-xl bg-white/6 hover:bg-white/10 border border-white/12 text-xs font-semibold text-[#CBD5E1] flex items-center justify-center gap-1.5 transition-colors"
+      >
+        <Save size={13} className="text-[#F59E0B]" />
+        로그인하고 내 계산 조건 저장하기
+      </Link>
+    )
+
   const verifyBrandHref = appliedFtcBrand
     ? `/session/new?brand=${encodeURIComponent(appliedFtcBrand.brandName)}&hq=${encodeURIComponent(appliedFtcBrand.hqName)}`
     : '/session/new'
 
   return (
     <div className="space-y-6">
+      <PersonalizationNotice
+        mode="tools"
+        isLoggedIn={isLoggedIn}
+        isPersonalizedActive={isRestoredNotice}
+        summaryLabel={`월세 ${rent.toLocaleString()}만 · 인건비 ${labor.toLocaleString()}만 · 보증금/권리금 ${propertyCost.toLocaleString()}만`}
+        loginRedirectPath="/tools"
+        hideProfileLink
+        onResetToDefault={handleResetAllDefaults}
+      />
+
       {/* 공정위 공식 브랜드 수치 즉시 불러오기 바 */}
       <div
         ref={ftcBoxRef}
@@ -779,6 +906,7 @@ export default function FreeToolsClient() {
             </div>
 
             <div className="space-y-2.5 pt-1">
+              {renderSaveButton()}
               <button
                 type="button"
                 onClick={handleCopySummary}
@@ -935,6 +1063,7 @@ export default function FreeToolsClient() {
             </div>
 
             <div className="space-y-2.5">
+              {renderSaveButton()}
               <button
                 type="button"
                 onClick={handleCopySummary}
@@ -1080,6 +1209,7 @@ export default function FreeToolsClient() {
             </div>
 
             <div className="space-y-2.5">
+              {renderSaveButton()}
               <button
                 type="button"
                 onClick={handleCopySummary}
