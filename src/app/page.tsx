@@ -76,7 +76,10 @@ export default function LandingPage() {
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#9CA3AF]">
-            <Link href="/tools" className="text-[#F59E0B] font-semibold hover:text-[#FBBF24] transition-colors">
+            <Link href="/compare" className="text-[#F59E0B] font-semibold hover:text-[#FBBF24] transition-colors">
+              브랜드 비교표
+            </Link>
+            <Link href="/tools" className="hover:text-white transition-colors">
               무료 계산기
             </Link>
             <Link href="#capabilities" className="hover:text-white transition-colors">
@@ -104,8 +107,14 @@ export default function LandingPage() {
         {/* 모바일 전용 빠른 접근 바 */}
         <nav className="md:hidden border-t border-white/8 px-4 py-1.5 flex items-center gap-2 overflow-x-auto">
           <Link
-            href="/tools"
+            href="/compare"
             className="px-3 py-1 rounded-full text-xs font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/35 whitespace-nowrap"
+          >
+            브랜드 한눈에 비교표
+          </Link>
+          <Link
+            href="/tools"
+            className="px-3 py-1 rounded-full text-xs font-semibold text-[#CBD5E1] bg-white/6 border border-white/10 hover:text-white whitespace-nowrap"
           >
             무료 손익·창업비 계산기
           </Link>

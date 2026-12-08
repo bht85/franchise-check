@@ -7,6 +7,8 @@ export async function proxy(request: NextRequest) {
   const isAuthRoute = pathname === '/login' || pathname === '/signup'
   const isPublicRoute =
     pathname === '/' ||
+    pathname === '/compare' ||
+    pathname.startsWith('/compare/') ||
     pathname === '/pricing' ||
     pathname === '/privacy' ||
     pathname === '/resources' ||

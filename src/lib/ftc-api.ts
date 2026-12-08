@@ -904,3 +904,80 @@ export async function findFtcBrandRecord(
     regionalStores,
   }
 }
+
+/**
+ * 최대 4개 브랜드를 병렬 조회·비교하며, 단일 브랜드만 전달된 경우(autoFillPeers=true)
+ * 동일 중분류(또는 대분류) 내 대표 경쟁 브랜드 2개를 자동으로 함께 채워 반환
+ */
+export async function compareFtcBrands(
+  brandQueries: string[],
+  autoFillPeers = false
+): Promise<FtcBrandSummary[]> {
+  const uniqueQueries = Array.from(
+    new Set(brandQueries.map((q) => q.trim()).filter((q) => q.length > 0))
+  ).slice(0, 4)
+
+  if (uniqueQueries.length === 0) return []
+
+  const initialMatches = await Promise.all(
+    uniqueQueries.map((q) => findFtcBrandRecord(q).catch(() => null))
+  )
+
+  const seenKeys = new Set<string>()
+  const resolved: FtcBrandSummary[] = []
+  for (const item of initialMatches) {
+    if (!item) continue
+    const dedupKey = `${normalizeText(item.brandName)}::${normalizeText(item.hqName)}`
+    if (seenKeys.has(dedupKey)) continue
+    seenKeys.add(dedupKey)
+    resolved.push(item)
+  }
+
+  if (autoFillPeers && resolved.length === 1) {
+    const base = resolved[0]
+    const {
+      bundle: { records, benchmarks },
+    } = await getFtcBundleWithIndex()
+    const targetCat = base.categoryMedium || base.categoryLarge
+
+    if (targetCat && records.length > 0) {
+      const peerCandidates = records
+        .filter((r) => {
+          const rCat = r.categoryMedium || r.categoryLarge
+          if (rCat !== targetCat) return false
+          const key = `${normalizeText(r.brandName)}::${normalizeText(r.hqName)}`
+          return !seenKeys.has(key) && r.storeCount >= 10
+        })
+        // 기준 브랜드와 체급(매장 수)이 너무 동떨어지지 않으면서 공시 매출이 있는 대표 경쟁사 우선
+        .sort((a, b) => {
+          const aHasSales = a.monthlyAvgSalesWon > 0 ? 1 : 0
+          const bHasSales = b.monthlyAvgSalesWon > 0 ? 1 : 0
+          if (aHasSales !== bHasSales) return bHasSales - aHasSales
+          return b.storeCount - a.storeCount
+        })
+        .slice(0, 2)
+
+      const enrichedPeers = await Promise.all(
+        peerCandidates.map(async (peer) => {
+          const withBench = attachBenchmark(peer, benchmarks)
+          const { directStoreCount, regionalStores } = await fetchFtcRegionalStores(peer.brandMnno)
+          return {
+            ...withBench,
+            directStoreCount,
+            regionalStores,
+          }
+        })
+      )
+
+      for (const p of enrichedPeers) {
+        const key = `${normalizeText(p.brandName)}::${normalizeText(p.hqName)}`
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key)
+          resolved.push(p)
+        }
+      }
+    }
+  }
+
+  return resolved.slice(0, 4)
+}

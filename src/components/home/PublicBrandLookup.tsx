@@ -12,6 +12,7 @@ import {
   TrendingUp,
   Store,
   AlertTriangle,
+  Layers,
   X,
 } from 'lucide-react'
 import { formatKRW } from '@/types'
@@ -539,17 +540,24 @@ export default function PublicBrandLookup() {
 
             <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
               <Link
+                href={`/compare?brands=${encodeURIComponent(selected.brandName)}&peers=1`}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B0C10] border border-white/18 text-xs sm:text-sm font-bold text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B] transition-all whitespace-nowrap"
+              >
+                <Layers size={15} className="text-[#F59E0B]" />
+                경쟁사와 표로 비교
+              </Link>
+              <Link
                 href={`/tools?brand=${encodeURIComponent(selected.brandName)}`}
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B0C10] border border-[#F59E0B]/40 text-xs sm:text-sm font-bold text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B] transition-all whitespace-nowrap"
               >
                 <Calculator size={15} className="text-[#F59E0B]" />
-                이 수치로 내 순수익 계산
+                실수익 계산
               </Link>
               <Link
                 href={`/session/new?brand=${encodeURIComponent(selected.brandName)}&hq=${encodeURIComponent(selected.hqName)}`}
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F59E0B] text-[#0B0C10] text-xs sm:text-sm font-extrabold hover:bg-[#FBBF24] transition-all whitespace-nowrap"
               >
-                본사 상담 조건과 계약 검증하기
+                본사 상담 조건 검증
                 <ArrowRight size={15} />
               </Link>
             </div>
