@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import type { BrandSession, Brand, ReportData, ScoreLevel } from '@/types'
 import { getScoreLevel, SCORE_LEVEL_CONFIG } from '@/types'
 import { isAdminUser } from '@/lib/security'
-import InsightSidebar from '@/components/dashboard/InsightSidebar'
+import WorkspaceSidebar from '@/components/dashboard/WorkspaceSidebar'
 
 const SCORE_TONE: Record<ScoreLevel, { box: string; badge: string; label: string }> = {
   good: {
@@ -58,6 +58,27 @@ export default async function DashboardPage() {
 
   const completedCount = typedSessions.filter((s) => s.status === 'completed').length
   const inProgressCount = typedSessions.length - completedCount
+  const candidateBrands = Array.from(
+    new Set(typedSessions.map((s) => s.brand?.brand_name).filter((n): n is string => Boolean(n)))
+  ).slice(0, 4)
+
+  const sessionForAction =
+    typedSessions.find((s) => s.status !== 'completed') ?? typedSessions[0] ?? null
+  const nextSessionReport = sessionForAction
+    ? Array.isArray(sessionForAction.reports)
+      ? sessionForAction.reports[0]?.report_data
+      : sessionForAction.reports?.report_data
+    : undefined
+  const nextSessionFlags = nextSessionReport?.flags ?? nextSessionReport?.top_issues ?? []
+  const nextSessionInfo = sessionForAction
+    ? {
+        id: sessionForAction.id,
+        brandName: sessionForAction.brand.brand_name,
+        completionPct: sessionForAction.completion_pct,
+        isCompleted: sessionForAction.status === 'completed',
+        criticalCount: nextSessionFlags.filter((f) => f.severity === 'critical').length,
+      }
+    : null
 
   const isAdmin = isAdminUser(user.email)
   const avatarUrl = (user.user_metadata?.avatar_url || user.user_metadata?.picture || null) as string | null
@@ -151,12 +172,22 @@ export default async function DashboardPage() {
                           후보 브랜드 핵심 지표 비교
                         </h2>
                       </div>
-                      <Link
-                        href="/session/new"
-                        className="text-xs font-semibold text-[#F59E0B] hover:text-[#FBBF24]"
-                      >
-                        + 비교 브랜드 무료 추가
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-3">
+                        {candidateBrands.length >= 2 && (
+                          <Link
+                            href={`/compare?brands=${encodeURIComponent(candidateBrands.join(','))}`}
+                            className="text-xs font-semibold text-[#CBD5E1] hover:text-[#F59E0B] transition-colors"
+                          >
+                            공정위 수치 비교 →
+                          </Link>
+                        )}
+                        <Link
+                          href="/session/new"
+                          className="text-xs font-semibold text-[#F59E0B] hover:text-[#FBBF24]"
+                        >
+                          + 비교 브랜드 무료 추가
+                        </Link>
+                      </div>
                     </div>
                     <div className="overflow-x-auto -mx-2 px-2">
                       <table className="w-full text-xs sm:text-sm text-left min-w-[440px]">
@@ -373,7 +404,7 @@ export default async function DashboardPage() {
             )}
           </div>
 
-          {/* 오른쪽 인사이트 사이드바 */}
+          {/* 오른쪽 실행 · 지원금 · 실전 도구 사이드바 */}
           <aside className="w-full lg:w-[320px] shrink-0">
             <Suspense
               fallback={
@@ -388,7 +419,10 @@ export default async function DashboardPage() {
                 </div>
               }
             >
-              <InsightSidebar />
+              <WorkspaceSidebar
+                candidateBrands={candidateBrands}
+                nextSession={nextSessionInfo}
+              />
             </Suspense>
           </aside>
         </div>
