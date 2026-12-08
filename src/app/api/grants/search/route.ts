@@ -27,11 +27,13 @@ export async function GET(req: NextRequest) {
     : 'founder'
   const query = sanitizeText(req.nextUrl.searchParams.get('q') ?? '', 50)
   const sigunguHint = sanitizeText(req.nextUrl.searchParams.get('gu') ?? '', 20)
-  const limitParam = Number(req.nextUrl.searchParams.get('limit') ?? 30)
-  const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 60) : 30
+  const pageParam = Number(req.nextUrl.searchParams.get('page') ?? 1)
+  const page = Number.isFinite(pageParam) ? Math.min(Math.max(Math.floor(pageParam), 1), 100) : 1
+  const limitParam = Number(req.nextUrl.searchParams.get('limit') ?? 10)
+  const limit = Number.isFinite(limitParam) ? Math.min(Math.max(Math.floor(limitParam), 1), 30) : 10
 
   try {
-    const result = await searchBizinfoGrants({ region, category, query, sigunguHint, limit })
+    const result = await searchBizinfoGrants({ region, category, query, sigunguHint, page, limit })
     return NextResponse.json(result, {
       headers: {
         'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=3600',

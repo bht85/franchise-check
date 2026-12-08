@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import BrandCompareClient from '@/components/compare/BrandCompareClient'
+import { compareFtcBrands } from '@/lib/ftc-api'
 import { safeJsonLd } from '@/lib/security'
 
 export const revalidate = 3600
@@ -17,7 +18,14 @@ export const metadata: Metadata = {
   },
 }
 
-export default function BrandComparePage() {
+export default async function BrandComparePage() {
+  const initialDefaultBrands = await compareFtcBrands([
+    '메가커피',
+    '컴포즈커피',
+    '빽다방',
+    '더벤티',
+  ]).catch(() => [])
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
@@ -56,7 +64,7 @@ export default function BrandComparePage() {
           </p>
         </div>
 
-        <BrandCompareClient />
+        <BrandCompareClient initialDefaultBrands={initialDefaultBrands} />
       </main>
     </div>
   )

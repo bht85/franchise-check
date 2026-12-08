@@ -3,7 +3,10 @@ import Link from 'next/link'
 import { ArrowRight, Check, X, Calculator, Scale, MapPin, Landmark } from 'lucide-react'
 import { HeroEntrance, Reveal } from '@/components/ui/MotionPrimitives'
 import PublicBrandLookup from '@/components/home/PublicBrandLookup'
+import { findFtcBrandRecord } from '@/lib/ftc-api'
 import { safeJsonLd } from '@/lib/security'
+
+export const revalidate = 86400
 
 const COMPARISON_ITEMS = [
   {
@@ -91,7 +94,8 @@ const HOME_FAQ_ITEMS = [
   },
 ] as const
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const defaultBrand = await findFtcBrandRecord('메가커피').catch(() => null)
   const homeJsonLd = [
     {
       '@context': 'https://schema.org',
@@ -273,7 +277,7 @@ export default function LandingPage() {
         </div>
 
         {/* 비로그인 공정위 공식 브랜드 데이터 즉시 조회 + 동종 업종 평균 비교 */}
-        <PublicBrandLookup />
+        <PublicBrandLookup initialBrand={defaultBrand} />
 
         {/* 비로그인 무료 실전 도구 4종 쇼케이스 (공공 API + 실전 계산기 직접 연결) */}
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">

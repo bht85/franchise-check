@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import {
@@ -15,6 +15,8 @@ import {
   Calculator,
   ArrowRight,
   Clock,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 import type { BizGrantItem, GrantCategoryFilter } from '@/lib/bizinfo-api'
 import type { PersonalizedMatchContext } from '@/lib/user-matching'
@@ -94,11 +96,18 @@ export default function GrantsExplorerClient({
   const [isPersonalizedActive, setIsPersonalizedActive] = useState(usePersonalAuto)
   const [query, setQuery] = useState<string>(initQ)
   const [debouncedQuery, setDebouncedQuery] = useState<string>(initQ)
+  const [page, setPage] = useState<number>(1)
 
   const [items, setItems] = useState<BizGrantItem[]>([])
   const [totalMatched, setTotalMatched] = useState<number>(0)
+  const [totalPages, setTotalPages] = useState<number>(1)
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
+  const cacheRef = useRef<
+    Map<string, { items: BizGrantItem[]; totalMatched: number; totalPages: number }>
+  >(new Map())
+  const listTopRef = useRef<HTMLDivElement | null>(null)
+  const PAGE_SIZE = 10
 
   const clientPersonal = useClientPersonalization(initialLoggedIn !== undefined, (loaded) => {
     if (hasExplicitQuery) return
@@ -110,6 +119,7 @@ export default function GrantsExplorerClient({
     )
     if (!shouldAuto || !ctx) return
     setIsPersonalizedActive(true)
+    setPage(1)
     if (ctx.grantCategory) setCategory(ctx.grantCategory)
     if (ctx.hasRegionPreference && ctx.grantRegion) setRegion(ctx.grantRegion)
     if (ctx.sigunguHint) setSigunguHint(ctx.sigunguHint)
@@ -119,35 +129,70 @@ export default function GrantsExplorerClient({
   const matchContext = initialMatchContext ?? clientPersonal?.matchContext ?? null
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedQuery(query.trim()), 260)
+    const t = setTimeout(() => {
+      const nextQ = query.trim()
+      setDebouncedQuery((prev) => {
+        if (prev !== nextQ) setPage(1)
+        return nextQ
+      })
+    }, 260)
     return () => clearTimeout(t)
   }, [query])
 
   useEffect(() => {
     let cancelled = false
+    const params = new URLSearchParams({
+      category,
+      region,
+      page: String(page),
+      limit: String(PAGE_SIZE),
+    })
+    if (debouncedQuery) params.set('q', debouncedQuery)
+    if (sigunguHint) params.set('gu', sigunguHint)
+    const cacheKey = params.toString()
+
+    const cached = cacheRef.current.get(cacheKey)
+    if (cached) {
+      Promise.resolve().then(() => {
+        if (cancelled) return
+        setError(null)
+        setItems(cached.items)
+        setTotalMatched(cached.totalMatched)
+        setTotalPages(cached.totalPages)
+        setIsLoading(false)
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+
     ;(async () => {
       try {
-        const params = new URLSearchParams({
-          category,
-          region,
-          limit: '30',
-        })
-        if (debouncedQuery) params.set('q', debouncedQuery)
-        if (sigunguHint) params.set('gu', sigunguHint)
-        const res = await fetch(`/api/grants/search?${params.toString()}`)
+        const res = await fetch(`/api/grants/search?${cacheKey}`)
         const data = (await res.json()) as {
           items?: BizGrantItem[]
           totalMatched?: number
+          totalPages?: number
           error?: string
         }
         if (!cancelled) {
           if (!res.ok) {
             setError(data.error ?? '공고 목록을 불러오지 못했습니다.')
             setItems([])
+            setTotalPages(1)
           } else {
+            const nextItems = data.items ?? []
+            const nextTotal = Number(data.totalMatched ?? 0)
+            const nextPages = Math.max(1, Number(data.totalPages ?? Math.ceil(nextTotal / PAGE_SIZE)))
+            cacheRef.current.set(cacheKey, {
+              items: nextItems,
+              totalMatched: nextTotal,
+              totalPages: nextPages,
+            })
             setError(null)
-            setItems(data.items ?? [])
-            setTotalMatched(Number(data.totalMatched ?? 0))
+            setItems(nextItems)
+            setTotalMatched(nextTotal)
+            setTotalPages(nextPages)
           }
         }
       } catch {
@@ -159,7 +204,7 @@ export default function GrantsExplorerClient({
     return () => {
       cancelled = true
     }
-  }, [category, region, sigunguHint, debouncedQuery])
+  }, [category, region, sigunguHint, debouncedQuery, page])
 
   const handleResetToDefault = () => {
     setIsLoading(true)
@@ -169,6 +214,14 @@ export default function GrantsExplorerClient({
     setSigunguHint('')
     setQuery('')
     setDebouncedQuery('')
+    setPage(1)
+  }
+
+  const handlePageChange = (nextPage: number) => {
+    if (nextPage === page || nextPage < 1 || nextPage > totalPages) return
+    setIsLoading(true)
+    setPage(nextPage)
+    listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   const noticeSummaryParts = [
@@ -205,6 +258,7 @@ export default function GrantsExplorerClient({
                 type="button"
                 onClick={() => {
                   setIsLoading(true)
+                  setPage(1)
                   setCategory(t.id)
                 }}
                 className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer ${
@@ -255,6 +309,7 @@ export default function GrantsExplorerClient({
                 type="button"
                 onClick={() => {
                   setIsLoading(true)
+                  setPage(1)
                   setQuery(kw)
                 }}
                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
@@ -280,6 +335,7 @@ export default function GrantsExplorerClient({
                 type="button"
                 onClick={() => {
                   setIsLoading(true)
+                  setPage(1)
                   setRegion(r)
                 }}
                 className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap border transition-colors cursor-pointer ${
@@ -296,11 +352,19 @@ export default function GrantsExplorerClient({
       </div>
 
       {/* 결과 카운트 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9CA3AF]">
+      <div
+        ref={listTopRef}
+        className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9CA3AF] scroll-mt-20"
+      >
         <p>
           현재 접수 가능 공고{' '}
           <strong className="text-white tabular-nums">{totalMatched.toLocaleString()}건</strong>
-          {totalMatched > items.length ? ` (상위 ${items.length}건 표시)` : ''}
+          {totalMatched > 0
+            ? ` (${((page - 1) * PAGE_SIZE + 1).toLocaleString()}~${Math.min(
+                page * PAGE_SIZE,
+                totalMatched
+              ).toLocaleString()}번째 · ${page}/${totalPages}페이지)`
+            : ''}
         </p>
         <p className="text-[11px] text-[#717784]">
           농어촌·제조·R&amp;D 제외 · 자영업·프랜차이즈 소상공인 해당 공고 우선 선별 (기업마당)
@@ -415,6 +479,52 @@ export default function GrantsExplorerClient({
               </div>
             </article>
           ))}
+        </div>
+      )}
+
+      {/* 페이지네이션 */}
+      {!isLoading && !error && totalPages > 1 && (
+        <div className="flex items-center justify-center gap-1.5 pt-2">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => handlePageChange(page - 1)}
+            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#13151C] border border-white/10 text-xs font-bold text-[#CBD5E1] hover:border-[#F59E0B]/45 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          >
+            <ChevronLeft size={14} />
+            이전
+          </button>
+          {Array.from({ length: totalPages }, (_, idx) => idx + 1)
+            .filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 2)
+            .map((p, idx, arr) => {
+              const prevP = arr[idx - 1]
+              const showEllipsis = prevP !== undefined && p - prevP > 1
+              return (
+                <span key={p} className="inline-flex items-center gap-1.5">
+                  {showEllipsis && <span className="text-xs text-[#717784] px-1">…</span>}
+                  <button
+                    type="button"
+                    onClick={() => handlePageChange(p)}
+                    className={`min-w-9 h-9 px-2.5 rounded-xl text-xs font-bold border transition-colors tabular-nums cursor-pointer ${
+                      p === page
+                        ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B]'
+                        : 'bg-[#13151C] text-[#CBD5E1] border-white/10 hover:border-[#F59E0B]/45 hover:text-white'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                </span>
+              )
+            })}
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => handlePageChange(page + 1)}
+            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#13151C] border border-white/10 text-xs font-bold text-[#CBD5E1] hover:border-[#F59E0B]/45 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          >
+            다음
+            <ChevronRight size={14} />
+          </button>
         </div>
       )}
 

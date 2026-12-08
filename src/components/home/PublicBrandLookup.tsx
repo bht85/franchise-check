@@ -106,26 +106,46 @@ function CompareBarRow({
   )
 }
 
-export default function PublicBrandLookup() {
+interface PublicBrandLookupProps {
+  initialBrand?: FtcBrandSummary | null
+}
+
+export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLookupProps) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<FtcBrandSummary[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const [showDropdown, setShowDropdown] = useState(false)
-  const [selected, setSelected] = useState<FtcBrandSummary | null>(null)
+  const [selected, setSelected] = useState<FtcBrandSummary | null>(initialBrand)
   const [detailFailedKey, setDetailFailedKey] = useState<string | null>(null)
   const [activeChip, setActiveChip] = useState<string>('메가커피')
-  const [isChipLoading, setIsChipLoading] = useState(true)
+  const [isChipLoading, setIsChipLoading] = useState(!initialBrand)
   const boxRef = useRef<HTMLDivElement | null>(null)
   const skipNextSearchRef = useRef(false)
+  const detailCacheRef = useRef<Map<string, FtcBrandSummary>>(new Map())
+  const searchCacheRef = useRef<Map<string, FtcBrandSummary[]>>(new Map())
+
+  useEffect(() => {
+    if (initialBrand) {
+      detailCacheRef.current.set('메가커피', initialBrand)
+      detailCacheRef.current.set(`${initialBrand.brandName}::${initialBrand.hqName}`, initialBrand)
+      detailCacheRef.current.set(initialBrand.brandName, initialBrand)
+    }
+  }, [initialBrand])
 
   const selectedKey = selected ? `${selected.brandName}::${selected.hqName}` : null
   const loadingDetail = Boolean(
     selected && selected.regionalStores === undefined && detailFailedKey !== selectedKey
   )
 
-  // 선택된 브랜드의 지역별 매장·직영점 분포를 상세 API로 비동기 보강
+  // 선택된 브랜드의 지역별 매장·직영점 분포를 상세 API로 비동기 보강 (클라이언트 캐시 우선)
   useEffect(() => {
     if (!selected || selected.regionalStores !== undefined || !selectedKey) {
+      return
+    }
+    const cachedDetail =
+      detailCacheRef.current.get(selectedKey) ?? detailCacheRef.current.get(selected.brandName)
+    if (cachedDetail && cachedDetail.regionalStores !== undefined) {
+      Promise.resolve().then(() => setSelected(cachedDetail))
       return
     }
     let cancelled = false
@@ -144,15 +164,18 @@ export default function PublicBrandLookup() {
         const data = (await res.json()) as { brand?: FtcBrandSummary | null }
         if (!cancelled) {
           if (data.brand) {
+            const enriched = data.brand
+            detailCacheRef.current.set(targetKey, enriched)
+            detailCacheRef.current.set(enriched.brandName, enriched)
             setSelected((prev) =>
               prev && `${prev.brandName}::${prev.hqName}` === targetKey
                 ? {
                     ...prev,
-                    directStoreCount: data.brand?.directStoreCount ?? prev.directStoreCount,
-                    regionalStores: data.brand?.regionalStores ?? [],
-                    interiorCost: data.brand?.interiorCost ?? null,
-                    hqFinancial: data.brand?.hqFinancial ?? null,
-                    lawViolation: data.brand?.lawViolation ?? null,
+                    directStoreCount: enriched.directStoreCount ?? prev.directStoreCount,
+                    regionalStores: enriched.regionalStores ?? [],
+                    interiorCost: enriched.interiorCost ?? null,
+                    hqFinancial: enriched.hqFinancial ?? null,
+                    lawViolation: enriched.lawViolation ?? null,
                   }
                 : prev
             )
@@ -169,16 +192,19 @@ export default function PublicBrandLookup() {
     }
   }, [selected, selectedKey])
 
-  // 첫 방문자에게 바로 실제 비교 가치를 보여주기 위해 대표 브랜드 1건 초기 로드
+  // SSR 초기 브랜드가 없을 때만 1건 로드 (단일 /detail 호출로 2단계 왕복 제거)
   useEffect(() => {
+    if (initialBrand) return
     let cancelled = false
     ;(async () => {
       try {
-        const res = await fetch(`/api/ftc/brands/search?q=${encodeURIComponent('메가커피')}&limit=1`)
+        const res = await fetch(`/api/ftc/brands/detail?brand=${encodeURIComponent('메가커피')}`)
         if (!res.ok || cancelled) return
-        const data = (await res.json()) as { brands?: FtcBrandSummary[] }
-        if (!cancelled && data.brands?.[0]) {
-          setSelected(data.brands[0])
+        const data = (await res.json()) as { brand?: FtcBrandSummary | null }
+        if (!cancelled && data.brand) {
+          detailCacheRef.current.set('메가커피', data.brand)
+          detailCacheRef.current.set(data.brand.brandName, data.brand)
+          setSelected(data.brand)
         }
       } catch {
         // 무시
@@ -189,7 +215,7 @@ export default function PublicBrandLookup() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [initialBrand])
 
   useEffect(() => {
     if (skipNextSearchRef.current) {
@@ -198,13 +224,23 @@ export default function PublicBrandLookup() {
     }
     const q = query.trim()
     if (!q) return
+    const cachedSearch = searchCacheRef.current.get(q.toLowerCase())
+    if (cachedSearch) {
+      Promise.resolve().then(() => {
+        setResults(cachedSearch)
+        setShowDropdown(true)
+      })
+      return
+    }
     const timer = setTimeout(async () => {
       setIsSearching(true)
       try {
         const res = await fetch(`/api/ftc/brands/search?q=${encodeURIComponent(q)}&limit=7`)
         if (res.ok) {
           const data = (await res.json()) as { brands?: FtcBrandSummary[] }
-          setResults(data.brands ?? [])
+          const items = data.brands ?? []
+          searchCacheRef.current.set(q.toLowerCase(), items)
+          setResults(items)
           setShowDropdown(true)
         }
       } catch {
@@ -231,13 +267,23 @@ export default function PublicBrandLookup() {
     skipNextSearchRef.current = true
     setQuery(keyword)
     setShowDropdown(false)
+
+    const cached = detailCacheRef.current.get(keyword)
+    if (cached) {
+      setSelected(cached)
+      return
+    }
+
     setIsChipLoading(true)
     try {
-      const res = await fetch(`/api/ftc/brands/search?q=${encodeURIComponent(keyword)}&limit=1`)
+      const res = await fetch(`/api/ftc/brands/detail?brand=${encodeURIComponent(keyword)}`)
       if (res.ok) {
-        const data = (await res.json()) as { brands?: FtcBrandSummary[] }
-        if (data.brands?.[0]) {
-          setSelected(data.brands[0])
+        const data = (await res.json()) as { brand?: FtcBrandSummary | null }
+        if (data.brand) {
+          detailCacheRef.current.set(keyword, data.brand)
+          detailCacheRef.current.set(data.brand.brandName, data.brand)
+          detailCacheRef.current.set(`${data.brand.brandName}::${data.brand.hqName}`, data.brand)
+          setSelected(data.brand)
         }
       }
     } catch {

@@ -374,15 +374,17 @@ export async function searchBizinfoGrants(params: {
   query?: string
   sigunguHint?: string
   industryKeywords?: string[]
+  page?: number
   limit?: number
-}): Promise<{ totalMatched: number; items: BizGrantItem[] }> {
+}): Promise<{ totalMatched: number; page: number; totalPages: number; items: BizGrantItem[] }> {
   const {
     region = '전체',
     category = 'founder',
     query = '',
     sigunguHint = '',
     industryKeywords = [],
-    limit = 30,
+    page = 1,
+    limit = 10,
   } = params
   const all = await loadAllBizinfoGrants()
 
@@ -470,8 +472,16 @@ export async function searchBizinfoGrants(params: {
     return b.createdAt.localeCompare(a.createdAt)
   })
 
+  const safeLimit = Math.min(Math.max(limit, 1), 30)
+  const totalMatched = filtered.length
+  const totalPages = Math.max(1, Math.ceil(totalMatched / safeLimit))
+  const safePage = Math.min(Math.max(Math.floor(page), 1), totalPages)
+  const offset = (safePage - 1) * safeLimit
+
   return {
-    totalMatched: filtered.length,
-    items: filtered.slice(0, Math.min(Math.max(limit, 1), 60)),
+    totalMatched,
+    page: safePage,
+    totalPages,
+    items: filtered.slice(offset, offset + safeLimit),
   }
 }

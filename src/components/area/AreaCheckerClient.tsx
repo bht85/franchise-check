@@ -13,6 +13,8 @@ import {
   Calculator,
   ArrowRight,
   Building2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 import { SDSC_CATEGORIES, type DongCompetitionAnalysis, type RegionOption } from '@/lib/sdsc-api'
 import type { PersonalizedMatchContext } from '@/lib/user-matching'
@@ -119,6 +121,10 @@ export default function AreaCheckerClient({
   const [analysis, setAnalysis] = useState<DongCompetitionAnalysis | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [storePage, setStorePage] = useState(1)
+  const STORES_PER_PAGE = 10
+  const regionCacheRef = useRef<Map<string, RegionOption[]>>(new Map())
+  const analysisCacheRef = useRef<Map<string, DongCompetitionAnalysis>>(new Map())
 
   const clientPersonal = useClientPersonalization(initialLoggedIn !== undefined, (loaded) => {
     if (hasExplicitQuery) return
@@ -180,42 +186,55 @@ export default function AreaCheckerClient({
     }
   }, [])
 
-  // 2) 선택 시·도 → 시·군·구 목록 로드
+  // 2) 선택 시·도 → 시·군·구 목록 로드 (클라이언트 캐시 우선)
   useEffect(() => {
     if (!selectedSido) return
     let cancelled = false
+    const applyItems = (items: RegionOption[]) => {
+      if (cancelled) return
+      setSigunguList(items)
+      setSigunguParent(selectedSido)
+      if (items.length === 0) {
+        setSelectedSigungu('')
+        setDongList([])
+        setDongParent('')
+        setSelectedDong('')
+        setIsLoading(false)
+      } else {
+        const guHint = pendingGuHintRef.current
+        pendingGuHintRef.current = ''
+        const guNorm = guHint.replace(/(시|군|구)$/, '').trim()
+        const matchedByHint =
+          guNorm.length >= 2
+            ? items.find((x) => x.name.includes(guHint) || x.name.includes(guNorm))
+            : undefined
+        setSelectedSigungu((prev) =>
+          matchedByHint
+            ? matchedByHint.code
+            : items.some((x) => x.code === prev)
+            ? prev
+            : items[0].code
+        )
+      }
+    }
+
+    const cacheKey = `sigungu:${selectedSido}`
+    const cached = regionCacheRef.current.get(cacheKey)
+    if (cached) {
+      Promise.resolve().then(() => applyItems(cached))
+      return () => {
+        cancelled = true
+      }
+    }
+
     ;(async () => {
       try {
         const res = await fetch(`/api/area/regions?level=sigungu&parent=${encodeURIComponent(selectedSido)}`)
         if (!res.ok || cancelled) return
         const data = (await res.json()) as { items?: RegionOption[] }
         const items = data.items ?? []
-        if (!cancelled) {
-          setSigunguList(items)
-          setSigunguParent(selectedSido)
-          if (items.length === 0) {
-            setSelectedSigungu('')
-            setDongList([])
-            setDongParent('')
-            setSelectedDong('')
-            setIsLoading(false)
-          } else {
-            const guHint = pendingGuHintRef.current
-            pendingGuHintRef.current = ''
-            const guNorm = guHint.replace(/(시|군|구)$/, '').trim()
-            const matchedByHint =
-              guNorm.length >= 2
-                ? items.find((x) => x.name.includes(guHint) || x.name.includes(guNorm))
-                : undefined
-            setSelectedSigungu((prev) =>
-              matchedByHint
-                ? matchedByHint.code
-                : items.some((x) => x.code === prev)
-                ? prev
-                : items[0].code
-            )
-          }
-        }
+        if (items.length > 0) regionCacheRef.current.set(cacheKey, items)
+        applyItems(items)
       } catch {
         // 무시
       }
@@ -225,28 +244,41 @@ export default function AreaCheckerClient({
     }
   }, [selectedSido])
 
-  // 3) 선택 시·군·구 → 행정동 목록 로드
+  // 3) 선택 시·군·구 → 행정동 목록 로드 (클라이언트 캐시 우선)
   useEffect(() => {
     if (!selectedSigungu) return
     let cancelled = false
+    const applyItems = (items: RegionOption[]) => {
+      if (cancelled) return
+      setDongList(items)
+      setDongParent(selectedSigungu)
+      if (items.length === 0) {
+        setSelectedDong('')
+        setIsLoading(false)
+      } else {
+        setSelectedDong((prev) =>
+          items.some((x) => x.code === prev) ? prev : items[0].code
+        )
+      }
+    }
+
+    const cacheKey = `dong:${selectedSigungu}`
+    const cached = regionCacheRef.current.get(cacheKey)
+    if (cached) {
+      Promise.resolve().then(() => applyItems(cached))
+      return () => {
+        cancelled = true
+      }
+    }
+
     ;(async () => {
       try {
         const res = await fetch(`/api/area/regions?level=dong&parent=${encodeURIComponent(selectedSigungu)}`)
         if (!res.ok || cancelled) return
         const data = (await res.json()) as { items?: RegionOption[] }
         const items = data.items ?? []
-        if (!cancelled) {
-          setDongList(items)
-          setDongParent(selectedSigungu)
-          if (items.length === 0) {
-            setSelectedDong('')
-            setIsLoading(false)
-          } else {
-            setSelectedDong((prev) =>
-              items.some((x) => x.code === prev) ? prev : items[0].code
-            )
-          }
-        }
+        if (items.length > 0) regionCacheRef.current.set(cacheKey, items)
+        applyItems(items)
       } catch {
         // 무시
       }
@@ -256,19 +288,34 @@ export default function AreaCheckerClient({
     }
   }, [selectedSigungu])
 
-  // 4) 시·도 / 시·군·구 / 행정동 정합성이 확인된 뒤에만 상권 분석 호출
+  // 4) 시·도 / 시·군·구 / 행정동 정합성이 확인된 뒤에만 상권 분석 호출 (클라이언트 캐시 우선)
   useEffect(() => {
     if (!selectedSigungu || !selectedDong || !selectedCategory) return
     if (sigunguParent !== selectedSido || dongParent !== selectedSigungu) return
     let cancelled = false
+    const params = new URLSearchParams({
+      signguCd: selectedSigungu,
+      adongCd: selectedDong,
+      category: selectedCategory,
+    })
+    const cacheKey = params.toString()
+    const cached = analysisCacheRef.current.get(cacheKey)
+    if (cached) {
+      Promise.resolve().then(() => {
+        if (cancelled) return
+        setError(null)
+        setAnalysis(cached)
+        setStorePage(1)
+        setIsLoading(false)
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+
     ;(async () => {
       try {
-        const params = new URLSearchParams({
-          signguCd: selectedSigungu,
-          adongCd: selectedDong,
-          category: selectedCategory,
-        })
-        const res = await fetch(`/api/area/analyze?${params.toString()}`)
+        const res = await fetch(`/api/area/analyze?${cacheKey}`)
         const data = (await res.json()) as {
           analysis?: DongCompetitionAnalysis | null
           error?: string
@@ -278,8 +325,10 @@ export default function AreaCheckerClient({
             setError(data.error ?? '상권 데이터를 불러오지 못했습니다.')
             setAnalysis(null)
           } else {
+            analysisCacheRef.current.set(cacheKey, data.analysis)
             setError(null)
             setAnalysis(data.analysis)
+            setStorePage(1)
           }
         }
       } catch {
@@ -586,52 +635,103 @@ export default function AreaCheckerClient({
             )}
           </div>
 
-          {/* 실제 영업 중인 점포 샘플 리스트 */}
-          <div className="bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-1.5">
-                  <Store size={15} className="text-[#F59E0B]" />
-                  {currentDongName} 실제 영업 중인 {analysis.categoryLabel} 매장 목록
-                </h3>
-                <p className="text-xs text-[#8E95A2] mt-0.5 break-keep">
-                  본사 말만 듣지 말고, 아래 실제 영업 매장 중 2~3곳을 점심·저녁 피크타임에 직접 방문해 손님 회전율을 확인해 보세요.
-                </p>
-              </div>
-              <span className="text-[11px] text-[#717784] tabular-nums">
-                총 {analysis.dongStoreCount.toLocaleString()}개 중 {analysis.sampleStores.length}개 표시
-              </span>
-            </div>
-
-            {analysis.sampleStores.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                {analysis.sampleStores.map((st, idx) => (
-                  <div
-                    key={`${st.name}-${idx}`}
-                    className="bg-[#0B0C10] border border-white/8 rounded-xl p-3 flex items-start justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-bold text-white truncate">
-                        {st.name}
-                        {st.branch ? ` (${st.branch})` : ''}
-                      </p>
-                      <p className="text-[11px] text-[#8E95A2] truncate mt-0.5">
-                        {st.roadAddress || '주소 미등록'}
-                        {st.floor ? ` · ${st.floor}층` : ''}
-                      </p>
-                    </div>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/6 text-[#9CA3AF] shrink-0">
-                      {st.categoryName}
-                    </span>
+          {/* 실제 영업 중인 점포 샘플 리스트 (10개씩 페이지 구분) */}
+          {(() => {
+            const totalSamples = analysis.sampleStores.length
+            const totalStorePages = Math.max(1, Math.ceil(totalSamples / STORES_PER_PAGE))
+            const currentStorePage = Math.min(storePage, totalStorePages)
+            const pagedStores = analysis.sampleStores.slice(
+              (currentStorePage - 1) * STORES_PER_PAGE,
+              currentStorePage * STORES_PER_PAGE
+            )
+            return (
+              <div className="bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-1.5">
+                      <Store size={15} className="text-[#F59E0B]" />
+                      {currentDongName} 실제 영업 중인 {analysis.categoryLabel} 매장 목록
+                    </h3>
+                    <p className="text-xs text-[#8E95A2] mt-0.5 break-keep">
+                      본사 말만 듣지 말고, 아래 실제 영업 매장 중 2~3곳을 점심·저녁 피크타임에 직접 방문해 손님 회전율을 확인해 보세요.
+                    </p>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-[#717784] py-4">
-                해당 조건으로 등록된 영업 점포가 없습니다.
-              </p>
-            )}
-          </div>
+                  <span className="text-[11px] text-[#717784] tabular-nums">
+                    총 {analysis.dongStoreCount.toLocaleString()}개 중 표본 {totalSamples}개 (페이지{' '}
+                    {currentStorePage}/{totalStorePages})
+                  </span>
+                </div>
+
+                {pagedStores.length > 0 ? (
+                  <>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {pagedStores.map((st, idx) => (
+                        <div
+                          key={`${st.name}-${currentStorePage}-${idx}`}
+                          className="bg-[#0B0C10] border border-white/8 rounded-xl p-3 flex items-start justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-bold text-white truncate">
+                              {st.name}
+                              {st.branch ? ` (${st.branch})` : ''}
+                            </p>
+                            <p className="text-[11px] text-[#8E95A2] truncate mt-0.5">
+                              {st.roadAddress || '주소 미등록'}
+                              {st.floor ? ` · ${st.floor}층` : ''}
+                            </p>
+                          </div>
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/6 text-[#9CA3AF] shrink-0">
+                            {st.categoryName}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {totalStorePages > 1 && (
+                      <div className="flex items-center justify-center gap-1.5 mt-4 pt-4 border-t border-white/8">
+                        <button
+                          type="button"
+                          disabled={currentStorePage <= 1}
+                          onClick={() => setStorePage((p) => Math.max(1, p - 1))}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0B0C10] border border-white/10 text-xs font-semibold text-[#CBD5E1] hover:border-[#F59E0B]/45 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          <ChevronLeft size={13} />
+                          이전
+                        </button>
+                        {Array.from({ length: totalStorePages }, (_, i) => i + 1).map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => setStorePage(p)}
+                            className={`min-w-8 h-8 px-2 rounded-lg text-xs font-bold border transition-colors tabular-nums cursor-pointer ${
+                              p === currentStorePage
+                                ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B]'
+                                : 'bg-[#0B0C10] text-[#CBD5E1] border-white/10 hover:border-[#F59E0B]/45 hover:text-white'
+                            }`}
+                          >
+                            {p}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          disabled={currentStorePage >= totalStorePages}
+                          onClick={() => setStorePage((p) => Math.min(totalStorePages, p + 1))}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0B0C10] border border-white/10 text-xs font-semibold text-[#CBD5E1] hover:border-[#F59E0B]/45 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          다음
+                          <ChevronRight size={13} />
+                        </button>
+                      </div>
+                    )}
+                  </>
+                  ) : (
+                    <p className="text-xs text-[#717784] py-4">
+                      해당 조건으로 등록된 영업 점포가 없습니다.
+                    </p>
+                  )}
+                </div>
+              )
+            })()}
 
           {/* 다음 행동 CTA */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

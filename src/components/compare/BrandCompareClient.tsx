@@ -30,6 +30,7 @@ interface BrandCompareClientProps {
   isLoggedIn?: boolean
   savedCompares?: SavedCompareEntry[]
   sessionBrands?: string[]
+  initialDefaultBrands?: FtcBrandSummary[]
 }
 
 const BATTLE_PRESETS: Array<{ label: string; brands: string[] }> = [
@@ -72,15 +73,36 @@ export default function BrandCompareClient({
   isLoggedIn: initialLoggedIn,
   savedCompares: initialSavedCompares = [],
   sessionBrands: initialSessionBrands = [],
+  initialDefaultBrands = [],
 }: BrandCompareClientProps) {
-  const [brands, setBrands] = useState<FtcBrandSummary[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const [brands, setBrands] = useState<FtcBrandSummary[]>(initialDefaultBrands)
+  const [isLoading, setIsLoading] = useState(initialDefaultBrands.length === 0)
   const [activePreset, setActivePreset] = useState<string>('저가커피 4대장')
   const [savedCompares, setSavedCompares] = useState<SavedCompareEntry[]>(initialSavedCompares)
   const [isSavingCompare, setIsSavingCompare] = useState(false)
   const [saveFeedback, setSaveFeedback] = useState<'saved' | 'error' | null>(null)
   const [personalNoticeLabel, setPersonalNoticeLabel] = useState<string>('')
   const userInteractedRef = useRef(false)
+  const presetCacheRef = useRef<Map<string, FtcBrandSummary[]>>(new Map())
+  const brandCacheRef = useRef<Map<string, FtcBrandSummary>>(new Map())
+  const searchCacheRef = useRef<Map<string, FtcBrandSummary[]>>(new Map())
+
+  const cacheBrandList = (list: FtcBrandSummary[], presetKey?: string) => {
+    for (const b of list) {
+      brandCacheRef.current.set(`${b.brandName}::${b.hqName}`, b)
+      brandCacheRef.current.set(b.brandName, b)
+    }
+    if (presetKey) {
+      presetCacheRef.current.set(presetKey, list)
+    }
+  }
+
+  useEffect(() => {
+    if (initialDefaultBrands.length > 0) {
+      cacheBrandList(initialDefaultBrands, BATTLE_PRESETS[0].brands.join(','))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const syncUrl = (nextBrands: FtcBrandSummary[]) => {
     if (typeof window === 'undefined') return
@@ -103,14 +125,25 @@ export default function BrandCompareClient({
     if (!label.startsWith('saved:') && label !== 'session-brands') {
       setPersonalNoticeLabel('')
     }
+
+    const cacheKey = presetBrands.map((b) => b.trim()).join(',')
+    const cached = presetCacheRef.current.get(cacheKey)
+    if (cached && cached.length > 0) {
+      setBrands(cached)
+      syncUrl(cached)
+      setIsLoading(false)
+      return
+    }
+
     setIsLoading(true)
     try {
       const res = await fetch(
-        `/api/ftc/brands/compare?brands=${encodeURIComponent(presetBrands.join(','))}`
+        `/api/ftc/brands/compare?brands=${encodeURIComponent(cacheKey)}`
       )
       if (res.ok) {
         const data = (await res.json()) as { brands?: FtcBrandSummary[] }
         const loaded = data.brands ?? []
+        if (loaded.length > 0) cacheBrandList(loaded, cacheKey)
         setBrands(loaded)
         syncUrl(loaded)
       }
@@ -152,13 +185,19 @@ export default function BrandCompareClient({
   const searchBoxRef = useRef<HTMLDivElement | null>(null)
   const loginHref = useLoginHref('/compare')
 
-  // 최초 진입 시 URL ?brands=... → 저장 비교함 최신 조합 → 내 가맹검증 후보 → 기본 프리셋 순으로 로드
+  // 최초 진입 시 URL ?brands=... → 저장 비교함 → 기본 프리셋 (SSR 초기값이 있으면 중복 API 호출 생략)
   useEffect(() => {
     let cancelled = false
     const params = new URLSearchParams(window.location.search)
     const rawBrands = params.get('brands')?.trim() ?? ''
     const fillPeers = params.get('peers') === '1'
     const firstSaved = initialSavedCompares[0]
+
+    // SSR 기본 프리셋이 이미 있고 URL 쿼리나 개인화 오버라이드가 없다면 추가 fetch 불필요
+    if (!rawBrands && !firstSaved && initialSessionBrands.length === 0 && initialDefaultBrands.length > 0) {
+      return
+    }
+
     const initialList = rawBrands
       ? rawBrands
           .split(',')
@@ -167,8 +206,8 @@ export default function BrandCompareClient({
           .slice(0, 4)
       : firstSaved && firstSaved.brands.length > 0
       ? firstSaved.brands
-      : sessionBrands.length > 0
-      ? sessionBrands
+      : initialSessionBrands.length > 0
+      ? initialSessionBrands
       : BATTLE_PRESETS[0].brands
 
     ;(async () => {
@@ -178,16 +217,26 @@ export default function BrandCompareClient({
         } else if (firstSaved && firstSaved.brands.length > 0) {
           setActivePreset(`saved:${firstSaved.id}`)
           setPersonalNoticeLabel(`저장한 비교 조합 「${firstSaved.name}」`)
-        } else if (sessionBrands.length > 0) {
+        } else if (initialSessionBrands.length > 0) {
           setActivePreset('session-brands')
-          setPersonalNoticeLabel(`내 가맹검증 후보 ${sessionBrands.length}개`)
+          setPersonalNoticeLabel(`내 가맹검증 후보 ${initialSessionBrands.length}개`)
         }
+        const cacheKey = `${initialList.join(',')}:${fillPeers || initialList.length === 1 ? '1' : '0'}`
+        const cached = presetCacheRef.current.get(cacheKey)
+        if (cached && !cancelled) {
+          setBrands(cached)
+          if (rawBrands) syncUrl(cached)
+          setIsLoading(false)
+          return
+        }
+
         const qs = new URLSearchParams({ brands: initialList.join(',') })
         if (fillPeers || initialList.length === 1) qs.set('peers', '1')
         const res = await fetch(`/api/ftc/brands/compare?${qs.toString()}`)
         if (!res.ok || cancelled) return
         const data = (await res.json()) as { brands?: FtcBrandSummary[] }
         if (!cancelled && data.brands) {
+          cacheBrandList(data.brands, cacheKey)
           setBrands(data.brands)
           if (rawBrands) syncUrl(data.brands)
         }
@@ -204,10 +253,18 @@ export default function BrandCompareClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 브랜드 추가 검색 자동완성
+  // 브랜드 추가 검색 자동완성 (클라이언트 캐시 우선)
   useEffect(() => {
     const q = searchQuery.trim()
     if (!q) return
+    const cached = searchCacheRef.current.get(q.toLowerCase())
+    if (cached) {
+      Promise.resolve().then(() => {
+        setSearchResults(cached)
+        setShowDropdown(true)
+      })
+      return
+    }
     let cancelled = false
     const timer = setTimeout(async () => {
       setIsSearching(true)
@@ -215,7 +272,9 @@ export default function BrandCompareClient({
         const res = await fetch(`/api/ftc/brands/search?q=${encodeURIComponent(q)}&limit=7`)
         if (res.ok && !cancelled) {
           const data = (await res.json()) as { brands?: FtcBrandSummary[] }
-          setSearchResults(data.brands ?? [])
+          const items = data.brands ?? []
+          searchCacheRef.current.set(q.toLowerCase(), items)
+          setSearchResults(items)
           setShowDropdown(true)
         }
       } catch {
@@ -253,7 +312,20 @@ export default function BrandCompareClient({
     setBrands(baseNext)
     syncUrl(baseNext)
 
-    // 상세 시·도 분포 보강
+    // 상세 시·도 분포 보강 (캐시 히트 시 재요청 생략)
+    const detailKey = `${candidate.brandName}::${candidate.hqName}`
+    const cachedDetail = brandCacheRef.current.get(detailKey)
+    if (cachedDetail && cachedDetail.regionalStores !== undefined) {
+      setBrands((prev) =>
+        prev.map((b) =>
+          b.brandName === candidate.brandName && b.hqName === candidate.hqName
+            ? { ...b, ...cachedDetail }
+            : b
+        )
+      )
+      return
+    }
+
     try {
       const params = new URLSearchParams({ brand: candidate.brandName })
       if (candidate.hqName) params.set('hq', candidate.hqName)
@@ -261,6 +333,7 @@ export default function BrandCompareClient({
       if (res.ok) {
         const data = (await res.json()) as { brand?: FtcBrandSummary | null }
         if (data.brand) {
+          brandCacheRef.current.set(detailKey, data.brand)
           setBrands((prev) =>
             prev.map((b) =>
               b.brandName === candidate.brandName && b.hqName === candidate.hqName
