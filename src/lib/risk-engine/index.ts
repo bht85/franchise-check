@@ -418,28 +418,39 @@ export class RiskEngine {
   }
 
   private calcHqTransparency(input: RiskEngineInput): number {
-    const { answersByKey, extractions } = input
+    const { answersByKey, extractions, ftcSummary } = input
     let score = 0
 
     const stateSalesEst = getAnswerState(answersByKey, 'sales_estimate_received')
     const valSalesEst = getAnswerValue(answersByKey, 'sales_estimate_received')
-    if (stateSalesEst === 'confirmed') {
-      if (valSalesEst === 'received') score += 45
-      else if (valSalesEst === 'not_requested') score += 25
-      else if (valSalesEst === 'requested_not_received') score += 15
-      else if (valSalesEst === 'unknown') score += 10
-    } else if (getExtraction(extractions, 'average_sales')) {
-      score += 35
-    }
-
     const stateDoc = getAnswerState(answersByKey, 'hq_sales_doc_received')
     const valDoc = getAnswerValue(answersByKey, 'hq_sales_doc_received')
+
     if (stateDoc === 'confirmed') {
+      if (stateSalesEst === 'confirmed') {
+        if (valSalesEst === 'received') score += 45
+        else if (valSalesEst === 'not_requested') score += 25
+        else if (valSalesEst === 'requested_not_received') score += 15
+        else if (valSalesEst === 'unknown') score += 10
+      } else if (getExtraction(extractions, 'average_sales')) {
+        score += 35
+      }
+
       if (valDoc === 'yes') score += 35
       else if (valDoc === 'no') score += 20
       else if (valDoc === 'unknown') score += 15
-    } else if (extractions.some((e) => e.confidence === 'confirmed')) {
-      score += 25
+    } else {
+      // 퀵체크 등 hq_sales_doc_received 미입력 시 sales_estimate_received·문서추출·공정위 공시로 투명성 80점 배분
+      if (stateSalesEst === 'confirmed') {
+        if (valSalesEst === 'received') score += 80
+        else if (valSalesEst === 'not_requested') score += 45
+        else if (valSalesEst === 'requested_not_received') score += 25
+        else if (valSalesEst === 'unknown') score += 20
+      } else if (getExtraction(extractions, 'average_sales') || extractions.some((e) => e.confidence === 'confirmed')) {
+        score += 60
+      } else if (ftcSummary && ftcSummary.monthlyAvgSalesWon > 0) {
+        score += 35
+      }
     }
 
     const stateTerritory = getAnswerState(answersByKey, 'hq_claimed_territory')
@@ -1287,11 +1298,14 @@ export class RiskEngine {
 
     const salesEstimate = getAnswerValue(answersByKey, 'sales_estimate_received')
     if (salesEstimate !== 'received') {
+      const storeCount = input.ftcSummary?.storeCount ?? 0
+      const isLargeHq = storeCount >= 100
       questions.push({
         session_id: sessionId,
-        question_text:
-          '계약 체결 14일 전까지 정보공개서와 인근 가맹점 현황문서, 예상매출액 산정서를 서면(또는 이메일)으로 교부해 주시기 바랍니다.',
-        context: '가맹사업법상 의무 서류 사전 수령',
+        question_text: isLargeHq
+          ? '계약 체결 14일 전까지 정보공개서와 인근 가맹점 현황문서, 예상매출액 산정서(가맹점 100개 이상 본부 의무 서류)를 서면(또는 이메일)으로 교부해 주시기 바랍니다.'
+          : '계약 체결 14일 전까지 정보공개서와 인근 가맹점 현황문서, 그리고 안내해 주신 예상 매출의 산정 근거 자료를 서면(또는 이메일)으로 받아볼 수 있을까요?',
+        context: isLargeHq ? '가맹사업법상 의무 서류 사전 수령' : '정보공개서·매출 근거 사전 수령',
         priority: priority++,
         is_answered: false,
       })

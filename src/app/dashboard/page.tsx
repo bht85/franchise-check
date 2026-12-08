@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import Link from 'next/link'
-import { ArrowRight, Clock, FileText, ShieldCheck, Compass, Layers } from 'lucide-react'
+import { ArrowRight, Clock, FileText, ShieldCheck, Layers } from 'lucide-react'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import { cn } from '@/lib/utils'
 import type { BrandSession, Brand, ReportData, ScoreLevel } from '@/types'
@@ -371,32 +371,6 @@ export default async function DashboardPage() {
                 })}
               </div>
             )}
-
-            {/* 실사 자료실 배너 */}
-            <Link
-              href="/resources"
-              className="mt-5 block bg-[#13151C] rounded-2xl border border-white/10 p-5 sm:p-6 hover:border-[#F59E0B]/50 transition-all group"
-            >
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="w-10 h-10 bg-[#F59E0B]/12 rounded-xl flex items-center justify-center text-[#F59E0B] shrink-0">
-                    <Compass size={20} />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="font-bold text-white text-sm sm:text-base group-hover:text-[#F59E0B] transition-colors">
-                      필수 실사 사이트 모음
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[#9CA3AF] mt-0.5 break-keep">
-                      공정위 정보공개서, 상권정보, 등기부등본, 건축물대장 바로가기
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight
-                  size={18}
-                  className="text-[#717784] group-hover:text-[#F59E0B] group-hover:translate-x-0.5 transition-all shrink-0"
-                />
-              </div>
-            </Link>
           </div>
 
           {/* 오른쪽 인사이트 사이드바 */}

@@ -23,11 +23,13 @@ export const getCachedActiveQuestions = unstable_cache(
     }
     return ((data ?? []) as Question[]).map((q) => ({
       ...q,
+      // 퀵체크에서는 예상매출액 산정서 수령 여부를 묻지 않고 리포트 필수 서류 체크리스트로 안내
+      is_quick_check: q.question_key === 'hq_sales_doc_received' ? false : q.is_quick_check,
       options: q.options
         ? [...q.options].sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0))
         : q.options,
     }))
   },
-  ['active-questions-v2'],
+  ['active-questions-v3'],
   { revalidate: 300, tags: ['questions'] }
 )

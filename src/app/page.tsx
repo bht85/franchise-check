@@ -97,9 +97,6 @@ export default function LandingPage() {
             <Link href="/pricing" className="hover:text-white transition-colors">
               무료 이용안내
             </Link>
-            <Link href="/resources" className="hover:text-white transition-colors">
-              실사 자료실
-            </Link>
           </nav>
 
           <Link
@@ -135,12 +132,6 @@ export default function LandingPage() {
             className="px-3 py-1 rounded-full text-xs font-semibold text-[#CBD5E1] bg-white/6 border border-white/10 hover:text-white whitespace-nowrap"
           >
             무료 손익·창업비 계산기
-          </Link>
-          <Link
-            href="/resources"
-            className="px-3 py-1 rounded-full text-xs font-semibold text-[#9CA3AF] hover:text-white whitespace-nowrap"
-          >
-            실사 자료실
           </Link>
           <Link
             href="/pricing"
@@ -490,7 +481,7 @@ export default function LandingPage() {
                 개인정보처리방침
               </Link>
               <Link href="/resources" className="hover:text-white transition-colors">
-                실사 자료실
+                계약 전 확인처
               </Link>
             </div>
             <p className="text-xs text-[#717784] leading-relaxed sm:text-right break-keep">

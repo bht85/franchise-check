@@ -1821,7 +1821,6 @@ UPDATE public.questions
 SET is_quick_check = true
 WHERE question_key IN (
   'own_capital',
-  'hq_sales_doc_received',
   'monthly_rent_estimated',
   'territory_in_contract',
   'royalty_confirmed',

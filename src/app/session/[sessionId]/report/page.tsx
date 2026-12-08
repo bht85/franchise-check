@@ -7,7 +7,7 @@ import {
   formatKRW,
 } from '@/types'
 import type { ReportData, RiskFlag } from '@/types'
-import { AlertTriangle, HelpCircle, FileText, Home, ShieldAlert, ArrowLeft } from 'lucide-react'
+import { AlertTriangle, HelpCircle, FileText, FileCheck2, Home, ShieldAlert, ArrowLeft, ExternalLink } from 'lucide-react'
 import ShareButton from '@/components/report/ShareButton'
 import PremiumUpsell from '@/components/report/PremiumUpsell'
 import PremiumReportView from '@/components/report/PremiumReportView'
@@ -494,6 +494,58 @@ export default async function ReportPage({ params }: Props) {
           )}
           existingLeads={reportData.lead_requests ?? []}
         />
+
+        {/* 계약 체결 전 필수 수령 서류 · 현장 확인처 */}
+        <section className="bg-[#13151C] print:bg-white rounded-2xl p-6 border border-white/10 print:border-slate-200 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold text-[#F8FAFC] print:text-slate-900 text-base flex items-center gap-2">
+              <FileCheck2 size={17} className="text-[#F59E0B] print:text-amber-600" />
+              계약 14일 전 필수 수령 서류 · 현장 확인처
+            </h2>
+            <Link
+              href="/resources"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#F59E0B] hover:text-[#FBBF24] print:hidden"
+            >
+              외부 확인처 바로가기
+              <ExternalLink size={12} />
+            </Link>
+          </div>
+          <div className="divide-y divide-white/8 print:divide-slate-200 text-xs sm:text-sm">
+            <div className="py-2.5">
+              <p className="font-semibold text-[#F8FAFC] print:text-slate-900">
+                1. 정보공개서 · 가맹계약서 · 인근 가맹점 현황문서
+              </p>
+              <p className="text-[#9CA3AF] print:text-slate-600 mt-0.5 leading-relaxed break-keep">
+                계약 서명일 최소 14일 전(가맹거래사·변호사 자문 시 7일 전) 반드시 본사로부터 서면 또는 이메일로 교부받아 숙고기간을 지키세요.
+              </p>
+            </div>
+            <div className="py-2.5">
+              <p className="font-semibold text-[#F8FAFC] print:text-slate-900">
+                2. 예상매출액 산정서
+                {resolvedFtc && resolvedFtc.storeCount >= 100 && (
+                  <span className="ml-2 inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-[#F59E0B]/15 text-[#F59E0B]">
+                    법적 서면 의무 대상 (가맹점 {resolvedFtc.storeCount.toLocaleString()}개)
+                  </span>
+                )}
+              </p>
+              <p className="text-[#9CA3AF] print:text-slate-600 mt-0.5 leading-relaxed break-keep">
+                {resolvedFtc && resolvedFtc.storeCount >= 100
+                  ? '가맹점 100개 이상 중대형 본부이므로 점포 예정지 기준 예상매출액 산정서를 서면으로 받아야 합니다. 구두 매출 설명만 믿고 서명하지 마세요.'
+                  : resolvedFtc && resolvedFtc.storeCount > 0
+                  ? `공정위 기준 가맹점 ${resolvedFtc.storeCount.toLocaleString()}개 브랜드로 법적 서면 의무 예외 대상일 수 있으나, 구두 매출 약속은 법적 효력이 없으므로 인근 매장 매출 근거 문서를 꼭 요청하세요.`
+                  : '가맹점 100개 이상 중대형 가맹본부는 예상매출액 산정서 서면 제공이 법적 의무입니다. 구두 설명이 아닌 문서로 받으세요.'}
+              </p>
+            </div>
+            <div className="py-2.5">
+              <p className="font-semibold text-[#F8FAFC] print:text-slate-900">
+                3. 입점 상가 등기부등본 · 건축물대장
+              </p>
+              <p className="text-[#9CA3AF] print:text-slate-600 mt-0.5 leading-relaxed break-keep">
+                상가 임대차 계약 직전 대법원 인터넷등기소(근저당·압류)와 정부24 건축물대장(일반·휴게음식점 영업신고 가능 용도·위반건축물 여부)을 최종 확인하세요.
+              </p>
+            </div>
+          </div>
+        </section>
 
         {/* 면책 고지 */}
         <div className="bg-[#13151C] print:bg-slate-50 border border-white/10 print:border-slate-200 rounded-2xl p-5 text-xs text-[#9CA3AF] print:text-slate-600 leading-relaxed break-keep">
