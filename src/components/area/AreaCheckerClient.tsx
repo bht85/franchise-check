@@ -59,9 +59,12 @@ const POPULAR_AREAS = [
 ] as const
 
 export default function AreaCheckerClient() {
-  const [sidoList, setSidoList] = useState<RegionOption[]>([])
-  const [sigunguList, setSigunguList] = useState<RegionOption[]>([])
-  const [dongList, setDongList] = useState<RegionOption[]>([])
+  const [sidoList, setSidoList] = useState<RegionOption[]>([{ code: '11', name: '서울특별시' }])
+  const [sigunguList, setSigunguList] = useState<RegionOption[]>([{ code: '11440', name: '마포구' }])
+  const [dongList, setDongList] = useState<RegionOption[]>([{ code: '11440660', name: '서교동' }])
+
+  const [sigunguParent, setSigunguParent] = useState('11')
+  const [dongParent, setDongParent] = useState('11440')
 
   const [selectedSido, setSelectedSido] = useState('11')
   const [selectedSigungu, setSelectedSigungu] = useState('11440')
@@ -80,7 +83,7 @@ export default function AreaCheckerClient() {
         const res = await fetch('/api/area/regions?level=sido')
         if (!res.ok || cancelled) return
         const data = (await res.json()) as { items?: RegionOption[] }
-        if (!cancelled && data.items) setSidoList(data.items)
+        if (!cancelled && data.items && data.items.length > 0) setSidoList(data.items)
       } catch {
         // 무시
       }
@@ -102,8 +105,17 @@ export default function AreaCheckerClient() {
         const items = data.items ?? []
         if (!cancelled) {
           setSigunguList(items)
-          if (items.length > 0 && !items.some((x) => x.code === selectedSigungu)) {
-            setSelectedSigungu(items[0].code)
+          setSigunguParent(selectedSido)
+          if (items.length === 0) {
+            setSelectedSigungu('')
+            setDongList([])
+            setDongParent('')
+            setSelectedDong('')
+            setIsLoading(false)
+          } else {
+            setSelectedSigungu((prev) =>
+              items.some((x) => x.code === prev) ? prev : items[0].code
+            )
           }
         }
       } catch {
@@ -113,7 +125,7 @@ export default function AreaCheckerClient() {
     return () => {
       cancelled = true
     }
-  }, [selectedSido, selectedSigungu])
+  }, [selectedSido])
 
   // 3) 선택 시·군·구 → 행정동 목록 로드
   useEffect(() => {
@@ -127,8 +139,14 @@ export default function AreaCheckerClient() {
         const items = data.items ?? []
         if (!cancelled) {
           setDongList(items)
-          if (items.length > 0 && !items.some((x) => x.code === selectedDong)) {
-            setSelectedDong(items[0].code)
+          setDongParent(selectedSigungu)
+          if (items.length === 0) {
+            setSelectedDong('')
+            setIsLoading(false)
+          } else {
+            setSelectedDong((prev) =>
+              items.some((x) => x.code === prev) ? prev : items[0].code
+            )
           }
         }
       } catch {
@@ -138,11 +156,12 @@ export default function AreaCheckerClient() {
     return () => {
       cancelled = true
     }
-  }, [selectedSigungu, selectedDong])
+  }, [selectedSigungu])
 
-  // 4) 행정동 + 업종 분석 자동 조회
+  // 4) 시·도 / 시·군·구 / 행정동 정합성이 확인된 뒤에만 상권 분석 호출
   useEffect(() => {
     if (!selectedSigungu || !selectedDong || !selectedCategory) return
+    if (sigunguParent !== selectedSido || dongParent !== selectedSigungu) return
     let cancelled = false
     ;(async () => {
       try {
@@ -174,7 +193,7 @@ export default function AreaCheckerClient() {
     return () => {
       cancelled = true
     }
-  }, [selectedSigungu, selectedDong, selectedCategory])
+  }, [selectedSido, selectedSigungu, selectedDong, selectedCategory, sigunguParent, dongParent])
 
   const handleSelectPreset = (p: (typeof POPULAR_AREAS)[number]) => {
     setIsLoading(true)
@@ -255,6 +274,8 @@ export default function AreaCheckerClient() {
               onChange={(e) => {
                 setIsLoading(true)
                 setSelectedSido(e.target.value)
+                setSelectedSigungu('')
+                setSelectedDong('')
               }}
               className="w-full bg-[#0B0C10] border border-white/15 focus:border-[#F59E0B] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
             >
@@ -280,6 +301,7 @@ export default function AreaCheckerClient() {
               onChange={(e) => {
                 setIsLoading(true)
                 setSelectedSigungu(e.target.value)
+                setSelectedDong('')
               }}
               className="w-full bg-[#0B0C10] border border-white/15 focus:border-[#F59E0B] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
             >
@@ -424,7 +446,7 @@ export default function AreaCheckerClient() {
               <div className="mt-4 pt-4 border-t border-white/10">
                 <p className="text-xs font-bold text-[#CBD5E1] mb-2 flex items-center gap-1.5">
                   <Building2 size={13} className="text-[#F59E0B]" />
-                  이 동네 샘플 내 확인된 주요 프랜차이즈 출점 현황
+                  이 동네 점포 표본(최대 60개) 내 확인된 주요 프랜차이즈 출점 현황
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {analysis.brandHits.map((bh) => (

@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, Check, X, Calculator, Hammer, Bike } from 'lucide-react'
+import { ArrowRight, Check, X, Calculator, Scale, MapPin, Landmark } from 'lucide-react'
 import { HeroEntrance, Reveal } from '@/components/ui/MotionPrimitives'
 import PublicBrandLookup from '@/components/home/PublicBrandLookup'
 
@@ -223,41 +223,55 @@ export default function LandingPage() {
         {/* 비로그인 공정위 공식 브랜드 데이터 즉시 조회 + 동종 업종 평균 비교 */}
         <PublicBrandLookup />
 
-        {/* 비로그인 무료 실전 도구 쇼케이스 */}
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        {/* 비로그인 무료 실전 도구 4종 쇼케이스 (공공 API + 실전 계산기 직접 연결) */}
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {[
             {
+              icon: Scale,
+              href: '/compare',
+              badge: '공정위 API 비교',
+              title: '브랜드 한눈에 비교표',
+              desc: '관심 브랜드 최대 4곳의 매출·폐점률·창업비·본사 재무·법 위반 이력을 나란히 비교',
+              cta: '브랜드 비교하기',
+            },
+            {
+              icon: MapPin,
+              href: '/area',
+              badge: '소진공 상권 API',
+              title: '동네 상권 경쟁 밀집도',
+              desc: '점포를 낼 행정동에 동일 업종과 경쟁 프랜차이즈가 얼마나 몰려 있는지 즉시 조회',
+              cta: '내 동네 상권 보기',
+            },
+            {
+              icon: Landmark,
+              href: '/grants',
+              badge: '기업마당 API',
+              title: '소상공인 지원금 · 정책자금',
+              desc: '예비창업·정책자금·폐업/재도전 공고 중 지금 신청 가능한 소상공인 맞춤 사업만 필터링',
+              cta: '맞춤 지원사업 보기',
+            },
+            {
               icon: Calculator,
+              href: '/tools',
               badge: '무료 · 비로그인',
-              title: '프랜차이즈 실수익 · 원금회수 계산기',
-              desc: '본사가 말한 예상 매출에서 원가·월세·인건비를 빼고 남는 실제 순수익과 회수 개월 수 계산',
-            },
-            {
-              icon: Hammer,
-              badge: '무료 · 비로그인',
-              title: '인테리어 · 숨은 별도공사 창업비 계산기',
-              desc: '철거·전기증설·에어컨·간판·부가세까지 합친 실제 오픈 필요 현금 자동 합산',
-            },
-            {
-              icon: Bike,
-              badge: '무료 · 비로그인',
-              title: '배달앱 수수료 · 건당 실마진 계산기',
-              desc: '중개수수료·배달비·쿠폰 제외 주문 1건당 남는 돈과 월 손익분기 주문 수 계산',
+              title: '실수익 · 창업비 · 배달 계산기',
+              desc: '원가·월세·인건비·별도공사·배달 수수료를 뺀 실제 월 순수익과 원금 회수 개월 수 계산',
+              cta: '10초 만에 계산하기',
             },
           ].map((tool) => {
             const Icon = tool.icon
             return (
               <Link
                 key={tool.title}
-                href="/tools"
+                href={tool.href}
                 className="group rounded-2xl bg-[#13151C] border border-white/10 hover:border-[#F59E0B]/50 p-5 transition-all flex flex-col justify-between"
               >
                 <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="w-9 h-9 rounded-xl bg-[#F59E0B]/15 text-[#F59E0B] flex items-center justify-center">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="w-9 h-9 rounded-xl bg-[#F59E0B]/15 text-[#F59E0B] flex items-center justify-center shrink-0">
                       <Icon size={18} />
                     </div>
-                    <span className="text-[11px] font-bold text-[#F59E0B] bg-[#F59E0B]/10 border border-[#F59E0B]/25 px-2.5 py-0.5 rounded-full">
+                    <span className="text-[11px] font-bold text-[#F59E0B] bg-[#F59E0B]/10 border border-[#F59E0B]/25 px-2.5 py-0.5 rounded-full whitespace-nowrap">
                       {tool.badge}
                     </span>
                   </div>
@@ -267,7 +281,7 @@ export default function LandingPage() {
                   <p className="text-xs text-[#9CA3AF] leading-relaxed break-keep">{tool.desc}</p>
                 </div>
                 <div className="mt-4 pt-3 border-t border-white/8 flex items-center justify-between text-xs font-semibold text-[#CBD5E1] group-hover:text-[#F59E0B]">
-                  <span>10초 만에 계산해보기</span>
+                  <span>{tool.cta}</span>
                   <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
                 </div>
               </Link>

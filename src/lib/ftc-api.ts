@@ -238,7 +238,7 @@ interface IndexedFtcRecord {
 }
 
 interface RegionalCacheEntry {
-  directStoreCount: number
+  directStoreCount: number | null
   regionalStores: FtcRegionStoreItem[]
   expiresAt: number
 }
@@ -271,6 +271,31 @@ const globalForFtc = globalThis as typeof globalThis & {
   __ftcInteriorCache?: Map<string, InteriorCacheEntry>
   __ftcHqFinancialCache?: Map<string, HqFinancialCacheEntry>
   __ftcLawViolationCache?: Map<string, LawViolationCacheEntry>
+}
+
+function getBoundedCache<T extends { expiresAt: number }>(
+  cache: Map<string, T> | undefined,
+  key: string,
+  now: number
+): T | undefined {
+  if (!cache) return undefined
+  const hit = cache.get(key)
+  if (!hit) return undefined
+  if (hit.expiresAt > now) return hit
+  cache.delete(key)
+  return undefined
+}
+
+function setBoundedCache<T extends { expiresAt: number }>(
+  cache: Map<string, T>,
+  key: string,
+  entry: T
+): void {
+  if (cache.size >= REGIONAL_CACHE_MAX_SIZE) {
+    const oldestKey = cache.keys().next().value
+    if (oldestKey) cache.delete(oldestKey)
+  }
+  cache.set(key, entry)
 }
 
 function decodeHtmlEntities(value: string): string {
@@ -847,19 +872,13 @@ export async function fetchFtcRegionalStores(brandMnno?: string): Promise<{
 }> {
   if (!brandMnno) return { directStoreCount: null, regionalStores: [] }
   const now = Date.now()
-  if (!globalForFtc.__ftcRegionalCache) {
-    globalForFtc.__ftcRegionalCache = new Map()
-  }
-  const cache = globalForFtc.__ftcRegionalCache
-  const cached = cache.get(brandMnno)
+  const cache = (globalForFtc.__ftcRegionalCache ??= new Map())
+  const cached = getBoundedCache(cache, brandMnno, now)
   if (cached !== undefined) {
-    if (cached.expiresAt > now) {
-      return {
-        directStoreCount: cached.directStoreCount,
-        regionalStores: cached.regionalStores,
-      }
+    return {
+      directStoreCount: cached.directStoreCount,
+      regionalStores: cached.regionalStores,
     }
-    cache.delete(brandMnno)
   }
 
   const encodedKey = getEncodedServiceKey()
@@ -876,8 +895,13 @@ export async function fetchFtcRegionalStores(brandMnno?: string): Promise<{
       resultCode?: string
       items?: Array<{ areaNm?: string; frcsCnt?: number; dmsCnt?: number }>
     }
-    if (json.resultCode !== '00' || !Array.isArray(json.items)) {
+    if (json.resultCode !== '00') {
       return { directStoreCount: null, regionalStores: [] }
+    }
+    if (!Array.isArray(json.items) || json.items.length === 0) {
+      const empty = { directStoreCount: null, regionalStores: [] as FtcRegionStoreItem[] }
+      setBoundedCache(cache, brandMnno, { ...empty, expiresAt: now + CACHE_TTL_MS })
+      return empty
     }
 
     const totalRow = json.items.find((x) => x.areaNm === '전체')
@@ -901,11 +925,7 @@ export async function fetchFtcRegionalStores(brandMnno?: string): Promise<{
       : regionalStores.reduce((sum, r) => sum + r.directCount, 0)
 
     const result = { directStoreCount, regionalStores }
-    if (cache.size >= REGIONAL_CACHE_MAX_SIZE) {
-      const oldestKey = cache.keys().next().value
-      if (oldestKey) cache.delete(oldestKey)
-    }
-    cache.set(brandMnno, { ...result, expiresAt: now + CACHE_TTL_MS })
+    setBoundedCache(cache, brandMnno, { ...result, expiresAt: now + CACHE_TTL_MS })
     return result
   } catch {
     return { directStoreCount: null, regionalStores: [] }
@@ -948,15 +968,9 @@ function parseThousandWonRange(raw?: string | number | null): {
 export async function fetchFtcInteriorCost(brandMnno?: string): Promise<FtcInteriorCost | null> {
   if (!brandMnno) return null
   const now = Date.now()
-  if (!globalForFtc.__ftcInteriorCache) {
-    globalForFtc.__ftcInteriorCache = new Map()
-  }
-  const cache = globalForFtc.__ftcInteriorCache
-  const cached = cache.get(brandMnno)
-  if (cached !== undefined) {
-    if (cached.expiresAt > now) return cached.interiorCost
-    cache.delete(brandMnno)
-  }
+  const cache = (globalForFtc.__ftcInteriorCache ??= new Map())
+  const cached = getBoundedCache(cache, brandMnno, now)
+  if (cached !== undefined) return cached.interiorCost
 
   const encodedKey = getEncodedServiceKey()
   if (!encodedKey) return null
@@ -976,7 +990,11 @@ export async function fetchFtcInteriorCost(brandMnno?: string): Promise<FtcInter
         intrrAmtScopeVal?: string
       }>
     }
-    if (json.resultCode !== '00' || !Array.isArray(json.items) || json.items.length === 0) {
+    if (json.resultCode !== '00') {
+      return null
+    }
+    if (!Array.isArray(json.items) || json.items.length === 0) {
+      setBoundedCache(cache, brandMnno, { interiorCost: null, expiresAt: now + CACHE_TTL_MS })
       return null
     }
 
@@ -996,11 +1014,7 @@ export async function fetchFtcInteriorCost(brandMnno?: string): Promise<FtcInter
           }
         : null
 
-    if (cache.size >= REGIONAL_CACHE_MAX_SIZE) {
-      const oldestKey = cache.keys().next().value
-      if (oldestKey) cache.delete(oldestKey)
-    }
-    cache.set(brandMnno, { interiorCost, expiresAt: now + CACHE_TTL_MS })
+    setBoundedCache(cache, brandMnno, { interiorCost, expiresAt: now + CACHE_TTL_MS })
     return interiorCost
   } catch {
     return null
@@ -1047,15 +1061,9 @@ function parseSignedThousandWonRange(raw?: string | number | null): {
 export async function fetchFtcHqFinancial(hqMnno?: string): Promise<FtcHqFinancial | null> {
   if (!hqMnno) return null
   const now = Date.now()
-  if (!globalForFtc.__ftcHqFinancialCache) {
-    globalForFtc.__ftcHqFinancialCache = new Map()
-  }
-  const cache = globalForFtc.__ftcHqFinancialCache
-  const cached = cache.get(hqMnno)
-  if (cached !== undefined) {
-    if (cached.expiresAt > now) return cached.hqFinancial
-    cache.delete(hqMnno)
-  }
+  const cache = (globalForFtc.__ftcHqFinancialCache ??= new Map())
+  const cached = getBoundedCache(cache, hqMnno, now)
+  if (cached !== undefined) return cached.hqFinancial
 
   const encodedKey = getEncodedServiceKey()
   if (!encodedKey) return null
@@ -1080,13 +1088,17 @@ export async function fetchFtcHqFinancial(hqMnno?: string): Promise<FtcHqFinanci
         fnlttWrtYn?: string
       }>
     }
-    if (json.resultCode !== '00' || !Array.isArray(json.items) || json.items.length === 0) {
+    if (json.resultCode !== '00') {
+      return null
+    }
+    if (!Array.isArray(json.items) || json.items.length === 0) {
+      setBoundedCache(cache, hqMnno, { hqFinancial: null, expiresAt: now + CACHE_TTL_MS })
       return null
     }
 
     const row = json.items[0]
     if (row.fnlttWrtYn === 'N') {
-      cache.set(hqMnno, { hqFinancial: null, expiresAt: now + CACHE_TTL_MS })
+      setBoundedCache(cache, hqMnno, { hqFinancial: null, expiresAt: now + CACHE_TTL_MS })
       return null
     }
 
@@ -1098,7 +1110,7 @@ export async function fetchFtcHqFinancial(hqMnno?: string): Promise<FtcHqFinanci
     const netInc = parseSignedThousandWonRange(row.thstrmNtpfAmtScopeVal)
 
     if (!assets && !sales && !capital) {
-      cache.set(hqMnno, { hqFinancial: null, expiresAt: now + CACHE_TTL_MS })
+      setBoundedCache(cache, hqMnno, { hqFinancial: null, expiresAt: now + CACHE_TTL_MS })
       return null
     }
 
@@ -1159,11 +1171,7 @@ export async function fetchFtcHqFinancial(hqMnno?: string): Promise<FtcHqFinanci
       healthLabel,
     }
 
-    if (cache.size >= REGIONAL_CACHE_MAX_SIZE) {
-      const oldestKey = cache.keys().next().value
-      if (oldestKey) cache.delete(oldestKey)
-    }
-    cache.set(hqMnno, { hqFinancial, expiresAt: now + CACHE_TTL_MS })
+    setBoundedCache(cache, hqMnno, { hqFinancial, expiresAt: now + CACHE_TTL_MS })
     return hqFinancial
   } catch {
     return null
@@ -1177,15 +1185,9 @@ export async function fetchFtcHqFinancial(hqMnno?: string): Promise<FtcHqFinanci
 export async function fetchFtcLawViolation(hqMnno?: string): Promise<FtcLawViolation | null> {
   if (!hqMnno) return null
   const now = Date.now()
-  if (!globalForFtc.__ftcLawViolationCache) {
-    globalForFtc.__ftcLawViolationCache = new Map()
-  }
-  const cache = globalForFtc.__ftcLawViolationCache
-  const cached = cache.get(hqMnno)
-  if (cached !== undefined) {
-    if (cached.expiresAt > now) return cached.lawViolation
-    cache.delete(hqMnno)
-  }
+  const cache = (globalForFtc.__ftcLawViolationCache ??= new Map())
+  const cached = getBoundedCache(cache, hqMnno, now)
+  if (cached !== undefined) return cached.lawViolation
 
   const encodedKey = getEncodedServiceKey()
   if (!encodedKey) return null
@@ -1206,7 +1208,11 @@ export async function fetchFtcLawViolation(hqMnno?: string): Promise<FtcLawViola
         petyAdjuCnt?: number
       }>
     }
-    if (json.resultCode !== '00' || !Array.isArray(json.items)) {
+    if (json.resultCode !== '00') {
+      return null
+    }
+    if (!Array.isArray(json.items) || json.items.length === 0) {
+      setBoundedCache(cache, hqMnno, { lawViolation: null, expiresAt: now + CACHE_TTL_MS })
       return null
     }
 
@@ -1216,23 +1222,16 @@ export async function fetchFtcLawViolation(hqMnno?: string): Promise<FtcLawViola
     const criminalPenaltyCount = Math.max(0, Number(row?.petyAdjuCnt ?? 0))
     const totalCount = ftcCorrectionCount + civilLossCount + criminalPenaltyCount
 
-    const lawViolation: FtcLawViolation | null =
-      json.items.length > 0
-        ? {
-            year: String(row?.jngBizCrtraYr ?? FTC_TARGET_YEAR),
-            ftcCorrectionCount,
-            civilLossCount,
-            criminalPenaltyCount,
-            totalCount,
-            hasViolation: totalCount > 0,
-          }
-        : null
-
-    if (cache.size >= REGIONAL_CACHE_MAX_SIZE) {
-      const oldestKey = cache.keys().next().value
-      if (oldestKey) cache.delete(oldestKey)
+    const lawViolation: FtcLawViolation = {
+      year: String(row?.jngBizCrtraYr ?? FTC_TARGET_YEAR),
+      ftcCorrectionCount,
+      civilLossCount,
+      criminalPenaltyCount,
+      totalCount,
+      hasViolation: totalCount > 0,
     }
-    cache.set(hqMnno, { lawViolation, expiresAt: now + CACHE_TTL_MS })
+
+    setBoundedCache(cache, hqMnno, { lawViolation, expiresAt: now + CACHE_TTL_MS })
     return lawViolation
   } catch {
     return null
