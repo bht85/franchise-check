@@ -230,7 +230,7 @@ interface RawStoreItem {
 
 function extractRoadStem(rdnm?: string, rdnmAdr?: string): string {
   const base = String(rdnm ?? '').trim()
-  let streetToken = base
+  let streetToken = base ? base.split(/\s+/).pop() ?? '' : ''
   if (!streetToken && rdnmAdr) {
     const parts = String(rdnmAdr).trim().split(/\s+/)
     streetToken =
