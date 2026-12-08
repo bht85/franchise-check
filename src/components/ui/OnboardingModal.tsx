@@ -2,7 +2,18 @@
 
 import { useState, useEffect } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Sparkles, MapPin, Store, Wallet, Clock, X, Loader2, ArrowRight } from 'lucide-react'
+import {
+  Sparkles,
+  MapPin,
+  Store,
+  Wallet,
+  Clock,
+  Coins,
+  X,
+  Loader2,
+  ArrowRight,
+  AlertCircle,
+} from 'lucide-react'
 
 const REGION_OPTIONS = [
   '서울',
@@ -33,6 +44,13 @@ const INDUSTRY_OPTIONS = [
   { value: '무인·서비스', label: '무인 · 서비스' },
 ] as const
 
+const CAPITAL_OPTIONS = [
+  { value: 40_000_000, label: '5천만 이하' },
+  { value: 75_000_000, label: '5천~1억' },
+  { value: 150_000_000, label: '1~2억' },
+  { value: 250_000_000, label: '2억 이상' },
+] as const
+
 const LOAN_OPTIONS = [
   { value: 'no', label: '자기자본 위주' },
   { value: 'partial', label: '일부 대출 활용' },
@@ -53,12 +71,14 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
   const router = useRouter()
 
   const [open, setOpen] = useState(false)
-  const [selectedSido, setSelectedSido] = useState('서울')
+  const [selectedRegions, setSelectedRegions] = useState<string[]>(['서울'])
   const [sigunguText, setSigunguText] = useState('')
-  const [industry, setIndustry] = useState('커피·디저트')
+  const [selectedIndustries, setSelectedIndustries] = useState<string[]>(['커피·디저트'])
+  const [ownCapital, setOwnCapital] = useState<number>(75_000_000)
   const [useLoan, setUseLoan] = useState('partial')
   const [timeline, setTimeline] = useState('within_6m')
   const [saving, setSaving] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   useEffect(() => {
     if (!isLoggedIn) return
@@ -90,6 +110,16 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
     }
   }, [isLoggedIn, pathname])
 
+  const toggleMulti = (current: string[], value: string, max: number): string[] => {
+    if (current.includes(value)) {
+      return current.length > 1 ? current.filter((x) => x !== value) : current
+    }
+    if (current.length >= max) {
+      return [...current.slice(1), value]
+    }
+    return [...current, value]
+  }
+
   const markDoneLocally = () => {
     if (typeof window !== 'undefined') {
       window.sessionStorage.setItem(SESSION_DONE_KEY, '1')
@@ -112,9 +142,13 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
 
   const handleSave = async () => {
     setSaving(true)
+    setErrorMsg(null)
+    const regionsJoined = selectedRegions.join(', ')
     const combinedRegion = sigunguText.trim()
-      ? `${selectedSido} ${sigunguText.trim()}`
-      : selectedSido
+      ? `${regionsJoined} ${sigunguText.trim()}`
+      : regionsJoined
+    const industriesJoined = selectedIndustries.join(', ')
+
     try {
       const res = await fetch('/api/profile', {
         method: 'POST',
@@ -122,17 +156,29 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
         body: JSON.stringify({
           preferences: {
             target_region: combinedRegion,
-            target_industry: industry,
+            target_regions: selectedRegions,
+            target_industry: industriesJoined,
+            target_industries: selectedIndustries,
+            own_capital: ownCapital,
             use_loan: useLoan,
             open_timeline: timeline,
             onboarding_done: true,
           },
         }),
       })
-      if (res.ok) {
-        markDoneLocally()
-        router.refresh()
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string }
+        setErrorMsg(
+          res.status === 401
+            ? '로그인 세션이 만료되었습니다. 다시 로그인해 주세요.'
+            : errData.error || `저장에 실패했습니다. (HTTP ${res.status})`
+        )
+        return
       }
+      markDoneLocally()
+      router.refresh()
+    } catch {
+      setErrorMsg('네트워크 연결을 확인한 뒤 다시 시도해 주세요.')
     } finally {
       setSaving(false)
     }
@@ -142,12 +188,12 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-title"
     >
-      <div className="w-full max-w-lg bg-[#13151C] border border-[#F59E0B]/40 rounded-2xl p-5 sm:p-6 shadow-2xl my-auto">
+      <div className="w-full max-w-lg bg-[#13151C] border border-[#F59E0B]/40 rounded-2xl p-5 sm:p-6 shadow-2xl my-auto max-h-[92dvh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>
             <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#F59E0B] bg-[#F59E0B]/15 border border-[#F59E0B]/30 px-2.5 py-0.5 rounded-full mb-2">
@@ -158,7 +204,7 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
               내 조건에 맞는 상권과 지원금만 바로 보여드릴게요
             </h2>
             <p className="text-xs text-[#9CA3AF] mt-1 break-keep">
-              한 번만 선택해 두면 상권 밀집도·정부 지원금·가맹검증 화면이 내 조건 기준으로 자동 세팅됩니다.
+              지역·업종은 최대 3개까지 중복 선택할 수 있습니다. 저장 후 바로 맞춤 화면으로 반영됩니다.
             </p>
           </div>
           <button
@@ -172,20 +218,23 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
         </div>
 
         <div className="space-y-4">
-          {/* 1. 창업 희망 지역 */}
+          {/* 1. 창업 희망 지역 (중복 선택 최대 3개) */}
           <div>
-            <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-2">
-              <MapPin size={13} className="text-[#F59E0B]" />
-              1. 창업 희망 지역
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5">
+                <MapPin size={13} className="text-[#F59E0B]" />
+                1. 창업 희망 지역
+              </label>
+              <span className="text-[11px] text-[#9CA3AF]">중복 선택 가능 ({selectedRegions.length}/3)</span>
+            </div>
             <div className="flex flex-wrap gap-1.5 mb-2">
               {REGION_OPTIONS.map((r) => {
-                const active = selectedSido === r
+                const active = selectedRegions.includes(r)
                 return (
                   <button
                     key={r}
                     type="button"
-                    onClick={() => setSelectedSido(r)}
+                    onClick={() => setSelectedRegions((prev) => toggleMulti(prev, r, 3))}
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B] font-bold'
@@ -206,20 +255,23 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
             />
           </div>
 
-          {/* 2. 관심 업종 */}
+          {/* 2. 관심 업종 (중복 선택 최대 3개) */}
           <div>
-            <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-2">
-              <Store size={13} className="text-[#F59E0B]" />
-              2. 관심 업종
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5">
+                <Store size={13} className="text-[#F59E0B]" />
+                2. 관심 업종
+              </label>
+              <span className="text-[11px] text-[#9CA3AF]">중복 선택 가능 ({selectedIndustries.length}/3)</span>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               {INDUSTRY_OPTIONS.map((opt) => {
-                const active = industry === opt.value
+                const active = selectedIndustries.includes(opt.value)
                 return (
                   <button
                     key={opt.value}
                     type="button"
-                    onClick={() => setIndustry(opt.value)}
+                    onClick={() => setSelectedIndustries((prev) => toggleMulti(prev, opt.value, 3))}
                     className={`py-2 px-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/60 font-bold'
@@ -233,12 +285,36 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
             </div>
           </div>
 
-          {/* 3. 대출 계획 & 오픈 시기 */}
+          {/* 3. 보유 자기자본 구간 */}
+          <div>
+            <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-2">
+              <Coins size={13} className="text-[#F59E0B]" />
+              3. 가용 자기자본 (대출 제외)
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {CAPITAL_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setOwnCapital(opt.value)}
+                  className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                    ownCapital === opt.value
+                      ? 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/60 font-bold'
+                      : 'bg-[#0B0C10] text-[#9CA3AF] border-white/10 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 4. 대출 계획 & 오픈 시기 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-1.5">
                 <Wallet size={13} className="text-[#F59E0B]" />
-                3. 자금·대출 계획
+                4. 자금·대출 계획
               </label>
               <div className="flex flex-col gap-1">
                 {LOAN_OPTIONS.map((opt) => (
@@ -261,7 +337,7 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
             <div>
               <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-1.5">
                 <Clock size={13} className="text-[#F59E0B]" />
-                4. 예상 오픈 시기
+                5. 예상 오픈 시기
               </label>
               <div className="grid grid-cols-2 gap-1">
                 {TIMELINE_OPTIONS.map((opt) => (
@@ -283,7 +359,14 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
           </div>
         </div>
 
-        <div className="mt-6 flex flex-col-reverse sm:flex-row items-center gap-2.5">
+        {errorMsg && (
+          <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/12 px-3.5 py-2.5 text-xs text-rose-200 flex items-center gap-2">
+            <AlertCircle size={14} className="text-rose-400 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        <div className="mt-5 flex flex-col-reverse sm:flex-row items-center gap-2.5">
           <button
             type="button"
             onClick={handleDismiss}

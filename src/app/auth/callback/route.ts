@@ -15,8 +15,9 @@ export async function GET(request: Request) {
 
   const baseUrl = getRequestBaseUrl(request)
   const cookieStore = await cookies()
+  const nextParam = requestUrl.searchParams.get('next')
   const savedTarget = cookieStore.get('fc_post_login_redirect')?.value
-  const safePath = sanitizeRedirectPath(savedTarget, '/dashboard')
+  const safePath = sanitizeRedirectPath(nextParam || savedTarget, '/dashboard')
 
   const response = NextResponse.redirect(`${baseUrl}${safePath}`)
   if (savedTarget) {

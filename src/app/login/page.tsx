@@ -15,10 +15,17 @@ export default function LoginPage() {
     setIsLoading(true)
     setError(null)
     try {
+      const params = new URLSearchParams(window.location.search)
+      const rawNext = params.get('redirect_to') ?? ''
+      const safeNext =
+        rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : ''
+      const callbackUrl = safeNext
+        ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`
+        : `${window.location.origin}/auth/callback`
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'kakao',
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: callbackUrl,
         },
       })
       if (error) throw error

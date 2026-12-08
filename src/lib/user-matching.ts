@@ -33,7 +33,9 @@ export interface SavedCompareEntry {
 
 export interface UserPreferencesShape {
   target_region?: unknown
+  target_regions?: unknown
   target_industry?: unknown
+  target_industries?: unknown
   open_timeline?: unknown
   use_loan?: unknown
   own_capital?: unknown
@@ -43,6 +45,7 @@ export interface UserPreferencesShape {
 
 export interface PersonalizedMatchContext {
   grantRegion: string
+  grantRegions: string[]
   sigunguHint: string
   grantCategory: GrantCategoryFilter
   industryKeywords: string[]
@@ -133,28 +136,40 @@ export function buildPersonalizedMatchContext(
   brandCategories: string[] = []
 ): PersonalizedMatchContext {
   const rawRegion = String(preferences?.target_region ?? '').trim()
-  const targetIndustry = String(preferences?.target_industry ?? '').trim()
+  const rawRegionsArr = Array.isArray(preferences?.target_regions)
+    ? preferences.target_regions.map((r) => String(r ?? '').trim()).filter(Boolean)
+    : []
+  const rawIndustriesArr = Array.isArray(preferences?.target_industries)
+    ? preferences.target_industries.map((i) => String(i ?? '').trim()).filter(Boolean)
+    : []
+  const targetIndustry = String(
+    preferences?.target_industry ?? rawIndustriesArr.join(', ')
+  ).trim()
   const openTimeline = String(preferences?.open_timeline ?? '').trim()
   const useLoan = String(preferences?.use_loan ?? '').trim()
 
-  let grantRegion = '전체'
+  const grantRegions: string[] = []
   let areaSidoCode = '11'
+  const addRegionMatch = (grantReg: string, sidoCd: string) => {
+    if (!grantRegions.includes(grantReg)) {
+      if (grantRegions.length === 0) areaSidoCode = sidoCd
+      grantRegions.push(grantReg)
+    }
+  }
 
-  if (rawRegion) {
-    if (GYEONGGI_CITIES.some((c) => rawRegion.includes(c))) {
-      grantRegion = '경기'
-      areaSidoCode = '41'
-    } else {
-      for (const m of REGION_MATCHERS) {
-        if (m.patterns.some((p) => rawRegion.includes(p))) {
-          grantRegion = m.grantRegion
-          areaSidoCode = m.sidoCode
-          break
-        }
+  const combinedRegionInput = [rawRegion, ...rawRegionsArr].filter(Boolean).join(' ')
+  if (combinedRegionInput) {
+    if (GYEONGGI_CITIES.some((c) => combinedRegionInput.includes(c))) {
+      addRegionMatch('경기', '41')
+    }
+    for (const m of REGION_MATCHERS) {
+      if (m.patterns.some((p) => combinedRegionInput.includes(p))) {
+        addRegionMatch(m.grantRegion, m.sidoCode)
       }
     }
   }
 
+  const grantRegion = grantRegions[0] ?? '전체'
   const sigunguHint = rawRegion ? extractSigunguToken(rawRegion) : ''
   const hasLoanPreference = useLoan === 'partial' || useLoan === 'major' || useLoan === 'true'
 
@@ -175,13 +190,14 @@ export function buildPersonalizedMatchContext(
 
   return {
     grantRegion,
+    grantRegions,
     sigunguHint,
     grantCategory,
     industryKeywords: Array.from(new Set(extraKeywords)),
     industryLabel: mappedIndustry.label,
     areaSidoCode,
     areaCategoryId: mappedIndustry.categoryId,
-    hasRegionPreference: grantRegion !== '전체',
+    hasRegionPreference: grantRegions.length > 0,
     hasLoanPreference,
   }
 }

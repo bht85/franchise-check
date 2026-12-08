@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase/server'
 import {
   checkRateLimit,
   sanitizeText,
@@ -97,7 +97,8 @@ export async function GET() {
     return NextResponse.json({ authenticated: false, needsOnboarding: false }, { status: 401 })
   }
 
-  const { data: existing } = await supabase
+  const admin = createSupabaseAdminClient()
+  const { data: existing } = await admin
     .from('user_profiles')
     .select('preferences')
     .eq('user_id', user.id)
@@ -151,7 +152,8 @@ export async function POST(req: NextRequest) {
       ? body.preferences
       : {}
 
-  const { data: existing } = await supabase
+  const admin = createSupabaseAdminClient()
+  const { data: existing } = await admin
     .from('user_profiles')
     .select('preferences')
     .eq('user_id', user.id)
@@ -182,11 +184,28 @@ export async function POST(req: NextRequest) {
   }
 
   if ('target_industry' in incoming) {
-    safeUpdates.target_industry = sanitizeText(incoming.target_industry, 50)
+    safeUpdates.target_industry = sanitizeText(incoming.target_industry, 120)
   }
 
   if ('target_region' in incoming) {
-    safeUpdates.target_region = sanitizeText(incoming.target_region, 60)
+    safeUpdates.target_region = sanitizeText(incoming.target_region, 140)
+  }
+
+  if ('target_industries' in incoming && Array.isArray(incoming.target_industries)) {
+    const arr = Array.from(
+      new Set(incoming.target_industries.map((x) => sanitizeText(x, 40)).filter(Boolean))
+    ).slice(0, 4)
+    safeUpdates.target_industries = arr
+    if (!('target_industry' in safeUpdates) && arr.length > 0) {
+      safeUpdates.target_industry = arr.join(', ')
+    }
+  }
+
+  if ('target_regions' in incoming && Array.isArray(incoming.target_regions)) {
+    const arr = Array.from(
+      new Set(incoming.target_regions.map((x) => sanitizeText(x, 30)).filter(Boolean))
+    ).slice(0, 4)
+    safeUpdates.target_regions = arr
   }
 
   if ('open_timeline' in incoming) {
@@ -232,11 +251,12 @@ export async function POST(req: NextRequest) {
     delete mergedPreferences.premium_credits
   }
 
-  const { error } = await supabase
+  const { error } = await admin
     .from('user_profiles')
     .upsert({ user_id: user.id, preferences: mergedPreferences }, { onConflict: 'user_id' })
 
   if (error) {
+    console.error('[api/profile] upsert failed:', error.message)
     return NextResponse.json({ error: '프로필 저장 중 오류가 발생했습니다.' }, { status: 500 })
   }
 

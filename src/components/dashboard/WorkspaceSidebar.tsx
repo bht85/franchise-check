@@ -45,9 +45,14 @@ export default async function WorkspaceSidebar({
   let totalMatched = 0
   let effectiveCategory = matchContext.grantCategory
 
+  const queryRegionParam =
+    matchContext.grantRegions.length > 0
+      ? matchContext.grantRegions.join(',')
+      : matchContext.grantRegion
+
   try {
     let res = await searchBizinfoGrants({
-      region: matchContext.grantRegion,
+      region: queryRegionParam,
       category: effectiveCategory,
       sigunguHint: matchContext.sigunguHint,
       industryKeywords: matchContext.industryKeywords,
@@ -57,7 +62,7 @@ export default async function WorkspaceSidebar({
     if (res.items.length === 0 && effectiveCategory !== 'founder') {
       effectiveCategory = 'founder'
       res = await searchBizinfoGrants({
-        region: matchContext.grantRegion,
+        region: queryRegionParam,
         category: 'founder',
         sigunguHint: matchContext.sigunguHint,
         industryKeywords: matchContext.industryKeywords,
@@ -102,8 +107,13 @@ export default async function WorkspaceSidebar({
   if (matchContext.sigunguHint) areaParams.set('gu', matchContext.sigunguHint)
   const areaHref = `/area?${areaParams.toString()}`
 
+  const regionSummary =
+    matchContext.grantRegions.length > 1
+      ? matchContext.grantRegions.join('·')
+      : matchContext.grantRegion
+
   const filterBadgeLabel = matchContext.hasRegionPreference
-    ? `${matchContext.grantRegion}${matchContext.sigunguHint ? ` ${matchContext.sigunguHint}` : ''} · ${
+    ? `${regionSummary}${matchContext.sigunguHint ? ` ${matchContext.sigunguHint}` : ''} · ${
         effectiveCategory === 'finance'
           ? '정책자금'
           : effectiveCategory === 'management'

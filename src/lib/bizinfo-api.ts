@@ -389,7 +389,13 @@ export async function searchBizinfoGrants(params: {
   const normQuery = query.trim().toLowerCase()
   const normSigungu = sigunguHint.replace(/(시|군|구)$/, '').trim()
   const normIndustry = industryKeywords.map((k) => k.trim()).filter(Boolean)
-  const regionTerms = region !== '전체' ? REGION_KEYWORDS[region] ?? [region] : null
+  const regionList =
+    region && region !== '전체'
+      ? region
+          .split(',')
+          .map((r) => r.trim())
+          .filter((r) => r && r !== '전체')
+      : []
 
   const filtered = all.filter((item) => {
     // 이미 마감된 공고 제외
@@ -414,7 +420,7 @@ export async function searchBizinfoGrants(params: {
       if (!mgmt || !smallBizFit) return false
     }
 
-    if (regionTerms) {
+    if (regionList.length > 0) {
       const orgAndTitle = `${item.orgName} ${item.title}`
       const isNationwide =
         item.orgName.includes('중소벤처기업부') ||
@@ -422,13 +428,15 @@ export async function searchBizinfoGrants(params: {
         item.orgName.includes('소상공인시장진흥공단') ||
         item.orgName.includes('신용보증') ||
         item.orgName.includes('고용노동부')
-      const matchesTargetRegion = regionTerms.some((t) => orgAndTitle.includes(t))
+      const matchesAnyTarget = regionList.some((reg) =>
+        (REGION_KEYWORDS[reg] ?? [reg]).some((t) => orgAndTitle.includes(t))
+      )
       const belongsToOtherRegion = SPECIFIC_REGION_NAMES.some(
         (r) =>
-          r !== region &&
+          !regionList.includes(r) &&
           (REGION_KEYWORDS[r] ?? [r]).some((kw) => orgAndTitle.includes(kw))
       )
-      if (!matchesTargetRegion && (!isNationwide || belongsToOtherRegion)) {
+      if (!matchesAnyTarget && (!isNationwide || belongsToOtherRegion)) {
         return false
       }
     }
