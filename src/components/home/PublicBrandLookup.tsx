@@ -152,6 +152,7 @@ export default function PublicBrandLookup() {
                     regionalStores: data.brand?.regionalStores ?? [],
                     interiorCost: data.brand?.interiorCost ?? null,
                     hqFinancial: data.brand?.hqFinancial ?? null,
+                    lawViolation: data.brand?.lawViolation ?? null,
                   }
                 : prev
             )
@@ -525,6 +526,7 @@ export default function PublicBrandLookup() {
             regionalStores={selected.regionalStores}
             interiorCost={selected.interiorCost}
             hqFinancial={selected.hqFinancial}
+            lawViolation={selected.lawViolation}
             loadingRegional={loadingDetail}
           />
 

@@ -744,6 +744,21 @@ export class RiskEngine {
       }
     }
 
+    const lv = ftc.lawViolation
+    if (lv?.hasViolation) {
+      const isSevere =
+        lv.criminalPenaltyCount > 0 || lv.civilLossCount > 0 || lv.ftcCorrectionCount >= 2
+      flags.push({
+        session_id: input.sessionId,
+        flag_type: 'contract_risk',
+        severity: isSevere ? 'critical' : 'warning',
+        title: `가맹본부 법 위반·제재 이력 ${lv.totalCount}건 확인 (${lv.year}년 공시)`,
+        description: `공정위 공시 기준 시정조치 ${lv.ftcCorrectionCount}건, 민사소송 패소 ${lv.civilLossCount}건, 형벌 선고 ${lv.criminalPenaltyCount}건이 기록되어 있습니다. 위반 사유와 불리 조항 여부를 계약 전 반드시 점검하세요.`,
+        related_question_ids: [],
+        related_doc_fields: ['hq_law_violation'],
+      })
+    }
+
     const bench = ftc.industryBenchmark
     if (
       bench &&

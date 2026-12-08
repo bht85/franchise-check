@@ -208,6 +208,7 @@ export default function BrandCompareClient() {
                     regionalStores: data.brand?.regionalStores ?? b.regionalStores,
                     interiorCost: data.brand?.interiorCost ?? b.interiorCost,
                     hqFinancial: data.brand?.hqFinancial ?? b.hqFinancial,
+                    lawViolation: data.brand?.lawViolation ?? b.lawViolation,
                   }
                 : b
             )
@@ -1000,6 +1001,39 @@ export default function BrandCompareClient() {
                             </>
                           ) : (
                             <span className="text-xs text-[#717784]">재무 미공시</span>
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
+
+                  {/* 10-3. 가맹본부 법 위반 · 제재 이력 */}
+                  <tr>
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/10">
+                      법 위반 · 제재 이력
+                    </td>
+                    {brands.map((b, i) => {
+                      const lv = b.lawViolation
+                      return (
+                        <td key={i} className="p-3.5 sm:p-4 border-r border-white/6 last:border-r-0">
+                          {lv ? (
+                            lv.hasViolation ? (
+                              <>
+                                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-rose-500/15 text-rose-300 border-rose-500/35 mb-1">
+                                  <AlertTriangle size={10} /> 총 {lv.totalCount}건 확인
+                                </span>
+                                <p className="text-[11px] text-[#CBD5E1]">
+                                  시정조치 {lv.ftcCorrectionCount} · 패소 {lv.civilLossCount} · 형벌{' '}
+                                  {lv.criminalPenaltyCount}
+                                </p>
+                              </>
+                            ) : (
+                              <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-300 border-emerald-500/35">
+                                이력 없음 (0건)
+                              </span>
+                            )
+                          ) : (
+                            <span className="text-xs text-[#717784]">공시 내역 없음</span>
                           )}
                         </td>
                       )

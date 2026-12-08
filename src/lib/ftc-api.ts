@@ -64,6 +64,15 @@ export interface FtcHqFinancial {
   healthLabel: string
 }
 
+export interface FtcLawViolation {
+  year: string
+  ftcCorrectionCount: number
+  civilLossCount: number
+  criminalPenaltyCount: number
+  totalCount: number
+  hasViolation: boolean
+}
+
 export interface FtcBrandSummary {
   year: string
   brandMnno?: string
@@ -99,6 +108,7 @@ export interface FtcBrandSummary {
   regionalStores?: FtcRegionStoreItem[]
   interiorCost?: FtcInteriorCost | null
   hqFinancial?: FtcHqFinancial | null
+  lawViolation?: FtcLawViolation | null
   industryBenchmark?: FtcIndustryBenchmark | null
 }
 
@@ -243,6 +253,11 @@ interface HqFinancialCacheEntry {
   expiresAt: number
 }
 
+interface LawViolationCacheEntry {
+  lawViolation: FtcLawViolation | null
+  expiresAt: number
+}
+
 const REGIONAL_CACHE_MAX_SIZE = 500
 
 const globalForFtc = globalThis as typeof globalThis & {
@@ -255,6 +270,7 @@ const globalForFtc = globalThis as typeof globalThis & {
   __ftcRegionalCache?: Map<string, RegionalCacheEntry>
   __ftcInteriorCache?: Map<string, InteriorCacheEntry>
   __ftcHqFinancialCache?: Map<string, HqFinancialCacheEntry>
+  __ftcLawViolationCache?: Map<string, LawViolationCacheEntry>
 }
 
 function decodeHtmlEntities(value: string): string {
@@ -1154,6 +1170,75 @@ export async function fetchFtcHqFinancial(hqMnno?: string): Promise<FtcHqFinanci
   }
 }
 
+/**
+ * 공정위 가맹본부 법 위반정보 API(FftcJnghdqrtrsExctvVioltInfo2_Service/getjnghdqrtrsLawVioltinfo)에서
+ * 공정위 시정조치 수(ftcCorecActnCnt), 민사소송 패소 수(cvlstFailrCnt), 형벌 선고 수(petyAdjuCnt) 조회
+ */
+export async function fetchFtcLawViolation(hqMnno?: string): Promise<FtcLawViolation | null> {
+  if (!hqMnno) return null
+  const now = Date.now()
+  if (!globalForFtc.__ftcLawViolationCache) {
+    globalForFtc.__ftcLawViolationCache = new Map()
+  }
+  const cache = globalForFtc.__ftcLawViolationCache
+  const cached = cache.get(hqMnno)
+  if (cached !== undefined) {
+    if (cached.expiresAt > now) return cached.lawViolation
+    cache.delete(hqMnno)
+  }
+
+  const encodedKey = getEncodedServiceKey()
+  if (!encodedKey) return null
+
+  try {
+    const url = `https://apis.data.go.kr/1130000/FftcJnghdqrtrsExctvVioltInfo2_Service/getjnghdqrtrsLawVioltinfo?serviceKey=${encodedKey}&pageNo=1&numOfRows=5&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&jnghdqrtrsMnno=${encodeURIComponent(hqMnno)}`
+    const res = await fetch(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!res.ok) return null
+    const json = (await res.json()) as {
+      resultCode?: string
+      items?: Array<{
+        jngBizCrtraYr?: string
+        ftcCorecActnCnt?: number
+        cvlstFailrCnt?: number
+        petyAdjuCnt?: number
+      }>
+    }
+    if (json.resultCode !== '00' || !Array.isArray(json.items)) {
+      return null
+    }
+
+    const row = json.items[0]
+    const ftcCorrectionCount = Math.max(0, Number(row?.ftcCorecActnCnt ?? 0))
+    const civilLossCount = Math.max(0, Number(row?.cvlstFailrCnt ?? 0))
+    const criminalPenaltyCount = Math.max(0, Number(row?.petyAdjuCnt ?? 0))
+    const totalCount = ftcCorrectionCount + civilLossCount + criminalPenaltyCount
+
+    const lawViolation: FtcLawViolation | null =
+      json.items.length > 0
+        ? {
+            year: String(row?.jngBizCrtraYr ?? FTC_TARGET_YEAR),
+            ftcCorrectionCount,
+            civilLossCount,
+            criminalPenaltyCount,
+            totalCount,
+            hasViolation: totalCount > 0,
+          }
+        : null
+
+    if (cache.size >= REGIONAL_CACHE_MAX_SIZE) {
+      const oldestKey = cache.keys().next().value
+      if (oldestKey) cache.delete(oldestKey)
+    }
+    cache.set(hqMnno, { lawViolation, expiresAt: now + CACHE_TTL_MS })
+    return lawViolation
+  } catch {
+    return null
+  }
+}
+
 export async function findFtcBrandRecord(
   brandName: string,
   hqName?: string | null
@@ -1196,17 +1281,20 @@ export async function findFtcBrandRecord(
 
   if (!matched) return null
 
-  const [{ directStoreCount, regionalStores }, interiorCost, hqFinancial] = await Promise.all([
-    fetchFtcRegionalStores(matched.brandMnno),
-    fetchFtcInteriorCost(matched.brandMnno),
-    fetchFtcHqFinancial(matched.hqMnno),
-  ])
+  const [{ directStoreCount, regionalStores }, interiorCost, hqFinancial, lawViolation] =
+    await Promise.all([
+      fetchFtcRegionalStores(matched.brandMnno),
+      fetchFtcInteriorCost(matched.brandMnno),
+      fetchFtcHqFinancial(matched.hqMnno),
+      fetchFtcLawViolation(matched.hqMnno),
+    ])
   return {
     ...matched,
     directStoreCount,
     regionalStores,
     interiorCost,
     hqFinancial,
+    lawViolation,
   }
 }
 
@@ -1265,11 +1353,12 @@ export async function compareFtcBrands(
       const enrichedPeers = await Promise.all(
         peerCandidates.map(async (peer) => {
           const withBench = attachBenchmark(peer, benchmarks)
-          const [{ directStoreCount, regionalStores }, interiorCost, hqFinancial] =
+          const [{ directStoreCount, regionalStores }, interiorCost, hqFinancial, lawViolation] =
             await Promise.all([
               fetchFtcRegionalStores(peer.brandMnno),
               fetchFtcInteriorCost(peer.brandMnno),
               fetchFtcHqFinancial(peer.hqMnno),
+              fetchFtcLawViolation(peer.hqMnno),
             ])
           return {
             ...withBench,
@@ -1277,6 +1366,7 @@ export async function compareFtcBrands(
             regionalStores,
             interiorCost,
             hqFinancial,
+            lawViolation,
           }
         })
       )

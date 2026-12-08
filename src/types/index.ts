@@ -390,6 +390,14 @@ export interface ReportData {
       healthGrade: 'healthy' | 'caution' | 'danger'
       healthLabel: string
     } | null
+    lawViolation?: {
+      year: string
+      ftcCorrectionCount: number
+      civilLossCount: number
+      criminalPenaltyCount: number
+      totalCount: number
+      hasViolation: boolean
+    } | null
     industryBenchmark?: {
       categoryName: string
       brandCount: number

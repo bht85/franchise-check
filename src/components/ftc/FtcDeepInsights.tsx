@@ -14,11 +14,14 @@ import {
   Repeat,
   Hammer,
   Landmark,
+  ShieldCheck,
+  Scale,
 } from 'lucide-react'
 import { formatKRW } from '@/types'
 import type {
   FtcHqFinancial,
   FtcInteriorCost,
+  FtcLawViolation,
   FtcRegionStoreItem,
   FtcYearPoint,
 } from '@/lib/ftc-api'
@@ -42,6 +45,7 @@ interface DeepInsightProps {
   regionalStores?: FtcRegionStoreItem[]
   interiorCost?: FtcInteriorCost | null
   hqFinancial?: FtcHqFinancial | null
+  lawViolation?: FtcLawViolation | null
   loadingRegional?: boolean
 }
 
@@ -80,6 +84,7 @@ export default function FtcDeepInsights({
   regionalStores = [],
   interiorCost = null,
   hqFinancial = null,
+  lawViolation = null,
   loadingRegional = false,
 }: DeepInsightProps) {
   const defaultPyeong =
@@ -520,6 +525,63 @@ export default function FtcDeepInsights({
                 부채 {hqFinancial.debtText}
               </span>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. 가맹본부 법 위반 · 시정조치 · 소송 제재 이력 */}
+      {lawViolation && (
+        <div
+          className={`rounded-xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            lawViolation.hasViolation
+              ? 'bg-rose-500/8 print:bg-rose-50 border-rose-500/30 print:border-rose-200'
+              : 'bg-[#0B0C10] print:bg-slate-50 border-white/10 print:border-slate-200'
+          }`}
+        >
+          <div className="space-y-1">
+            <p className="text-xs font-bold text-[#F8FAFC] print:text-slate-900 flex items-center gap-1.5">
+              {lawViolation.hasViolation ? (
+                <Scale size={14} className="text-rose-400 print:text-rose-600" />
+              ) : (
+                <ShieldCheck size={14} className="text-emerald-400 print:text-emerald-600" />
+              )}
+              가맹본부 법 위반 · 분쟁 제재 이력 ({lawViolation.year}년 공시 기준)
+            </p>
+            <p className="text-[11px] text-[#9CA3AF] print:text-slate-600 break-keep">
+              {lawViolation.hasViolation
+                ? '공정거래위원회 최근 3개년 공시 기준 제재·패소 이력이 확인됩니다. 계약 전 가맹사업법 위반 내용과 특약을 점검하세요.'
+                : '공정거래위원회 공시 기준 시정조치·민사패소·형벌 선고 이력이 없습니다.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0 tabular-nums text-[11px] font-bold">
+            <span
+              className={`px-2.5 py-1 rounded-lg border ${
+                lawViolation.ftcCorrectionCount > 0
+                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 print:bg-white print:text-rose-700'
+                  : 'bg-[#161820] text-[#9CA3AF] border-white/10 print:bg-white print:text-slate-600'
+              }`}
+            >
+              시정조치 {lawViolation.ftcCorrectionCount}건
+            </span>
+            <span
+              className={`px-2.5 py-1 rounded-lg border ${
+                lawViolation.civilLossCount > 0
+                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 print:bg-white print:text-rose-700'
+                  : 'bg-[#161820] text-[#9CA3AF] border-white/10 print:bg-white print:text-slate-600'
+              }`}
+            >
+              민사패소 {lawViolation.civilLossCount}건
+            </span>
+            <span
+              className={`px-2.5 py-1 rounded-lg border ${
+                lawViolation.criminalPenaltyCount > 0
+                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 print:bg-white print:text-rose-700'
+                  : 'bg-[#161820] text-[#9CA3AF] border-white/10 print:bg-white print:text-slate-600'
+              }`}
+            >
+              형벌선고 {lawViolation.criminalPenaltyCount}건
+            </span>
           </div>
         </div>
       )}
