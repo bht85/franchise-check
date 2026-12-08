@@ -15,6 +15,14 @@ import {
   Building2,
 } from 'lucide-react'
 import { SDSC_CATEGORIES, type DongCompetitionAnalysis, type RegionOption } from '@/lib/sdsc-api'
+import type { PersonalizedMatchContext } from '@/lib/user-matching'
+import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
+
+interface AreaCheckerClientProps {
+  isLoggedIn?: boolean
+  hasCustomProfileOrSession?: boolean
+  matchContext?: PersonalizedMatchContext | null
+}
 
 const POPULAR_AREAS = [
   {
@@ -59,14 +67,32 @@ const POPULAR_AREAS = [
   },
 ] as const
 
-export default function AreaCheckerClient() {
+export default function AreaCheckerClient({
+  isLoggedIn = false,
+  hasCustomProfileOrSession = false,
+  matchContext = null,
+}: AreaCheckerClientProps) {
   const searchParams = useSearchParams()
   const rawSidoParam = searchParams.get('sido')?.trim() ?? ''
   const rawGuParam = searchParams.get('gu')?.trim() ?? ''
   const rawCatParam = searchParams.get('category')?.trim() ?? ''
+
+  const hasExplicitQuery = Boolean(rawSidoParam || rawGuParam || rawCatParam)
+  const usePersonalAuto =
+    !hasExplicitQuery &&
+    Boolean(
+      matchContext &&
+        hasCustomProfileOrSession &&
+        (matchContext.hasRegionPreference || matchContext.areaCategoryId !== 'cafe')
+    )
+
+  const effSidoParam = rawSidoParam || (usePersonalAuto ? matchContext?.areaSidoCode ?? '' : '')
+  const effGuParam = rawGuParam || (usePersonalAuto ? matchContext?.sigunguHint ?? '' : '')
+  const effCatParam = rawCatParam || (usePersonalAuto ? matchContext?.areaCategoryId ?? '' : '')
+
   const hasCustomRegionParam =
-    (/^\d{2}$/.test(rawSidoParam) && rawSidoParam !== '11') || Boolean(rawGuParam)
-  const initialSidoCode = /^\d{2}$/.test(rawSidoParam) ? rawSidoParam : '11'
+    (/^\d{2}$/.test(effSidoParam) && effSidoParam !== '11') || Boolean(effGuParam)
+  const initialSidoCode = /^\d{2}$/.test(effSidoParam) ? effSidoParam : '11'
 
   const [sidoList, setSidoList] = useState<RegionOption[]>([{ code: '11', name: '서울특별시' }])
   const [sigunguList, setSigunguList] = useState<RegionOption[]>(() =>
@@ -83,9 +109,10 @@ export default function AreaCheckerClient() {
   const [selectedSigungu, setSelectedSigungu] = useState(() => (hasCustomRegionParam ? '' : '11440'))
   const [selectedDong, setSelectedDong] = useState(() => (hasCustomRegionParam ? '' : '11440660'))
   const [selectedCategory, setSelectedCategory] = useState(() =>
-    rawCatParam && SDSC_CATEGORIES.some((c) => c.id === rawCatParam) ? rawCatParam : 'cafe'
+    effCatParam && SDSC_CATEGORIES.some((c) => c.id === effCatParam) ? effCatParam : 'cafe'
   )
-  const pendingGuHintRef = useRef(rawGuParam)
+  const [isPersonalizedActive, setIsPersonalizedActive] = useState(usePersonalAuto)
+  const pendingGuHintRef = useRef(effGuParam)
 
   const [analysis, setAnalysis] = useState<DongCompetitionAnalysis | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -264,8 +291,34 @@ export default function AreaCheckerClient() {
 
   const GradeIcon = gradeTone.icon
 
+  const handleResetToDefault = () => {
+    setIsLoading(true)
+    setIsPersonalizedActive(false)
+    pendingGuHintRef.current = ''
+    setSelectedSido('11')
+    setSelectedSigungu('11440')
+    setSelectedDong('11440660')
+    setSelectedCategory('cafe')
+  }
+
+  const noticeSummaryParts = [
+    matchContext?.hasRegionPreference
+      ? `${matchContext.grantRegion}${matchContext.sigunguHint ? ` ${matchContext.sigunguHint}` : ''}`
+      : null,
+    matchContext?.industryLabel ?? null,
+  ].filter(Boolean)
+
   return (
     <div className="space-y-6">
+      <PersonalizationNotice
+        mode="area"
+        isLoggedIn={isLoggedIn}
+        isPersonalizedActive={isPersonalizedActive}
+        summaryLabel={noticeSummaryParts.join(' · ') || '맞춤 조건'}
+        loginRedirectPath="/area"
+        onResetToDefault={handleResetToDefault}
+      />
+
       {/* 컨트롤 카드: 인기 상권 1탭 + 시/도·구·동 선택 + 업종 칩 */}
       <div className="bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-5">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">

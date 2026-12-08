@@ -17,6 +17,14 @@ import {
   Clock,
 } from 'lucide-react'
 import type { BizGrantItem, GrantCategoryFilter } from '@/lib/bizinfo-api'
+import type { PersonalizedMatchContext } from '@/lib/user-matching'
+import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
+
+interface GrantsExplorerClientProps {
+  isLoggedIn?: boolean
+  hasCustomProfileOrSession?: boolean
+  matchContext?: PersonalizedMatchContext | null
+}
 
 const CATEGORY_TABS: Array<{ id: GrantCategoryFilter; label: string }> = [
   { id: 'founder', label: '소상공인 · 프랜차이즈 추천' },
@@ -49,20 +57,40 @@ const REGION_CHIPS = [
 
 const KEYWORD_SUGGESTIONS = ['프랜차이즈', '소상공인', '창업자금', '임대료', '특례보증', '간판'] as const
 
-export default function GrantsExplorerClient() {
+export default function GrantsExplorerClient({
+  isLoggedIn = false,
+  hasCustomProfileOrSession = false,
+  matchContext = null,
+}: GrantsExplorerClientProps) {
   const searchParams = useSearchParams()
   const initCat = searchParams.get('category') as GrantCategoryFilter | null
   const initRegion = searchParams.get('region')
   const initGu = searchParams.get('gu')?.trim() ?? ''
   const initQ = searchParams.get('q')?.trim() ?? ''
 
-  const [category, setCategory] = useState<GrantCategoryFilter>(() =>
-    initCat && CATEGORY_TABS.some((t) => t.id === initCat) ? initCat : 'founder'
+  const hasExplicitQuery = Boolean(initCat || initRegion || initGu || initQ)
+  const usePersonalAuto =
+    !hasExplicitQuery &&
+    Boolean(
+      matchContext &&
+        hasCustomProfileOrSession &&
+        (matchContext.hasRegionPreference || matchContext.grantCategory !== 'founder')
+    )
+
+  const [category, setCategory] = useState<GrantCategoryFilter>(() => {
+    if (initCat && CATEGORY_TABS.some((t) => t.id === initCat)) return initCat
+    if (usePersonalAuto && matchContext) return matchContext.grantCategory
+    return 'founder'
+  })
+  const [region, setRegion] = useState<string>(() => {
+    if (initRegion && (REGION_CHIPS as readonly string[]).includes(initRegion)) return initRegion
+    if (usePersonalAuto && matchContext?.hasRegionPreference) return matchContext.grantRegion
+    return '전체'
+  })
+  const [sigunguHint, setSigunguHint] = useState<string>(
+    initGu || (usePersonalAuto ? matchContext?.sigunguHint ?? '' : '')
   )
-  const [region, setRegion] = useState<string>(() =>
-    initRegion && (REGION_CHIPS as readonly string[]).includes(initRegion) ? initRegion : '전체'
-  )
-  const [sigunguHint] = useState<string>(initGu)
+  const [isPersonalizedActive, setIsPersonalizedActive] = useState(usePersonalAuto)
   const [query, setQuery] = useState<string>(initQ)
   const [debouncedQuery, setDebouncedQuery] = useState<string>(initQ)
 
@@ -114,8 +142,38 @@ export default function GrantsExplorerClient() {
     }
   }, [category, region, sigunguHint, debouncedQuery])
 
+  const handleResetToDefault = () => {
+    setIsLoading(true)
+    setIsPersonalizedActive(false)
+    setCategory('founder')
+    setRegion('전체')
+    setSigunguHint('')
+    setQuery('')
+    setDebouncedQuery('')
+  }
+
+  const noticeSummaryParts = [
+    matchContext?.hasRegionPreference
+      ? `${matchContext.grantRegion}${matchContext.sigunguHint ? ` ${matchContext.sigunguHint}` : ''}`
+      : null,
+    matchContext?.grantCategory === 'finance'
+      ? '정책자금·보증 우선'
+      : matchContext?.grantCategory === 'management'
+      ? '경영·업종전환 우선'
+      : null,
+  ].filter(Boolean)
+
   return (
     <div className="space-y-6">
+      <PersonalizationNotice
+        mode="grants"
+        isLoggedIn={isLoggedIn}
+        isPersonalizedActive={isPersonalizedActive}
+        summaryLabel={noticeSummaryParts.join(' · ') || '소상공인 맞춤'}
+        loginRedirectPath="/grants"
+        onResetToDefault={handleResetToDefault}
+      />
+
       {/* 상단 필터 컨트롤 */}
       <div className="bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
         {/* 분야 탭 */}
