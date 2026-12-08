@@ -95,7 +95,15 @@ export default function FtcDeepInsights({
       : 15
   const [customPyeong, setCustomPyeong] = useState<number | null>(null)
   const [showAllRegions, setShowAllRegions] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState<{
+    regions?: boolean
+    interior?: boolean
+    finance?: boolean
+    law?: boolean
+  }>({})
   const selectedPyeong = customPyeong ?? defaultPyeong
+  const toggleMobileSection = (key: 'regions' | 'interior' | 'finance' | 'law') =>
+    setMobileOpen((prev) => ({ ...prev, [key]: !prev[key] }))
 
   const startInfo = formatBusinessDate(businessStartDate)
   const resolvedTurnoverCount = turnoverCount ?? closureCount + transferCount
@@ -135,11 +143,11 @@ export default function FtcDeepInsights({
   return (
     <div className="space-y-3 pt-2">
       {/* 1. 본사 업력 · 대표자 · 실질 점포 손바뀜(명의변경 포함) 요약 바 */}
-      <div className="bg-[#0B0C10] print:bg-slate-50 border border-white/10 print:border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#CBD5E1] print:text-slate-700">
+      <div className="bg-[#0B0C10] print:bg-slate-50 border border-white/12 print:border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs sm:text-[13px]">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[#CBD5E1] print:text-slate-700">
           {startInfo && (
             <span className="inline-flex items-center gap-1">
-              <Calendar size={12} className="text-[#F59E0B] print:text-amber-600" />
+              <Calendar size={13} className="text-[#F59E0B] print:text-amber-600 shrink-0" />
               가맹사업 {startInfo.text}
               {startInfo.years && (
                 <strong className="text-white print:text-slate-900">
@@ -154,15 +162,15 @@ export default function FtcDeepInsights({
             </span>
           )}
           {majorProducts && (
-            <span className="text-[#9CA3AF] print:text-slate-500">
+            <span className="text-[#CBD5E1] print:text-slate-500">
               취급품목: {majorProducts}
             </span>
           )}
         </div>
 
-        <div className="inline-flex items-center gap-1.5 text-[11px] tabular-nums shrink-0">
-          <Repeat size={12} className="text-[#F59E0B] print:text-amber-600" />
-          <span className="text-[#9CA3AF] print:text-slate-600">
+        <div className="inline-flex items-center gap-1.5 text-xs tabular-nums shrink-0">
+          <Repeat size={13} className="text-[#F59E0B] print:text-amber-600 shrink-0" />
+          <span className="text-[#CBD5E1] print:text-slate-600">
             폐점+손바뀜(명의변경):{' '}
             <strong
               className={
@@ -179,19 +187,19 @@ export default function FtcDeepInsights({
 
       {/* 2. 최근 3개년 추세 (2023 → 2024 → 2025) */}
       {sortedHistory.length >= 2 && (
-        <div className="bg-[#0B0C10] print:bg-slate-50 border border-white/10 print:border-slate-200 rounded-xl p-4 space-y-3">
+        <div className="bg-[#0B0C10] print:bg-slate-50 border border-white/12 print:border-slate-200 rounded-xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-bold text-[#F8FAFC] print:text-slate-900 flex items-center gap-1.5">
+              <p className="text-[13px] font-bold text-[#F8FAFC] print:text-slate-900 flex items-center gap-1.5">
                 {salesDeltaPct !== null && salesDeltaPct < -10 ? (
-                  <TrendingDown size={14} className="text-rose-400" />
+                  <TrendingDown size={15} className="text-rose-400 shrink-0" />
                 ) : (
-                  <TrendingUp size={14} className="text-[#F59E0B]" />
+                  <TrendingUp size={15} className="text-[#F59E0B] shrink-0" />
                 )}
                 최근 {sortedHistory.length}개년 공식 추세 ({sortedHistory[0].year}~
                 {sortedHistory[sortedHistory.length - 1].year})
               </p>
-              <p className="text-[11px] text-[#717784] print:text-slate-500 mt-0.5 break-keep">
+              <p className="text-xs text-[#9CA3AF] print:text-slate-500 mt-1 break-keep leading-relaxed">
                 영업사원이 &ldquo;요즘 계속 성장 중&rdquo;이라 말할 때, 실제 연도별 매출과 개·폐점 변화를 확인하세요.
               </p>
             </div>
@@ -245,10 +253,10 @@ export default function FtcDeepInsights({
                       가맹 {pt.storeCount.toLocaleString()}개
                     </span>
                   </div>
-                  <p className="text-sm font-extrabold text-white print:text-slate-900">
+                  <p className="text-base font-extrabold text-white print:text-slate-900">
                     월 {pt.monthlyAvgSalesWon > 0 ? formatKRW(pt.monthlyAvgSalesWon) : '미공시'}
                   </p>
-                  <p className="text-[11px] text-[#8E95A2] print:text-slate-600 mt-1">
+                  <p className="text-xs text-[#CBD5E1] print:text-slate-600 mt-1">
                     신규 +{pt.newCount} · 폐점 {pt.closureCount} · 양도양수 {pt.transferCount}
                   </p>
                 </div>
@@ -325,169 +333,214 @@ export default function FtcDeepInsights({
           )}
         </div>
 
-        {/* 우측: 시·도별 가맹점 & 직영점 분포 */}
-        <div className="bg-[#0B0C10] print:bg-slate-50 border border-white/10 print:border-slate-200 rounded-xl p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-bold text-[#F8FAFC] print:text-slate-900 flex items-center gap-1.5">
-              <MapPin size={14} className="text-[#F59E0B] print:text-amber-600" />
+        {/* 우측: 시·도별 가맹점 & 직영점 분포 (모바일 아코디언 · 데스크톱/인쇄 상시 펼침) */}
+        <div className="bg-[#0B0C10] print:bg-slate-50 border border-white/12 print:border-slate-200 rounded-xl p-4 space-y-3">
+          <button
+            type="button"
+            onClick={() => toggleMobileSection('regions')}
+            className="w-full flex flex-wrap items-center justify-between gap-2 text-left md:pointer-events-none cursor-pointer md:cursor-default"
+          >
+            <p className="text-[13px] font-bold text-[#F8FAFC] print:text-slate-900 flex items-center gap-1.5">
+              <MapPin size={14} className="text-[#F59E0B] print:text-amber-600 shrink-0" />
               지역별 매장 · 직영점 분포
             </p>
-            {typeof directStoreCount === 'number' && (
-              <span
-                className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
-                  directStoreCount === 0
-                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/30 print:text-amber-800 print:bg-amber-50'
-                    : 'bg-white/8 text-[#CBD5E1] border-white/10 print:text-slate-700 print:bg-white'
-                }`}
-              >
-                직영점 {directStoreCount.toLocaleString()}개
+            <div className="flex items-center gap-2">
+              {typeof directStoreCount === 'number' && (
+                <span
+                  className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
+                    directStoreCount === 0
+                      ? 'bg-amber-500/15 text-amber-300 border-amber-500/30 print:text-amber-800 print:bg-amber-50'
+                      : 'bg-white/8 text-[#CBD5E1] border-white/10 print:text-slate-700 print:bg-white'
+                  }`}
+                >
+                  직영점 {directStoreCount.toLocaleString()}개
+                </span>
+              )}
+              <span className="md:hidden print:hidden text-[#9CA3AF]">
+                {mobileOpen.regions ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
               </span>
+            </div>
+          </button>
+
+          <div className={mobileOpen.regions ? 'space-y-3' : 'hidden md:block print:block space-y-3'}>
+            {loadingRegional ? (
+              <div className="py-6 flex items-center justify-center gap-2 text-xs text-[#9CA3AF]">
+                <Loader2 size={14} className="animate-spin text-[#F59E0B]" />
+                시·도별 매장 분포 불러오는 중...
+              </div>
+            ) : regionalStores.length > 0 ? (
+              <>
+                <div className="space-y-2">
+                  {topRegions.map((r) => {
+                    const pct = Math.max(4, Math.round((r.totalCount / maxRegionTotal) * 100))
+                    return (
+                      <div key={r.area} className="flex items-center gap-2.5 text-xs tabular-nums">
+                        <span className="w-10 text-[#CBD5E1] print:text-slate-700 font-semibold shrink-0">
+                          {r.area}
+                        </span>
+                        <div className="flex-1 h-2 bg-white/8 print:bg-slate-200 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-[#F59E0B] rounded-full"
+                            style={{ width: r.totalCount > 0 ? `${pct}%` : '0%' }}
+                          />
+                        </div>
+                        <span className="w-28 text-right text-xs text-[#CBD5E1] print:text-slate-600 shrink-0">
+                          가맹 {r.franchiseCount}
+                          {r.directCount > 0 ? ` · 직영 ${r.directCount}` : ''}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  {metroSharePct !== null && metroSharePct >= 75 && totalRegionalCount >= 10 ? (
+                    <p className="text-xs text-[#CBD5E1] print:text-slate-600 break-keep">
+                      수도권 비중 <strong className="text-[#F59E0B]">{metroSharePct}%</strong> — 비수도권 창업 시 물류·관리 망을 꼭 확인하세요.
+                    </p>
+                  ) : (
+                    <span className="text-xs text-[#9CA3AF] print:text-slate-500">
+                      전국 {nonZeroRegions.length}개 시·도 출점 중
+                    </span>
+                  )}
+
+                  {regionalStores.length > 6 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllRegions((v) => !v)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#F59E0B] hover:text-[#FBBF24] cursor-pointer print:hidden"
+                    >
+                      {showAllRegions ? (
+                        <>
+                          접기 <ChevronUp size={13} />
+                        </>
+                      ) : (
+                        <>
+                          전체 {regionalStores.length}개 지역 <ChevronDown size={13} />
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-[#9CA3AF] print:text-slate-500 py-2 break-keep">
+                지역별 상세 분포 데이터가 등록되지 않은 브랜드입니다.
+              </p>
             )}
           </div>
-
-          {loadingRegional ? (
-            <div className="py-6 flex items-center justify-center gap-2 text-xs text-[#9CA3AF]">
-              <Loader2 size={14} className="animate-spin text-[#F59E0B]" />
-              시·도별 매장 분포 불러오는 중...
-            </div>
-          ) : regionalStores.length > 0 ? (
-            <>
-              <div className="space-y-1.5">
-                {topRegions.map((r) => {
-                  const pct = Math.max(4, Math.round((r.totalCount / maxRegionTotal) * 100))
-                  return (
-                    <div key={r.area} className="flex items-center gap-2 text-xs tabular-nums">
-                      <span className="w-9 text-[#CBD5E1] print:text-slate-700 font-semibold shrink-0">
-                        {r.area}
-                      </span>
-                      <div className="flex-1 h-2 bg-white/8 print:bg-slate-200 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-[#F59E0B] rounded-full"
-                          style={{ width: r.totalCount > 0 ? `${pct}%` : '0%' }}
-                        />
-                      </div>
-                      <span className="w-24 text-right text-[11px] text-[#9CA3AF] print:text-slate-600 shrink-0">
-                        가맹 {r.franchiseCount}
-                        {r.directCount > 0 ? ` · 직영 ${r.directCount}` : ''}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                {metroSharePct !== null && metroSharePct >= 75 && totalRegionalCount >= 10 ? (
-                  <p className="text-[11px] text-[#9CA3AF] print:text-slate-600 break-keep">
-                    수도권 비중 <strong className="text-[#F59E0B]">{metroSharePct}%</strong> — 비수도권 창업 시 물류·관리 망을 꼭 확인하세요.
-                  </p>
-                ) : (
-                  <span className="text-[11px] text-[#717784] print:text-slate-500">
-                    전국 {nonZeroRegions.length}개 시·도 출점 중
-                  </span>
-                )}
-
-                {regionalStores.length > 6 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllRegions((v) => !v)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#F59E0B] hover:text-[#FBBF24] cursor-pointer print:hidden"
-                  >
-                    {showAllRegions ? (
-                      <>
-                        접기 <ChevronUp size={12} />
-                      </>
-                    ) : (
-                      <>
-                        전체 {regionalStores.length}개 지역 <ChevronDown size={12} />
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
-            </>
-          ) : (
-            <p className="text-xs text-[#717784] print:text-slate-500 py-2 break-keep">
-              지역별 상세 분포 데이터가 등록되지 않은 브랜드입니다.
-            </p>
-          )}
         </div>
       </div>
 
-      {/* 4. 공정위 공식 평당 인테리어 비용 (별도공사 거품 비교 기준) */}
+      {/* 4. 공정위 공식 평당 인테리어 비용 (모바일 아코디언 · 데스크톱/인쇄 상시 펼침) */}
       {interiorCost && (
-        <div className="bg-[#0B0C10] print:bg-slate-50 border border-[#F59E0B]/25 print:border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <p className="text-xs font-bold text-[#F8FAFC] print:text-slate-900 flex items-center gap-1.5">
-              <Hammer size={14} className="text-[#F59E0B] print:text-amber-600" />
+        <div className="bg-[#0B0C10] print:bg-slate-50 border border-[#F59E0B]/30 print:border-slate-200 rounded-xl p-4 space-y-3">
+          <button
+            type="button"
+            onClick={() => toggleMobileSection('interior')}
+            className="w-full flex flex-wrap items-center justify-between gap-2 text-left md:pointer-events-none cursor-pointer md:cursor-default"
+          >
+            <p className="text-[13px] font-bold text-[#F8FAFC] print:text-slate-900 flex items-center gap-1.5 flex-wrap">
+              <Hammer size={14} className="text-[#F59E0B] print:text-amber-600 shrink-0" />
               공정위 공식 신고 인테리어 비용
               {interiorCost.standardAreaPyeong > 0 && (
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-white/8 print:bg-white text-[#CBD5E1] print:text-slate-700">
-                  기준 면적 {interiorCost.standardAreaPyeong}평
+                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white/8 print:bg-white text-[#CBD5E1] print:text-slate-700">
+                  기준 {interiorCost.standardAreaPyeong}평
                 </span>
               )}
             </p>
-            <p className="text-[11px] text-[#9CA3AF] print:text-slate-600 break-keep">
-              본사 견적서의 평당 인테리어 단가가 아래 공식 범위를 크게 초과하거나 별도공사(철거·전기증설·냉난방·간판)가 빠져 있는지 대조해 보세요.
-            </p>
-          </div>
-          <div className="flex items-center gap-3 shrink-0 tabular-nums">
-            <div className="bg-[#161820] print:bg-white border border-white/10 print:border-slate-200 rounded-xl px-3.5 py-2 text-right">
-              <span className="block text-[10px] text-[#8E95A2] print:text-slate-500">
-                3.3㎡(1평)당 공식 단가
+            <div className="flex items-center gap-2 md:hidden print:hidden">
+              <span className="text-xs font-extrabold text-[#F59E0B] tabular-nums">
+                평당 {interiorCost.unitAreaCostRangeText}
               </span>
-              <span className="text-sm font-extrabold text-[#F59E0B] print:text-amber-700">
-                {interiorCost.unitAreaCostRangeText}
+              <span className="text-[#9CA3AF]">
+                {mobileOpen.interior ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
               </span>
             </div>
-            <div className="bg-[#161820] print:bg-white border border-white/10 print:border-slate-200 rounded-xl px-3.5 py-2 text-right">
-              <span className="block text-[10px] text-[#8E95A2] print:text-slate-500">
-                기준 면적 총액
-              </span>
-              <span className="text-sm font-extrabold text-white print:text-slate-900">
-                {interiorCost.totalCostRangeText}
-              </span>
+          </button>
+
+          <div
+            className={
+              mobileOpen.interior
+                ? 'flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+                : 'hidden md:flex print:flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+            }
+          >
+            <p className="text-xs text-[#CBD5E1] print:text-slate-600 break-keep leading-relaxed">
+              본사 견적서의 평당 인테리어 단가가 아래 공식 범위를 크게 초과하거나 별도공사(철거·전기증설·냉난방·간판)가 빠져 있는지 대조해 보세요.
+            </p>
+            <div className="grid grid-cols-2 sm:flex items-center gap-2.5 shrink-0 tabular-nums">
+              <div className="bg-[#161820] print:bg-white border border-white/10 print:border-slate-200 rounded-xl px-3.5 py-2.5 sm:text-right">
+                <span className="block text-[11px] text-[#9CA3AF] print:text-slate-500">
+                  3.3㎡(1평)당 단가
+                </span>
+                <span className="text-sm font-extrabold text-[#F59E0B] print:text-amber-700">
+                  {interiorCost.unitAreaCostRangeText}
+                </span>
+              </div>
+              <div className="bg-[#161820] print:bg-white border border-white/10 print:border-slate-200 rounded-xl px-3.5 py-2.5 sm:text-right">
+                <span className="block text-[11px] text-[#9CA3AF] print:text-slate-500">
+                  기준 면적 총액
+                </span>
+                <span className="text-sm font-extrabold text-white print:text-slate-900">
+                  {interiorCost.totalCostRangeText}
+                </span>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* 5. 가맹본부 재무 건전성 (자산·자본·부채·매출·영업이익) */}
+      {/* 5. 가맹본부 재무 건전성 (모바일 아코디언 · 데스크톱/인쇄 상시 펼침) */}
       {hqFinancial && (
-        <div className="bg-[#0B0C10] print:bg-slate-50 border border-white/10 print:border-slate-200 rounded-xl p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-bold text-[#F8FAFC] print:text-slate-900 flex items-center gap-1.5">
-              <Landmark size={14} className="text-[#F59E0B] print:text-amber-600" />
-              가맹본부 재무 건전성 ({hqFinancial.accountingYear}년 결산 공시)
+        <div className="bg-[#0B0C10] print:bg-slate-50 border border-white/12 print:border-slate-200 rounded-xl p-4 space-y-3">
+          <button
+            type="button"
+            onClick={() => toggleMobileSection('finance')}
+            className="w-full flex flex-wrap items-center justify-between gap-2 text-left md:pointer-events-none cursor-pointer md:cursor-default"
+          >
+            <p className="text-[13px] font-bold text-[#F8FAFC] print:text-slate-900 flex items-center gap-1.5">
+              <Landmark size={14} className="text-[#F59E0B] print:text-amber-600 shrink-0" />
+              가맹본부 재무 건전성 ({hqFinancial.accountingYear}년 결산)
             </p>
-            <span
-              className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${
-                hqFinancial.healthGrade === 'danger'
-                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 print:bg-rose-50 print:text-rose-700'
-                  : hqFinancial.healthGrade === 'caution'
-                  ? 'bg-amber-500/15 text-amber-300 border-amber-500/35 print:bg-amber-50 print:text-amber-800'
-                  : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35 print:bg-emerald-50 print:text-emerald-700'
-              }`}
-            >
-              {hqFinancial.healthLabel}
-            </span>
-          </div>
+            <div className="flex items-center gap-2">
+              <span
+                className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full border ${
+                  hqFinancial.healthGrade === 'danger'
+                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 print:bg-rose-50 print:text-rose-700'
+                    : hqFinancial.healthGrade === 'caution'
+                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/35 print:bg-amber-50 print:text-amber-800'
+                    : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35 print:bg-emerald-50 print:text-emerald-700'
+                }`}
+              >
+                {hqFinancial.healthLabel}
+              </span>
+              <span className="md:hidden print:hidden text-[#9CA3AF]">
+                {mobileOpen.finance ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </span>
+            </div>
+          </button>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
-            <div className="bg-[#161820] print:bg-white border border-white/8 print:border-slate-200 rounded-xl p-2.5">
-              <span className="block text-[10px] text-[#8E95A2] print:text-slate-500">본사 매출액</span>
-              <span className="text-xs sm:text-sm font-extrabold text-white print:text-slate-900">
+          <div
+            className={`${
+              mobileOpen.finance ? 'grid' : 'hidden md:grid print:grid'
+            } grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums`}
+          >
+            <div className="bg-[#161820] print:bg-white border border-white/10 print:border-slate-200 rounded-xl p-3">
+              <span className="block text-[11px] text-[#9CA3AF] print:text-slate-500 mb-0.5">본사 매출액</span>
+              <span className="text-sm font-extrabold text-white print:text-slate-900">
                 {hqFinancial.salesText}
               </span>
             </div>
-            <div className="bg-[#161820] print:bg-white border border-white/8 print:border-slate-200 rounded-xl p-2.5">
-              <span className="block text-[10px] text-[#8E95A2] print:text-slate-500">
+            <div className="bg-[#161820] print:bg-white border border-white/10 print:border-slate-200 rounded-xl p-3">
+              <span className="block text-[11px] text-[#9CA3AF] print:text-slate-500 mb-0.5">
                 본사 영업이익
                 {hqFinancial.operatingMarginPct !== null
                   ? ` (${hqFinancial.operatingMarginPct}%)`
                   : ''}
               </span>
               <span
-                className={`text-xs sm:text-sm font-extrabold ${
+                className={`text-sm font-extrabold ${
                   hqFinancial.isOperatingLoss
                     ? 'text-rose-400 print:text-rose-700'
                     : 'text-[#F59E0B] print:text-amber-700'
@@ -496,19 +549,19 @@ export default function FtcDeepInsights({
                 {hqFinancial.operatingProfitText}
               </span>
             </div>
-            <div className="bg-[#161820] print:bg-white border border-white/8 print:border-slate-200 rounded-xl p-2.5">
-              <span className="block text-[10px] text-[#8E95A2] print:text-slate-500">본사 자본 · 자산</span>
-              <span className="text-xs sm:text-sm font-bold text-white print:text-slate-900">
+            <div className="bg-[#161820] print:bg-white border border-white/10 print:border-slate-200 rounded-xl p-3">
+              <span className="block text-[11px] text-[#9CA3AF] print:text-slate-500 mb-0.5">본사 자본 · 자산</span>
+              <span className="text-sm font-bold text-white print:text-slate-900">
                 {hqFinancial.capitalText}
               </span>
-              <span className="block text-[10px] text-[#717784] print:text-slate-500">
+              <span className="block text-[11px] text-[#9CA3AF] print:text-slate-500 mt-0.5">
                 자산 {hqFinancial.assetsText}
               </span>
             </div>
-            <div className="bg-[#161820] print:bg-white border border-white/8 print:border-slate-200 rounded-xl p-2.5">
-              <span className="block text-[10px] text-[#8E95A2] print:text-slate-500">추정 부채비율</span>
+            <div className="bg-[#161820] print:bg-white border border-white/10 print:border-slate-200 rounded-xl p-3">
+              <span className="block text-[11px] text-[#9CA3AF] print:text-slate-500 mb-0.5">추정 부채비율</span>
               <span
-                className={`text-xs sm:text-sm font-extrabold ${
+                className={`text-sm font-extrabold ${
                   hqFinancial.isCapitalImpaired ||
                   (hqFinancial.debtRatioPct !== null && hqFinancial.debtRatioPct >= 200)
                     ? 'text-rose-400 print:text-rose-700'
@@ -521,7 +574,7 @@ export default function FtcDeepInsights({
                   ? `${hqFinancial.debtRatioPct}%`
                   : '-'}
               </span>
-              <span className="block text-[10px] text-[#717784] print:text-slate-500">
+              <span className="block text-[11px] text-[#9CA3AF] print:text-slate-500 mt-0.5">
                 부채 {hqFinancial.debtText}
               </span>
             </div>
@@ -529,59 +582,84 @@ export default function FtcDeepInsights({
         </div>
       )}
 
-      {/* 6. 가맹본부 법 위반 · 시정조치 · 소송 제재 이력 */}
+      {/* 6. 가맹본부 법 위반 · 시정조치 · 소송 제재 이력 (모바일 아코디언 · 데스크톱/인쇄 상시 펼침) */}
       {lawViolation && (
         <div
-          className={`rounded-xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          className={`rounded-xl p-4 border space-y-3 ${
             lawViolation.hasViolation
               ? 'bg-rose-500/8 print:bg-rose-50 border-rose-500/30 print:border-rose-200'
-              : 'bg-[#0B0C10] print:bg-slate-50 border-white/10 print:border-slate-200'
+              : 'bg-[#0B0C10] print:bg-slate-50 border-white/12 print:border-slate-200'
           }`}
         >
-          <div className="space-y-1">
-            <p className="text-xs font-bold text-[#F8FAFC] print:text-slate-900 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => toggleMobileSection('law')}
+            className="w-full flex flex-wrap items-center justify-between gap-2 text-left md:pointer-events-none cursor-pointer md:cursor-default"
+          >
+            <p className="text-[13px] font-bold text-[#F8FAFC] print:text-slate-900 flex items-center gap-1.5">
               {lawViolation.hasViolation ? (
-                <Scale size={14} className="text-rose-400 print:text-rose-600" />
+                <Scale size={14} className="text-rose-400 print:text-rose-600 shrink-0" />
               ) : (
-                <ShieldCheck size={14} className="text-emerald-400 print:text-emerald-600" />
+                <ShieldCheck size={14} className="text-emerald-400 print:text-emerald-600 shrink-0" />
               )}
-              가맹본부 법 위반 · 분쟁 제재 이력 ({lawViolation.year}년 공시 기준)
+              법 위반 · 분쟁 제재 이력 ({lawViolation.year}년 공시)
             </p>
-            <p className="text-[11px] text-[#9CA3AF] print:text-slate-600 break-keep">
+            <div className="flex items-center gap-2 md:hidden print:hidden">
+              <span
+                className={`text-xs font-extrabold ${
+                  lawViolation.hasViolation ? 'text-rose-300' : 'text-emerald-300'
+                }`}
+              >
+                {lawViolation.hasViolation ? `총 ${lawViolation.totalCount}건` : '이력 0건'}
+              </span>
+              <span className="text-[#9CA3AF]">
+                {mobileOpen.law ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </span>
+            </div>
+          </button>
+
+          <div
+            className={
+              mobileOpen.law
+                ? 'flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+                : 'hidden md:flex print:flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+            }
+          >
+            <p className="text-xs text-[#CBD5E1] print:text-slate-600 break-keep leading-relaxed">
               {lawViolation.hasViolation
                 ? '공정거래위원회 최근 3개년 공시 기준 제재·패소 이력이 확인됩니다. 계약 전 가맹사업법 위반 내용과 특약을 점검하세요.'
                 : '공정거래위원회 공시 기준 시정조치·민사패소·형벌 선고 이력이 없습니다.'}
             </p>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0 tabular-nums text-[11px] font-bold">
-            <span
-              className={`px-2.5 py-1 rounded-lg border ${
-                lawViolation.ftcCorrectionCount > 0
-                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 print:bg-white print:text-rose-700'
-                  : 'bg-[#161820] text-[#9CA3AF] border-white/10 print:bg-white print:text-slate-600'
-              }`}
-            >
-              시정조치 {lawViolation.ftcCorrectionCount}건
-            </span>
-            <span
-              className={`px-2.5 py-1 rounded-lg border ${
-                lawViolation.civilLossCount > 0
-                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 print:bg-white print:text-rose-700'
-                  : 'bg-[#161820] text-[#9CA3AF] border-white/10 print:bg-white print:text-slate-600'
-              }`}
-            >
-              민사패소 {lawViolation.civilLossCount}건
-            </span>
-            <span
-              className={`px-2.5 py-1 rounded-lg border ${
-                lawViolation.criminalPenaltyCount > 0
-                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 print:bg-white print:text-rose-700'
-                  : 'bg-[#161820] text-[#9CA3AF] border-white/10 print:bg-white print:text-slate-600'
-              }`}
-            >
-              형벌선고 {lawViolation.criminalPenaltyCount}건
-            </span>
+            <div className="flex flex-wrap items-center gap-2 shrink-0 tabular-nums text-xs font-bold">
+              <span
+                className={`px-2.5 py-1 rounded-lg border ${
+                  lawViolation.ftcCorrectionCount > 0
+                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 print:bg-white print:text-rose-700'
+                    : 'bg-[#161820] text-[#CBD5E1] border-white/10 print:bg-white print:text-slate-600'
+                }`}
+              >
+                시정조치 {lawViolation.ftcCorrectionCount}건
+              </span>
+              <span
+                className={`px-2.5 py-1 rounded-lg border ${
+                  lawViolation.civilLossCount > 0
+                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 print:bg-white print:text-rose-700'
+                    : 'bg-[#161820] text-[#CBD5E1] border-white/10 print:bg-white print:text-slate-600'
+                }`}
+              >
+                민사패소 {lawViolation.civilLossCount}건
+              </span>
+              <span
+                className={`px-2.5 py-1 rounded-lg border ${
+                  lawViolation.criminalPenaltyCount > 0
+                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 print:bg-white print:text-rose-700'
+                    : 'bg-[#161820] text-[#CBD5E1] border-white/10 print:bg-white print:text-slate-600'
+                }`}
+              >
+                형벌선고 {lawViolation.criminalPenaltyCount}건
+              </span>
+            </div>
           </div>
         </div>
       )}

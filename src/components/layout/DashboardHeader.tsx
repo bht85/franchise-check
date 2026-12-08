@@ -136,7 +136,7 @@ export default function DashboardHeader({
       </div>
 
       {/* 모바일 전용 빠른 메뉴 바 */}
-      <nav className="md:hidden border-t border-white/8 px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <nav className="md:hidden border-t border-white/8 px-4 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
         {navItems.map((item) => {
           const active = pathname === item.href
           return (
@@ -144,10 +144,10 @@ export default function DashboardHeader({
               key={item.href}
               href={item.href}
               className={cn(
-                'px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors',
+                'px-3.5 py-1.5 min-h-[34px] inline-flex items-center rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors border',
                 active
-                  ? 'bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/35'
-                  : 'text-[#9CA3AF] hover:text-white'
+                  ? 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/40 font-bold'
+                  : 'text-[#CBD5E1] bg-white/5 border-white/10 hover:text-white'
               )}
             >
               {item.label}

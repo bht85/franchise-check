@@ -397,8 +397,8 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
       </div>
 
       {/* 인기 브랜드 원탭 칩 */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-4">
-        <span className="text-[11px] font-semibold text-[#717784] shrink-0 mr-1">자주 찾는 브랜드:</span>
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-4">
+        <span className="text-xs font-semibold text-[#9CA3AF] shrink-0 mr-1">자주 찾는 브랜드:</span>
         {POPULAR_BRANDS.map((chip) => {
           const isActive = activeChip === chip
           return (
@@ -406,10 +406,10 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
               key={chip}
               type="button"
               onClick={() => handleQuickChip(chip)}
-              className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${
+              className={`px-3.5 py-1.5 min-h-[34px] rounded-full text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-all cursor-pointer border ${
                 isActive
                   ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B] font-bold'
-                  : 'bg-[#0B0C10] text-[#CBD5E1] border-white/10 hover:border-[#F59E0B]/40 hover:text-white'
+                  : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40 hover:text-white'
               }`}
             >
               {chip}
@@ -451,23 +451,23 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
           </div>
 
           {/* 4대 공식 지표 요약 */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-            <div className="bg-[#0B0C10] border border-white/10 rounded-2xl p-3.5 sm:p-4">
-              <div className="flex items-center gap-1.5 text-[11px] text-[#8E95A2] mb-1">
-                <Store size={13} className="text-[#F59E0B]" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-[#0B0C10] border border-white/12 rounded-2xl p-4">
+              <div className="flex items-center gap-1.5 text-xs text-[#9CA3AF] mb-1">
+                <Store size={13} className="text-[#F59E0B] shrink-0" />
                 전국 가맹점 수
               </div>
               <p className="text-lg sm:text-xl font-extrabold text-white tabular-nums">
                 {selected.storeCount.toLocaleString()}개
               </p>
-              <p className="text-[11px] text-[#717784] mt-0.5 tabular-nums">
+              <p className="text-[11px] sm:text-xs text-[#9CA3AF] mt-1 tabular-nums leading-snug break-keep">
                 신규 +{selected.newCount.toLocaleString()} · 명의변경 {selected.transferCount.toLocaleString()}
               </p>
             </div>
 
-            <div className="bg-[#0B0C10] border border-white/10 rounded-2xl p-3.5 sm:p-4">
-              <div className="flex items-center gap-1.5 text-[11px] text-[#8E95A2] mb-1">
-                <AlertTriangle size={13} className="text-[#F59E0B]" />
+            <div className="bg-[#0B0C10] border border-white/12 rounded-2xl p-4">
+              <div className="flex items-center gap-1.5 text-xs text-[#9CA3AF] mb-1">
+                <AlertTriangle size={13} className="text-[#F59E0B] shrink-0" />
                 연간 해지·종료율
               </div>
               <p
@@ -481,35 +481,35 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
               >
                 {selected.closureRatePct}%
               </p>
-              <p className="text-[11px] text-[#717784] mt-0.5 tabular-nums">
+              <p className="text-[11px] sm:text-xs text-[#9CA3AF] mt-1 tabular-nums leading-snug">
                 해지 {selected.cancelCount} · 종료 {selected.endCount}개
               </p>
             </div>
 
-            <div className="bg-[#0B0C10] border border-white/10 rounded-2xl p-3.5 sm:p-4">
-              <div className="flex items-center gap-1.5 text-[11px] text-[#8E95A2] mb-1">
-                <TrendingUp size={13} className="text-[#F59E0B]" />
+            <div className="bg-[#0B0C10] border border-white/12 rounded-2xl p-4">
+              <div className="flex items-center gap-1.5 text-xs text-[#9CA3AF] mb-1">
+                <TrendingUp size={13} className="text-[#F59E0B] shrink-0" />
                 공식 월평균 매출
               </div>
               <p className="text-lg sm:text-xl font-extrabold text-[#F59E0B] tabular-nums">
                 {selected.monthlyAvgSalesWon > 0 ? formatKRW(selected.monthlyAvgSalesWon) : '미공시'}
               </p>
-              <p className="text-[11px] text-[#717784] mt-0.5 tabular-nums">
+              <p className="text-[11px] sm:text-xs text-[#9CA3AF] mt-1 tabular-nums leading-snug">
                 {selected.annualAvgSalesWon > 0
                   ? `연평균 ${formatKRW(selected.annualAvgSalesWon)}`
                   : '직영 또는 5개점 미만'}
               </p>
             </div>
 
-            <div className="bg-[#0B0C10] border border-white/10 rounded-2xl p-3.5 sm:p-4">
-              <div className="flex items-center gap-1.5 text-[11px] text-[#8E95A2] mb-1">
-                <ShieldCheck size={13} className="text-[#F59E0B]" />
+            <div className="bg-[#0B0C10] border border-white/12 rounded-2xl p-4">
+              <div className="flex items-center gap-1.5 text-xs text-[#9CA3AF] mb-1">
+                <ShieldCheck size={13} className="text-[#F59E0B] shrink-0" />
                 공식 초기 창업비
               </div>
               <p className="text-lg sm:text-xl font-extrabold text-white tabular-nums">
                 {selected.totalStartupCostWon > 0 ? formatKRW(selected.totalStartupCostWon) : '미공시'}
               </p>
-              <p className="text-[11px] text-[#717784] mt-0.5 break-keep">
+              <p className="text-[11px] sm:text-xs text-[#9CA3AF] mt-1 leading-snug break-keep">
                 점포 보증금·별도공사 제외
               </p>
             </div>

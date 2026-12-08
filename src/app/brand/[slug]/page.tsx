@@ -231,28 +231,28 @@ export default async function BrandDetailSeoPage({ params }: Props) {
 
           {/* 핵심 4개 KPI */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
-            <div className="bg-[#0B0C10] border border-white/8 rounded-xl p-3.5">
-              <p className="text-[11px] text-[#8E95A2] flex items-center gap-1 mb-1">
-                <Store size={12} className="text-[#F59E0B]" />
+            <div className="bg-[#0B0C10] border border-white/12 rounded-xl p-4">
+              <p className="text-xs text-[#9CA3AF] flex items-center gap-1 mb-1">
+                <Store size={13} className="text-[#F59E0B] shrink-0" />
                 전국 가맹점 수
               </p>
               <p className="text-xl font-extrabold text-white tabular-nums">
                 {brand.storeCount.toLocaleString()}개
               </p>
-              <p className="text-[11px] text-[#717784] mt-0.5 tabular-nums">
+              <p className="text-xs text-[#9CA3AF] mt-1 tabular-nums break-keep">
                 {typeof brand.directStoreCount === 'number'
                   ? `직영 ${brand.directStoreCount.toLocaleString()}개 · 신규 +${brand.newCount.toLocaleString()}`
                   : `신규 개점 +${brand.newCount.toLocaleString()}개`}
               </p>
             </div>
 
-            <div className="bg-[#0B0C10] border border-white/8 rounded-xl p-3.5">
-              <p className="text-[11px] text-[#8E95A2] flex items-center gap-1 mb-1">
-                <TrendingUp size={12} className="text-[#F59E0B]" />
+            <div className="bg-[#0B0C10] border border-white/12 rounded-xl p-4">
+              <p className="text-xs text-[#9CA3AF] flex items-center gap-1 mb-1">
+                <TrendingUp size={13} className="text-[#F59E0B] shrink-0" />
                 공식 월평균 매출
               </p>
               <p className="text-xl font-extrabold text-[#F59E0B] tabular-nums">{salesTxt}</p>
-              <p className="text-[11px] text-[#717784] mt-0.5 tabular-nums">
+              <p className="text-xs text-[#9CA3AF] mt-1 tabular-nums break-keep">
                 {bench && bench.avgMonthlySalesWon > 0
                   ? `${categoryLabel} 평균 ${formatKRW(bench.avgMonthlySalesWon)}${
                       salesDiffPct !== null ? ` (${salesDiffPct >= 0 ? `+${salesDiffPct}` : salesDiffPct}%)` : ''
@@ -261,20 +261,20 @@ export default async function BrandDetailSeoPage({ params }: Props) {
               </p>
             </div>
 
-            <div className="bg-[#0B0C10] border border-white/8 rounded-xl p-3.5">
-              <p className="text-[11px] text-[#8E95A2] flex items-center gap-1 mb-1">
-                <Wallet size={12} className="text-[#F59E0B]" />
+            <div className="bg-[#0B0C10] border border-white/12 rounded-xl p-4">
+              <p className="text-xs text-[#9CA3AF] flex items-center gap-1 mb-1">
+                <Wallet size={13} className="text-[#F59E0B] shrink-0" />
                 공식 초기 창업비
               </p>
               <p className="text-xl font-extrabold text-white tabular-nums">{costTxt}</p>
-              <p className="text-[11px] text-[#717784] mt-0.5 tabular-nums">
-                가맹·교육·보증·인테리어·기타 합계
+              <p className="text-xs text-[#9CA3AF] mt-1 tabular-nums break-keep">
+                가맹·교육·보증·인테리어·기타
               </p>
             </div>
 
-            <div className="bg-[#0B0C10] border border-white/8 rounded-xl p-3.5">
-              <p className="text-[11px] text-[#8E95A2] flex items-center gap-1 mb-1">
-                <AlertTriangle size={12} className="text-[#F59E0B]" />
+            <div className="bg-[#0B0C10] border border-white/12 rounded-xl p-4">
+              <p className="text-xs text-[#9CA3AF] flex items-center gap-1 mb-1">
+                <AlertTriangle size={13} className="text-[#F59E0B] shrink-0" />
                 해지 · 종료율
               </p>
               <p
@@ -288,7 +288,7 @@ export default async function BrandDetailSeoPage({ params }: Props) {
               >
                 {brand.closureRatePct}%
               </p>
-              <p className="text-[11px] text-[#717784] mt-0.5 tabular-nums">
+              <p className="text-xs text-[#9CA3AF] mt-1 tabular-nums">
                 {bench ? `업종 평균 ${bench.avgClosureRatePct}%` : `해지·종료 ${brand.closureCount}개`}
               </p>
             </div>

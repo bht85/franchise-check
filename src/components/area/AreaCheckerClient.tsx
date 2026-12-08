@@ -577,40 +577,40 @@ export default function AreaCheckerClient({
 
             {/* 4대 핵심 지표 */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="bg-[#0B0C10] border border-white/10 rounded-2xl p-4">
-                <p className="text-[11px] text-[#8E95A2] mb-1">현재 이 동네 동종 매장</p>
+              <div className="bg-[#0B0C10] border border-white/12 rounded-2xl p-4">
+                <p className="text-xs text-[#9CA3AF] mb-1">현재 이 동네 동종 매장</p>
                 <p className="text-2xl font-extrabold text-[#F59E0B] tabular-nums">
                   {analysis.dongStoreCount.toLocaleString()}개
                 </p>
-                <p className="text-[11px] text-[#717784] mt-0.5">실제 영업 중 점포</p>
+                <p className="text-xs text-[#9CA3AF] mt-1">실제 영업 중 점포</p>
               </div>
 
-              <div className="bg-[#0B0C10] border border-white/10 rounded-2xl p-4">
-                <p className="text-[11px] text-[#8E95A2] mb-1">{currentGuName || '시·군·구'} 동 평균 대비</p>
+              <div className="bg-[#0B0C10] border border-white/12 rounded-2xl p-4">
+                <p className="text-xs text-[#9CA3AF] mb-1">{currentGuName || '시·군·구'} 동 평균 대비</p>
                 <p className={`text-2xl font-extrabold tabular-nums ${gradeTone.text}`}>
                   {analysis.densityRatio !== null ? `${analysis.densityRatio}배` : '-'}
                 </p>
-                <p className="text-[11px] text-[#717784] mt-0.5 tabular-nums">
+                <p className="text-xs text-[#9CA3AF] mt-1 tabular-nums break-keep">
                   구 평균 {analysis.sigunguAvgPerDong}개 / 동 ({analysis.sigunguDongCount}개 동)
                 </p>
               </div>
 
-              <div className="bg-[#0B0C10] border border-white/10 rounded-2xl p-4">
-                <p className="text-[11px] text-[#8E95A2] mb-1">동네 업종 내 비중</p>
+              <div className="bg-[#0B0C10] border border-white/12 rounded-2xl p-4">
+                <p className="text-xs text-[#9CA3AF] mb-1">동네 업종 내 비중</p>
                 <p className="text-2xl font-extrabold text-white tabular-nums">
                   {analysis.categorySharePct}%
                 </p>
-                <p className="text-[11px] text-[#717784] mt-0.5 tabular-nums">
+                <p className="text-xs text-[#9CA3AF] mt-1 tabular-nums break-keep">
                   전체 관련 업소 {analysis.dongParentTotalCount.toLocaleString()}개 중
                 </p>
               </div>
 
-              <div className="bg-[#0B0C10] border border-white/10 rounded-2xl p-4">
-                <p className="text-[11px] text-[#8E95A2] mb-1">{currentGuName || '시·군·구'} 전체 동종 매장</p>
+              <div className="bg-[#0B0C10] border border-white/12 rounded-2xl p-4">
+                <p className="text-xs text-[#9CA3AF] mb-1">{currentGuName || '시·군·구'} 전체 동종 매장</p>
                 <p className="text-2xl font-extrabold text-white tabular-nums">
                   {analysis.sigunguStoreCount.toLocaleString()}개
                 </p>
-                <p className="text-[11px] text-[#717784] mt-0.5">광역 경쟁 풀 규모</p>
+                <p className="text-xs text-[#9CA3AF] mt-1">광역 경쟁 풀 규모</p>
               </div>
             </div>
 
@@ -664,23 +664,23 @@ export default function AreaCheckerClient({
 
                 {pagedStores.length > 0 ? (
                   <>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {pagedStores.map((st, idx) => (
                         <div
                           key={`${st.name}-${currentStorePage}-${idx}`}
-                          className="bg-[#0B0C10] border border-white/8 rounded-xl p-3 flex items-start justify-between gap-3"
+                          className="bg-[#0B0C10] border border-white/10 rounded-xl p-3.5 flex items-start justify-between gap-3"
                         >
                           <div className="min-w-0">
-                            <p className="text-xs sm:text-sm font-bold text-white truncate">
+                            <p className="text-[13px] sm:text-sm font-bold text-white break-keep leading-snug">
                               {st.name}
                               {st.branch ? ` (${st.branch})` : ''}
                             </p>
-                            <p className="text-[11px] text-[#8E95A2] truncate mt-0.5">
+                            <p className="text-xs text-[#9CA3AF] break-keep leading-snug mt-1">
                               {st.roadAddress || '주소 미등록'}
                               {st.floor ? ` · ${st.floor}층` : ''}
                             </p>
                           </div>
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/6 text-[#9CA3AF] shrink-0">
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-white/8 text-[#CBD5E1] shrink-0">
                             {st.categoryName}
                           </span>
                         </div>

@@ -325,8 +325,8 @@ export default function GrantsExplorerClient({
         </div>
 
         {/* 지역 필터 */}
-        <div className="pt-3 border-t border-white/8 flex items-center gap-1.5 overflow-x-auto pb-1">
-          <span className="text-xs font-semibold text-[#717784] shrink-0 mr-1">지역 선택:</span>
+        <div className="pt-3 border-t border-white/8 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <span className="text-xs font-semibold text-[#9CA3AF] shrink-0 mr-1">지역 선택:</span>
           {REGION_CHIPS.map((r) => {
             const active = region === r
             return (
@@ -338,10 +338,10 @@ export default function GrantsExplorerClient({
                   setPage(1)
                   setRegion(r)
                 }}
-                className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap border transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 min-h-[34px] rounded-full text-xs sm:text-[13px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${
                   active
                     ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B]'
-                    : 'bg-[#0B0C10] text-[#CBD5E1] border-white/10 hover:border-[#F59E0B]/40'
+                    : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40'
                 }`}
               >
                 {r}
@@ -436,30 +436,30 @@ export default function GrantsExplorerClient({
 
                 {/* 요약 */}
                 {item.summaryText && (
-                  <p className="text-xs text-[#9CA3AF] leading-relaxed line-clamp-3 mb-3 break-keep">
+                  <p className="text-[13px] text-[#CBD5E1] leading-relaxed line-clamp-3 mb-3 break-keep">
                     {item.summaryText}
                   </p>
                 )}
               </div>
 
               <div className="space-y-3 pt-3 border-t border-white/8">
-                <div className="space-y-1 text-[11px] text-[#8E95A2]">
+                <div className="space-y-1.5 text-xs text-[#9CA3AF]">
                   <p className="flex items-center gap-1.5 truncate">
-                    <Building2 size={12} className="text-[#F59E0B] shrink-0" />
+                    <Building2 size={13} className="text-[#F59E0B] shrink-0" />
                     <span>
-                      주관: <strong className="text-[#CBD5E1]">{item.orgName}</strong>
+                      주관: <strong className="text-[#F8FAFC]">{item.orgName}</strong>
                       {item.execOrgName && item.execOrgName !== item.orgName
                         ? ` (${item.execOrgName})`
                         : ''}
                     </span>
                   </p>
                   <p className="flex items-center gap-1.5 tabular-nums">
-                    <Calendar size={12} className="text-[#F59E0B] shrink-0" />
+                    <Calendar size={13} className="text-[#F59E0B] shrink-0" />
                     <span>신청기간: {item.applyPeriod}</span>
                   </p>
                   {item.contact && (
                     <p className="flex items-center gap-1.5 truncate">
-                      <Phone size={12} className="text-[#F59E0B] shrink-0" />
+                      <Phone size={13} className="text-[#F59E0B] shrink-0" />
                       <span className="truncate">문의: {item.contact}</span>
                     </p>
                   )}

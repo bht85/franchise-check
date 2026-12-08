@@ -182,6 +182,7 @@ export default function BrandCompareClient({
   const [showDropdown, setShowDropdown] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
   const [copiedText, setCopiedText] = useState(false)
+  const [mobileView, setMobileView] = useState<'cards' | 'table'>('cards')
   const searchBoxRef = useRef<HTMLDivElement | null>(null)
   const loginHref = useLoginHref('/compare')
 
@@ -519,8 +520,8 @@ export default function BrandCompareClient({
       <div className="bg-[#13151C] border border-white/10 rounded-2xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* 라이벌 프리셋 칩 */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            <span className="text-xs font-bold text-[#717784] shrink-0 mr-1">인기 맞대결:</span>
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            <span className="text-xs font-bold text-[#9CA3AF] shrink-0 mr-1">인기 맞대결:</span>
             {BATTLE_PRESETS.map((p) => {
               const active = activePreset === p.label
               return (
@@ -528,10 +529,10 @@ export default function BrandCompareClient({
                   key={p.label}
                   type="button"
                   onClick={() => loadPreset(p.label, p.brands)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all cursor-pointer ${
+                  className={`px-3.5 py-2 min-h-[36px] rounded-full text-xs sm:text-[13px] font-bold whitespace-nowrap border transition-all cursor-pointer ${
                     active
                       ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B]'
-                      : 'bg-[#0B0C10] text-[#CBD5E1] border-white/10 hover:border-[#F59E0B]/45 hover:text-white'
+                      : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/45 hover:text-white'
                   }`}
                 >
                   {p.label}
@@ -836,8 +837,301 @@ export default function BrandCompareClient({
             </div>
           )}
 
-          {/* 메인 한눈에 비교 분석 표 (모바일 좌측 항목열 고정 + 가로 스크롤) */}
-          <div className="bg-[#13151C] border border-white/10 rounded-2xl overflow-hidden shadow-2xl">
+          {/* 모바일 전용 보기 방식 전환 (가로 스크롤 없는 카드 비교 기본) */}
+          <div className="flex md:hidden items-center justify-between gap-2 bg-[#13151C] border border-white/12 rounded-xl p-1.5">
+            <button
+              type="button"
+              onClick={() => setMobileView('cards')}
+              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                mobileView === 'cards'
+                  ? 'bg-[#F59E0B] text-[#0B0C10]'
+                  : 'text-[#CBD5E1] hover:text-white'
+              }`}
+            >
+              카드 비교 (모바일 추천)
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileView('table')}
+              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                mobileView === 'table'
+                  ? 'bg-[#F59E0B] text-[#0B0C10]'
+                  : 'text-[#CBD5E1] hover:text-white'
+              }`}
+            >
+              가로 표 전체 보기
+            </button>
+          </div>
+
+          {/* 모바일 전용 항목별 세로 카드 비교 뷰 */}
+          {mobileView === 'cards' && (
+            <div className="md:hidden space-y-4">
+              {/* 0. 비교 대상 빠른 실행 카드 */}
+              <div className="grid grid-cols-1 gap-2.5">
+                {brands.map((b, idx) => (
+                  <div
+                    key={`m-head-${b.brandName}-${idx}`}
+                    className="bg-[#13151C] border border-white/12 rounded-2xl p-4 flex flex-col gap-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-white/8 text-[#CBD5E1] mb-1">
+                          {b.categoryMedium || b.categoryLarge || '프랜차이즈'}
+                        </span>
+                        <p className="text-base font-extrabold text-white break-keep leading-snug">
+                          {b.brandName}
+                        </p>
+                        <p className="text-xs text-[#9CA3AF] mt-0.5">
+                          {b.hqName} · {formatLaunchYears(b.businessStartDate)}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveBrand(idx)}
+                        className="text-[#9CA3AF] hover:text-rose-400 p-1.5 cursor-pointer shrink-0"
+                        aria-label={`${b.brandName} 비교에서 제외`}
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Link
+                        href={`/tools?brand=${encodeURIComponent(b.brandName)}`}
+                        className="py-2.5 px-3 rounded-xl bg-[#0B0C10] border border-white/15 text-xs font-bold text-white flex items-center justify-center gap-1.5"
+                      >
+                        <Calculator size={13} className="text-[#F59E0B]" />
+                        실수익 계산
+                      </Link>
+                      <Link
+                        href={`/session/new?brand=${encodeURIComponent(b.brandName)}&hq=${encodeURIComponent(b.hqName)}`}
+                        className="py-2.5 px-3 rounded-xl bg-[#F59E0B] text-[#0B0C10] text-xs font-extrabold flex items-center justify-center gap-1"
+                      >
+                        계약조건 검증
+                        <ArrowRight size={13} />
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* 1. 월평균 매출 & 평당 매출 비교 카드 */}
+              {(() => {
+                const maxSales = Math.max(1, ...brands.map((x) => x.monthlyAvgSalesWon))
+                return (
+                  <div className="bg-[#13151C] border border-white/12 rounded-2xl p-4 space-y-3">
+                    <h3 className="text-sm font-extrabold text-white">1. 공식 월평균 매출 · 평당 효율</h3>
+                    <div className="space-y-3 divide-y divide-white/8">
+                      {brands.map((b, i) => {
+                        const pct =
+                          b.monthlyAvgSalesWon > 0
+                            ? Math.max(8, Math.round((b.monthlyAvgSalesWon / maxSales) * 100))
+                            : 0
+                        const isBest = winners.bestSalesIdx === i
+                        const isBestArea = winners.bestAreaSalesIdx === i
+                        return (
+                          <div key={`m-sales-${i}`} className="pt-3 first:pt-0 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[13px] font-bold text-[#F8FAFC] break-keep">
+                                {b.brandName}
+                              </span>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {isBest && (
+                                  <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                                    매출 1위
+                                  </span>
+                                )}
+                                {isBestArea && (
+                                  <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-[#F59E0B]/20 text-[#FBBF24]">
+                                    평당 1위
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                              <span className="text-base font-extrabold text-[#F59E0B]">
+                                {b.monthlyAvgSalesWon > 0 ? `월 ${formatKRW(b.monthlyAvgSalesWon)}` : '미공시'}
+                              </span>
+                              <span className="text-xs text-[#CBD5E1]">
+                                평당 {b.areaMonthlySalesWon > 0 ? formatKRW(b.areaMonthlySalesWon) : '미공시'}
+                              </span>
+                            </div>
+                            {pct > 0 && (
+                              <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${isBest ? 'bg-emerald-400' : 'bg-[#F59E0B]'}`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })()}
+
+              {/* 2. 초기 창업비용 & 평당 인테리어 */}
+              {(() => {
+                const maxCost = Math.max(1, ...brands.map((x) => x.totalStartupCostWon))
+                return (
+                  <div className="bg-[#13151C] border border-white/12 rounded-2xl p-4 space-y-3">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-white">2. 공식 초기 창업비 · 인테리어</h3>
+                      <p className="text-xs text-[#9CA3AF] mt-0.5">점포 보증금·권리금·별도공사 제외</p>
+                    </div>
+                    <div className="space-y-3 divide-y divide-white/8">
+                      {brands.map((b, i) => {
+                        const pct =
+                          b.totalStartupCostWon > 0
+                            ? Math.max(8, Math.round((b.totalStartupCostWon / maxCost) * 100))
+                            : 0
+                        const isCheapest = winners.lowestCostIdx === i
+                        const ratio = getSalesToCostRatio(b)
+                        const ic = b.interiorCost
+                        return (
+                          <div key={`m-cost-${i}`} className="pt-3 first:pt-0 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[13px] font-bold text-[#F8FAFC] break-keep">
+                                {b.brandName}
+                              </span>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {isCheapest && (
+                                  <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                                    저비용
+                                  </span>
+                                )}
+                                {ratio !== null && (
+                                  <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-white/8 text-[#FBBF24] tabular-nums">
+                                    연매출 {ratio}배
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                              <span className="text-base font-extrabold text-white">
+                                {b.totalStartupCostWon > 0 ? formatKRW(b.totalStartupCostWon) : '미공시'}
+                              </span>
+                              <span className="text-xs text-[#CBD5E1]">
+                                {ic ? `평당 ${ic.unitAreaCostRangeText}` : '인테리어 미공시'}
+                              </span>
+                            </div>
+                            {pct > 0 && (
+                              <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${isCheapest ? 'bg-emerald-400' : 'bg-white/40'}`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })()}
+
+              {/* 3. 매장 규모 · 개/폐점 · 손바뀜률 */}
+              <div className="bg-[#13151C] border border-white/12 rounded-2xl p-4 space-y-3">
+                <h3 className="text-sm font-extrabold text-white">3. 매장 규모 · 폐점 및 손바뀜률</h3>
+                <div className="space-y-3 divide-y divide-white/8">
+                  {brands.map((b, i) => {
+                    const isSafest = winners.lowestTurnoverIdx === i
+                    const net = b.newCount - b.closureCount
+                    return (
+                      <div key={`m-churn-${i}`} className="pt-3 first:pt-0 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[13px] font-bold text-[#F8FAFC] break-keep">
+                            {b.brandName}
+                          </span>
+                          {isSafest && (
+                            <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">
+                              안정 1위
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
+                          <div className="bg-[#0B0C10] border border-white/8 rounded-xl p-2.5">
+                            <span className="text-[#9CA3AF] block">매장 · 순증감</span>
+                            <span className="font-extrabold text-white">
+                              {b.storeCount.toLocaleString()}개{' '}
+                              <span className={net < 0 ? 'text-rose-400' : 'text-emerald-400'}>
+                                ({net >= 0 ? `+${net}` : net})
+                              </span>
+                            </span>
+                          </div>
+                          <div className="bg-[#0B0C10] border border-white/8 rounded-xl p-2.5">
+                            <span className="text-[#9CA3AF] block">폐점 · 손바뀜</span>
+                            <span
+                              className={`font-extrabold ${
+                                b.closureRatePct >= 10 || b.turnoverRatePct >= 15
+                                  ? 'text-rose-400'
+                                  : 'text-white'
+                              }`}
+                            >
+                              폐점 {b.closureRatePct}% / 연 {b.turnoverRatePct}%
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* 4. 최근 3개년 추세 & 본사 재무 · 법 위반 */}
+              <div className="bg-[#13151C] border border-white/12 rounded-2xl p-4 space-y-3">
+                <h3 className="text-sm font-extrabold text-white">4. 3개년 매출 추세 · 본사 재무 · 법 위반</h3>
+                <div className="space-y-3 divide-y divide-white/8">
+                  {brands.map((b, i) => {
+                    const growth = getSalesGrowthPct(b)
+                    const fin = b.hqFinancial
+                    const lv = b.lawViolation
+                    return (
+                      <div key={`m-hq-${i}`} className="pt-3 first:pt-0 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[13px] font-bold text-[#F8FAFC] break-keep">
+                            {b.brandName}
+                          </span>
+                          {growth && (
+                            <span
+                              className={`text-xs font-extrabold tabular-nums ${
+                                growth.pct < 0 ? 'text-rose-400' : 'text-emerald-300'
+                              }`}
+                            >
+                              {growth.span}: {growth.pct > 0 ? `+${growth.pct}%` : `${growth.pct}%`}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 text-xs">
+                          <span className="px-2.5 py-1 rounded-lg bg-[#0B0C10] border border-white/10 text-[#CBD5E1]">
+                            본사 재무: <strong className="text-white">{fin ? fin.healthLabel : '미공시'}</strong>
+                          </span>
+                          <span
+                            className={`px-2.5 py-1 rounded-lg border font-semibold ${
+                              lv?.hasViolation
+                                ? 'bg-rose-500/15 border-rose-500/35 text-rose-300'
+                                : 'bg-[#0B0C10] border-white/10 text-emerald-300'
+                            }`}
+                          >
+                            법 위반: {lv ? (lv.hasViolation ? `${lv.totalCount}건 확인` : '0건') : '공시 없음'}
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 메인 한눈에 비교 분석 표 (데스크톱 기본 표시, 모바일에서는 선택 시에만 표시) */}
+          <div
+            className={`${
+              mobileView === 'table' ? 'block' : 'hidden md:block'
+            } bg-[#13151C] border border-white/10 rounded-2xl overflow-hidden shadow-2xl`}
+          >
             <div className="overflow-x-auto">
               <table
                 className="w-full table-fixed text-left border-collapse"

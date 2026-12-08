@@ -173,34 +173,34 @@ export default async function LandingPage() {
         </div>
 
         {/* 모바일 전용 빠른 접근 바 */}
-        <nav className="md:hidden border-t border-white/8 px-4 py-1.5 flex items-center gap-2 overflow-x-auto">
+        <nav className="md:hidden border-t border-white/8 px-4 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
           <Link
             href="/compare"
-            className="px-3 py-1 rounded-full text-xs font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/35 whitespace-nowrap"
+            className="px-3.5 py-1.5 min-h-[34px] inline-flex items-center rounded-full text-[13px] font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/40 whitespace-nowrap"
           >
-            브랜드 한눈에 비교표
+            브랜드 비교표
           </Link>
           <Link
             href="/area"
-            className="px-3 py-1 rounded-full text-xs font-semibold text-[#CBD5E1] bg-white/6 border border-white/10 hover:text-white whitespace-nowrap"
+            className="px-3.5 py-1.5 min-h-[34px] inline-flex items-center rounded-full text-[13px] font-semibold text-[#CBD5E1] bg-white/6 border border-white/10 hover:text-white whitespace-nowrap"
           >
-            동네 상권 밀집도
+            상권 밀집도
           </Link>
           <Link
             href="/grants"
-            className="px-3 py-1 rounded-full text-xs font-semibold text-[#CBD5E1] bg-white/6 border border-white/10 hover:text-white whitespace-nowrap"
+            className="px-3.5 py-1.5 min-h-[34px] inline-flex items-center rounded-full text-[13px] font-semibold text-[#CBD5E1] bg-white/6 border border-white/10 hover:text-white whitespace-nowrap"
           >
-            지원금·정책자금
+            지원금 공고
           </Link>
           <Link
             href="/tools"
-            className="px-3 py-1 rounded-full text-xs font-semibold text-[#CBD5E1] bg-white/6 border border-white/10 hover:text-white whitespace-nowrap"
+            className="px-3.5 py-1.5 min-h-[34px] inline-flex items-center rounded-full text-[13px] font-semibold text-[#CBD5E1] bg-white/6 border border-white/10 hover:text-white whitespace-nowrap"
           >
-            무료 손익·창업비 계산기
+            무료 계산기
           </Link>
           <Link
             href="/pricing"
-            className="px-3 py-1 rounded-full text-xs font-semibold text-[#9CA3AF] hover:text-white whitespace-nowrap"
+            className="px-3.5 py-1.5 min-h-[34px] inline-flex items-center rounded-full text-[13px] font-semibold text-[#CBD5E1] hover:text-white whitespace-nowrap"
           >
             이용 안내
           </Link>
@@ -526,13 +526,13 @@ export default async function LandingPage() {
           {/* 인기 프랜차이즈 정보공개서 바로보기 + 자주 묻는 질문 (검색엔진 크롤링 & 사용자 안내) */}
           <div className="mt-14 pt-10 border-t border-white/10 space-y-8">
             <div>
-              <p className="text-xs font-bold text-[#F59E0B] mb-2">인기 프랜차이즈 정보공개서</p>
+              <p className="text-xs sm:text-sm font-bold text-[#F59E0B] mb-2.5">인기 프랜차이즈 정보공개서</p>
               <div className="flex flex-wrap gap-2">
                 {POPULAR_SEO_BRANDS.map((name) => (
                   <Link
                     key={name}
                     href={`/brand/${encodeURIComponent(name)}`}
-                    className="px-3 py-1.5 rounded-lg bg-[#13151C] hover:bg-white/8 border border-white/10 hover:border-[#F59E0B]/40 text-xs text-[#CBD5E1] hover:text-white transition-colors"
+                    className="px-3.5 py-2 rounded-xl bg-[#13151C] hover:bg-white/8 border border-white/12 hover:border-[#F59E0B]/40 text-xs sm:text-[13px] font-medium text-[#CBD5E1] hover:text-white transition-colors"
                   >
                     {name.replace(/\(.*\)/, '').trim()} 창업비용·매출
                   </Link>
@@ -544,10 +544,10 @@ export default async function LandingPage() {
               {HOME_FAQ_ITEMS.map((faq) => (
                 <div
                   key={faq.q}
-                  className="rounded-2xl bg-[#13151C] border border-white/10 p-5"
+                  className="rounded-2xl bg-[#13151C] border border-white/12 p-5"
                 >
-                  <h3 className="text-sm font-bold text-white mb-2 break-keep">{faq.q}</h3>
-                  <p className="text-xs text-[#9CA3AF] leading-relaxed break-keep">{faq.a}</p>
+                  <h3 className="text-sm sm:text-[15px] font-bold text-white mb-2 break-keep">{faq.q}</h3>
+                  <p className="text-[13px] text-[#CBD5E1] leading-relaxed break-keep">{faq.a}</p>
                 </div>
               ))}
             </div>
