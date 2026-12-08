@@ -7,7 +7,6 @@ const ALLOWED_CATEGORIES = new Set<GrantCategoryFilter>([
   'finance',
   'startup',
   'management',
-  'all',
 ])
 
 export async function GET(req: NextRequest) {

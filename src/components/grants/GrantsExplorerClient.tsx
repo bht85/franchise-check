@@ -34,7 +34,6 @@ const CATEGORY_TABS: Array<{ id: GrantCategoryFilter; label: string }> = [
   { id: 'finance', label: '초기자금 · 특례보증' },
   { id: 'startup', label: '간판 · 키오스크 · 위생설비' },
   { id: 'management', label: '고정비 · 고용 · 수수료' },
-  { id: 'all', label: '기타 포함 전체' },
 ]
 
 const REGION_CHIPS = [
@@ -91,7 +90,9 @@ export default function GrantsExplorerClient({
 
   const [category, setCategory] = useState<GrantCategoryFilter>(() => {
     if (initCat && CATEGORY_TABS.some((t) => t.id === initCat)) return initCat
-    if (usePersonalAuto && initialMatchContext) return initialMatchContext.grantCategory
+    if (usePersonalAuto && initialMatchContext && CATEGORY_TABS.some((t) => t.id === initialMatchContext.grantCategory)) {
+      return initialMatchContext.grantCategory
+    }
     return 'founder'
   })
   const [region, setRegion] = useState<string>(() => {
@@ -376,7 +377,7 @@ export default function GrantsExplorerClient({
             : ''}
         </p>
         <p className="text-xs text-[#9CA3AF]">
-          마켓행사·온라인몰·상인회 제외 · 음식점·카페·프랜차이즈 창업자 실전 지원금 우선 선별
+          기간 종료·비관련 공고 제외 · 음식점·카페·프랜차이즈 창업자 실전 지원금만 선별
         </p>
       </div>
 
@@ -394,7 +395,7 @@ export default function GrantsExplorerClient({
         <div className="bg-[#13151C] border border-white/10 rounded-2xl py-14 px-6 text-center space-y-2">
           <p className="text-base font-bold text-white">조건에 맞는 진행 중 공고가 없습니다</p>
           <p className="text-xs text-[#9CA3AF]">
-            지역을 &lsquo;전체&rsquo;로 바꾸거나 &lsquo;전체 진행 중 공고&rsquo; 탭을 선택해 보세요.
+            지역을 &lsquo;전체&rsquo;로 바꾸거나 &lsquo;외식 · 프랜차이즈 추천&rsquo; 탭을 선택해 보세요.
           </p>
         </div>
       ) : (

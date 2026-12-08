@@ -7,7 +7,7 @@
 const BIZINFO_URL = 'https://apis.data.go.kr/1421000/bizinfo/pblancBsnsService'
 const CACHE_TTL_MS = 30 * 60 * 1000
 
-export type GrantCategoryFilter = 'founder' | 'finance' | 'startup' | 'management' | 'all'
+export type GrantCategoryFilter = 'founder' | 'finance' | 'startup' | 'management'
 
 export interface BizGrantItem {
   id: string
@@ -21,6 +21,7 @@ export interface BizGrantItem {
   purposeReason: string
   summaryText: string
   applyPeriod: string
+  endMs: number | null
   dDay: number | null
   isClosed: boolean
   isDeadlineSoon: boolean
@@ -99,8 +100,12 @@ function getTodayKstMs(): number {
   return new Date(`${kstStr}T00:00:00+09:00`).getTime()
 }
 
-function parseDeadline(rawPeriod?: string): {
+function parseDeadline(
+  rawPeriod?: string,
+  rawTitle?: string
+): {
   applyPeriod: string
+  endMs: number | null
   dDay: number | null
   isClosed: boolean
   isDeadlineSoon: boolean
@@ -108,13 +113,33 @@ function parseDeadline(rawPeriod?: string): {
 } {
   const applyPeriod = (rawPeriod ?? '').trim() || '공고문 확인'
   const lower = applyPeriod.toLowerCase()
+  const titleLower = (rawTitle ?? '').toLowerCase()
   const isAlwaysOpen =
     lower.includes('상시') || lower.includes('소진') || lower.includes('수시')
 
-  const dates = applyPeriod.match(/\d{4}[-.]\d{2}[-.]\d{2}/g)
-  if (!dates || dates.length === 0) {
+  // 명시적 기간종료/접수마감 표현 차단 ("완료시"/"마감시" 같은 상시 표현은 제외)
+  const explicitClosedText =
+    /(?:접수\s*마감|신청\s*마감|모집\s*종료|접수\s*종료|사업\s*종료|기한\s*만료|\[마감\]|\(마감\))/.test(
+      `${lower} ${titleLower}`
+    )
+  if (explicitClosedText) {
     return {
       applyPeriod,
+      endMs: null,
+      dDay: -1,
+      isClosed: true,
+      isDeadlineSoon: false,
+      isAlwaysOpen: false,
+    }
+  }
+
+  const dateMatches = Array.from(
+    applyPeriod.matchAll(/(20\d{2})[-./]?(0[1-9]|1[0-2])[-./]?(0[1-9]|[12]\d|3[01])/g)
+  )
+  if (dateMatches.length === 0) {
+    return {
+      applyPeriod,
+      endMs: null,
       dDay: null,
       isClosed: false,
       isDeadlineSoon: false,
@@ -122,16 +147,25 @@ function parseDeadline(rawPeriod?: string): {
     }
   }
 
-  const endRaw = dates[dates.length - 1].replace(/\./g, '-')
+  const last = dateMatches[dateMatches.length - 1]
+  const endRaw = `${last[1]}-${last[2]}-${last[3]}`
   const endMs = new Date(`${endRaw}T00:00:00+09:00`).getTime()
   if (!Number.isFinite(endMs)) {
-    return { applyPeriod, dDay: null, isClosed: false, isDeadlineSoon: false, isAlwaysOpen }
+    return {
+      applyPeriod,
+      endMs: null,
+      dDay: null,
+      isClosed: false,
+      isDeadlineSoon: false,
+      isAlwaysOpen,
+    }
   }
 
   const todayMs = getTodayKstMs()
   const dDay = Math.round((endMs - todayMs) / (24 * 60 * 60 * 1000))
   return {
     applyPeriod,
+    endMs,
     dDay,
     isClosed: dDay < 0,
     isDeadlineSoon: dDay >= 0 && dDay <= 7,
@@ -475,18 +509,28 @@ async function loadAllBizinfoGrants(): Promise<BizGrantItem[]> {
         .split(',')
         .map((t) => t.trim())
         .filter(Boolean)
-      const deadline = parseDeadline(r.reqstBeginEndDe)
-      const {
-        score: relevanceScore,
-        purposeTag,
-        purposeReason,
-      } = classifyFounderGrant({
+      const deadline = parseDeadline(r.reqstBeginEndDe, title)
+      // 기간 종료·마감 공고는 캐시 적재 단계에서 즉시 제외 (리소스 절감)
+      if (deadline.isClosed) continue
+
+      const meta = {
         title,
         fieldName,
         targetName,
         summaryText,
         hashtags,
-      })
+      }
+      // 음식점·카페·프랜차이즈 창업과 무관한 마켓/온라인몰/상인회/R&D 공고는 보관하지 않고 즉시 제외
+      if (!isSmallBizOrFranchiseRelevant(meta) || isExcludedForFoodFounder(meta)) {
+        continue
+      }
+
+      const {
+        score: relevanceScore,
+        purposeTag,
+        purposeReason,
+      } = classifyFounderGrant(meta)
+      if (relevanceScore < 42) continue
 
       parsed.push({
         id,
@@ -500,6 +544,7 @@ async function loadAllBizinfoGrants(): Promise<BizGrantItem[]> {
         purposeReason,
         summaryText,
         applyPeriod: deadline.applyPeriod,
+        endMs: deadline.endMs,
         dDay: deadline.dDay,
         isClosed: deadline.isClosed,
         isDeadlineSoon: deadline.isDeadlineSoon,
@@ -556,17 +601,14 @@ export async function searchBizinfoGrants(params: {
           .filter((r) => r && r !== '전체')
       : []
 
+  const todayMs = getTodayKstMs()
   const filtered = all.filter((item) => {
-    // 이미 마감된 공고 제외
-    if (item.isClosed) return false
+    // 자정 경과 등으로 기간이 종료된 공고 실시간 제외
+    if (item.isClosed || (item.endMs !== null && item.endMs < todayMs)) return false
 
-    const smallBizFit = isSmallBizOrFranchiseRelevant(item)
-    const foodFounderFit = !isExcludedForFoodFounder(item)
     const itemText = `${item.title} ${item.summaryText} ${item.hashtags.join(' ')}`.toLowerCase()
 
-    if (category === 'founder') {
-      if (!smallBizFit || !foodFounderFit || item.relevanceScore < 42) return false
-    } else if (category === 'finance') {
+    if (category === 'finance') {
       const fin =
         item.fieldName === '금융' ||
         itemText.includes('자금') ||
@@ -574,7 +616,7 @@ export async function searchBizinfoGrants(params: {
         itemText.includes('보증') ||
         itemText.includes('이자') ||
         itemText.includes('비즈플러스')
-      if (!fin || !smallBizFit || !foodFounderFit) return false
+      if (!fin) return false
     } else if (category === 'startup') {
       // 점포 오픈 시 간판·키오스크·위생설비·점포 창업 지원 공고
       const fac =
@@ -591,7 +633,7 @@ export async function searchBizinfoGrants(params: {
         itemText.includes('청년창업') ||
         itemText.includes('청년가게') ||
         itemText.includes('점포')
-      if (!fac || !smallBizFit || !foodFounderFit) return false
+      if (!fac) return false
     } else if (category === 'management') {
       // 고정비(고용·산재보험, 카드·배달수수료, 임대료) 및 가맹 법률·외식 경영 지원
       const fixedOrOps =
@@ -604,9 +646,7 @@ export async function searchBizinfoGrants(params: {
         itemText.includes('외식') ||
         itemText.includes('음식점') ||
         itemText.includes('착한가격')
-      if (!fixedOrOps || !smallBizFit || !foodFounderFit) return false
-    } else if (category === 'all') {
-      if (!smallBizFit) return false
+      if (!fixedOrOps) return false
     }
 
     if (regionList.length > 0) {
