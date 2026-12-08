@@ -82,6 +82,9 @@ export default function LandingPage() {
             <Link href="/area" className="hover:text-white transition-colors">
               상권 밀집도
             </Link>
+            <Link href="/grants" className="hover:text-white transition-colors">
+              지원금 공고
+            </Link>
             <Link href="/tools" className="hover:text-white transition-colors">
               무료 계산기
             </Link>
@@ -120,6 +123,12 @@ export default function LandingPage() {
             className="px-3 py-1 rounded-full text-xs font-semibold text-[#CBD5E1] bg-white/6 border border-white/10 hover:text-white whitespace-nowrap"
           >
             동네 상권 밀집도
+          </Link>
+          <Link
+            href="/grants"
+            className="px-3 py-1 rounded-full text-xs font-semibold text-[#CBD5E1] bg-white/6 border border-white/10 hover:text-white whitespace-nowrap"
+          >
+            지원금·정책자금
           </Link>
           <Link
             href="/tools"

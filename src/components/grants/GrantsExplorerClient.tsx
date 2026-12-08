@@ -1,0 +1,361 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import Link from 'next/link'
+import {
+  Search,
+  ExternalLink,
+  Calendar,
+  Building2,
+  Phone,
+  Loader2,
+  X,
+  Landmark,
+  Calculator,
+  ArrowRight,
+  Clock,
+} from 'lucide-react'
+import type { BizGrantItem, GrantCategoryFilter } from '@/lib/bizinfo-api'
+
+const CATEGORY_TABS: Array<{ id: GrantCategoryFilter; label: string }> = [
+  { id: 'founder', label: '소상공인 · 창업 맞춤 추천' },
+  { id: 'finance', label: '정책자금 · 융자 · 보증' },
+  { id: 'startup', label: '창업 지원 · 입점' },
+  { id: 'management', label: '경영 · 시설 · 판로' },
+  { id: 'all', label: '전체 진행 중 공고' },
+]
+
+const REGION_CHIPS = [
+  '전체',
+  '서울',
+  '경기',
+  '인천',
+  '부산',
+  '대구',
+  '대전',
+  '광주',
+  '울산',
+  '세종',
+  '강원',
+  '충북',
+  '충남',
+  '전북',
+  '전남',
+  '경북',
+  '경남',
+  '제주',
+] as const
+
+const KEYWORD_SUGGESTIONS = ['소상공인', '창업자금', '청년창업', '임대료', '융자', '간판'] as const
+
+export default function GrantsExplorerClient() {
+  const [category, setCategory] = useState<GrantCategoryFilter>('founder')
+  const [region, setRegion] = useState<string>('전체')
+  const [query, setQuery] = useState<string>('')
+  const [debouncedQuery, setDebouncedQuery] = useState<string>('')
+
+  const [items, setItems] = useState<BizGrantItem[]>([])
+  const [totalMatched, setTotalMatched] = useState<number>(0)
+  const [isLoading, setIsLoading] = useState<boolean>(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 260)
+    return () => clearTimeout(t)
+  }, [query])
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const params = new URLSearchParams({
+          category,
+          region,
+          limit: '30',
+        })
+        if (debouncedQuery) params.set('q', debouncedQuery)
+        const res = await fetch(`/api/grants/search?${params.toString()}`)
+        const data = (await res.json()) as {
+          items?: BizGrantItem[]
+          totalMatched?: number
+          error?: string
+        }
+        if (!cancelled) {
+          if (!res.ok) {
+            setError(data.error ?? '공고 목록을 불러오지 못했습니다.')
+            setItems([])
+          } else {
+            setError(null)
+            setItems(data.items ?? [])
+            setTotalMatched(Number(data.totalMatched ?? 0))
+          }
+        }
+      } catch {
+        if (!cancelled) setError('네트워크 오류가 발생했습니다.')
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [category, region, debouncedQuery])
+
+  return (
+    <div className="space-y-6">
+      {/* 상단 필터 컨트롤 */}
+      <div className="bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
+        {/* 분야 탭 */}
+        <div className="flex flex-wrap gap-2">
+          {CATEGORY_TABS.map((t) => {
+            const active = category === t.id
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  setIsLoading(true)
+                  setCategory(t.id)
+                }}
+                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B]'
+                    : 'bg-[#0B0C10] text-[#CBD5E1] border-white/10 hover:border-[#F59E0B]/40 hover:text-white'
+                }`}
+              >
+                {t.label}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* 키워드 검색 + 추천 키워드 */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="relative w-full lg:w-96">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F59E0B]" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setIsLoading(true)
+                setQuery(e.target.value)
+              }}
+              placeholder="공고명·지원내용 검색 (예: 창업자금, 청년, 융자)"
+              className="w-full bg-[#0B0C10] border border-white/15 focus:border-[#F59E0B] rounded-xl pl-10 pr-9 py-2.5 text-sm text-white outline-none placeholder:text-[#6B7280]"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLoading(true)
+                  setQuery('')
+                }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-white cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-[#717784] mr-1">추천 검색:</span>
+            {KEYWORD_SUGGESTIONS.map((kw) => (
+              <button
+                key={kw}
+                type="button"
+                onClick={() => {
+                  setIsLoading(true)
+                  setQuery(kw)
+                }}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                  query === kw
+                    ? 'bg-[#F59E0B]/20 text-[#FBBF24] border-[#F59E0B]/45'
+                    : 'bg-[#0B0C10] text-[#9CA3AF] border-white/10 hover:text-white'
+                }`}
+              >
+                #{kw}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 지역 필터 */}
+        <div className="pt-3 border-t border-white/8 flex items-center gap-1.5 overflow-x-auto pb-1">
+          <span className="text-xs font-semibold text-[#717784] shrink-0 mr-1">지역 선택:</span>
+          {REGION_CHIPS.map((r) => {
+            const active = region === r
+            return (
+              <button
+                key={r}
+                type="button"
+                onClick={() => {
+                  setIsLoading(true)
+                  setRegion(r)
+                }}
+                className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B]'
+                    : 'bg-[#0B0C10] text-[#CBD5E1] border-white/10 hover:border-[#F59E0B]/40'
+                }`}
+              >
+                {r}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* 결과 카운트 */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9CA3AF]">
+        <p>
+          현재 접수 가능 공고{' '}
+          <strong className="text-white tabular-nums">{totalMatched.toLocaleString()}건</strong>
+          {totalMatched > items.length ? ` (상위 ${items.length}건 표시)` : ''}
+        </p>
+        <p className="text-[11px] text-[#717784]">
+          출처: 중소벤처기업부 기업마당 실시간 공고 (전국 부처 공고 포함)
+        </p>
+      </div>
+
+      {/* 공고 리스트 */}
+      {isLoading ? (
+        <div className="bg-[#13151C] border border-white/10 rounded-2xl py-16 flex flex-col items-center justify-center gap-3 text-sm text-[#9CA3AF]">
+          <Loader2 size={22} className="animate-spin text-[#F59E0B]" />
+          기업마당 최신 지원사업·정책자금 공고를 불러오고 있습니다...
+        </div>
+      ) : error ? (
+        <div className="bg-[#13151C] border border-rose-500/30 rounded-2xl p-6 text-center text-sm text-rose-300">
+          {error}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="bg-[#13151C] border border-white/10 rounded-2xl py-14 px-6 text-center space-y-2">
+          <p className="text-base font-bold text-white">조건에 맞는 진행 중 공고가 없습니다</p>
+          <p className="text-xs text-[#9CA3AF]">
+            지역을 &lsquo;전체&rsquo;로 바꾸거나 &lsquo;전체 진행 중 공고&rsquo; 탭을 선택해 보세요.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {items.map((item) => (
+            <article
+              key={item.id}
+              className="bg-[#13151C] border border-white/10 hover:border-[#F59E0B]/40 rounded-2xl p-5 flex flex-col justify-between transition-colors"
+            >
+              <div>
+                {/* 상단 배지 */}
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {item.fieldName && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30">
+                        {item.fieldName}
+                      </span>
+                    )}
+                    {item.targetName && (
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-white/8 text-[#CBD5E1]">
+                        {item.targetName}
+                      </span>
+                    )}
+                  </div>
+
+                  {item.dDay !== null ? (
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border tabular-nums ${
+                        item.isDeadlineSoon
+                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+                          : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                      }`}
+                    >
+                      <Clock size={11} />
+                      {item.dDay === 0 ? '오늘 마감' : `D-${item.dDay}`}
+                    </span>
+                  ) : item.isAlwaysOpen ? (
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                      상시·소진시
+                    </span>
+                  ) : null}
+                </div>
+
+                {/* 공고 제목 */}
+                <h2 className="text-base font-extrabold text-white leading-snug mb-2 break-keep">
+                  {item.title}
+                </h2>
+
+                {/* 요약 */}
+                {item.summaryText && (
+                  <p className="text-xs text-[#9CA3AF] leading-relaxed line-clamp-3 mb-3 break-keep">
+                    {item.summaryText}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-3 pt-3 border-t border-white/8">
+                <div className="space-y-1 text-[11px] text-[#8E95A2]">
+                  <p className="flex items-center gap-1.5 truncate">
+                    <Building2 size={12} className="text-[#F59E0B] shrink-0" />
+                    <span>
+                      주관: <strong className="text-[#CBD5E1]">{item.orgName}</strong>
+                      {item.execOrgName && item.execOrgName !== item.orgName
+                        ? ` (${item.execOrgName})`
+                        : ''}
+                    </span>
+                  </p>
+                  <p className="flex items-center gap-1.5 tabular-nums">
+                    <Calendar size={12} className="text-[#F59E0B] shrink-0" />
+                    <span>신청기간: {item.applyPeriod}</span>
+                  </p>
+                  {item.contact && (
+                    <p className="flex items-center gap-1.5 truncate">
+                      <Phone size={12} className="text-[#F59E0B] shrink-0" />
+                      <span className="truncate">문의: {item.contact}</span>
+                    </p>
+                  )}
+                </div>
+
+                {item.url && (
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2.5 px-3 rounded-xl bg-[#161820] hover:bg-[#F59E0B] text-[#F8FAFC] hover:text-[#0B0C10] border border-white/12 hover:border-[#F59E0B] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all"
+                  >
+                    기업마당 공고 원문 · 신청방법 보기
+                    <ExternalLink size={13} />
+                  </a>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* 하단 맞춤 연계 CTA */}
+      <div className="bg-[#13151C] border border-[#F59E0B]/30 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-xs font-bold text-[#F59E0B] flex items-center gap-1.5">
+            <Landmark size={14} />
+            정책자금·지원금 받기 전 내 자본 계획 먼저 확인하세요
+          </p>
+          <p className="text-xs sm:text-sm text-[#CBD5E1] break-keep">
+            대출 비율이 30%를 넘으면 원리금 상환 부담이 커집니다. 무료 계산기와 브랜드 계약 검증으로 실제 감당 가능한 투자금을 점검하세요.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <Link
+            href="/tools"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B0C10] border border-white/15 hover:border-[#F59E0B] text-xs font-bold text-white transition-colors"
+          >
+            <Calculator size={14} className="text-[#F59E0B]" />
+            실수익 계산기
+          </Link>
+          <Link
+            href="/session/new"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-xs font-extrabold text-[#0B0C10] transition-colors"
+          >
+            가맹계약 검증하기
+            <ArrowRight size={14} />
+          </Link>
+        </div>
+      </div>
+    </div>
+  )
+}

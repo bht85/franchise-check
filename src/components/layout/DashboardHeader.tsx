@@ -39,6 +39,7 @@ export default function DashboardHeader({
     ...(isLoggedIn ? [{ href: '/dashboard', label: '대시보드' }] : []),
     { href: '/compare', label: '브랜드 비교표' },
     { href: '/area', label: '상권 밀집도' },
+    { href: '/grants', label: '지원금 공고' },
     { href: '/tools', label: '무료 계산기' },
     { href: '/resources', label: '실사 자료실' },
     { href: '/pricing', label: '이용 안내' },
