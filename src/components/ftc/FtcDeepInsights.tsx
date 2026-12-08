@@ -13,9 +13,15 @@ import {
   Loader2,
   Repeat,
   Hammer,
+  Landmark,
 } from 'lucide-react'
 import { formatKRW } from '@/types'
-import type { FtcInteriorCost, FtcRegionStoreItem, FtcYearPoint } from '@/lib/ftc-api'
+import type {
+  FtcHqFinancial,
+  FtcInteriorCost,
+  FtcRegionStoreItem,
+  FtcYearPoint,
+} from '@/lib/ftc-api'
 
 interface DeepInsightProps {
   brandName: string
@@ -35,6 +41,7 @@ interface DeepInsightProps {
   history?: FtcYearPoint[]
   regionalStores?: FtcRegionStoreItem[]
   interiorCost?: FtcInteriorCost | null
+  hqFinancial?: FtcHqFinancial | null
   loadingRegional?: boolean
 }
 
@@ -72,6 +79,7 @@ export default function FtcDeepInsights({
   history = [],
   regionalStores = [],
   interiorCost = null,
+  hqFinancial = null,
   loadingRegional = false,
 }: DeepInsightProps) {
   const defaultPyeong =
@@ -432,6 +440,84 @@ export default function FtcDeepInsights({
               </span>
               <span className="text-sm font-extrabold text-white print:text-slate-900">
                 {interiorCost.totalCostRangeText}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 5. 가맹본부 재무 건전성 (자산·자본·부채·매출·영업이익) */}
+      {hqFinancial && (
+        <div className="bg-[#0B0C10] print:bg-slate-50 border border-white/10 print:border-slate-200 rounded-xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold text-[#F8FAFC] print:text-slate-900 flex items-center gap-1.5">
+              <Landmark size={14} className="text-[#F59E0B] print:text-amber-600" />
+              가맹본부 재무 건전성 ({hqFinancial.accountingYear}년 결산 공시)
+            </p>
+            <span
+              className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${
+                hqFinancial.healthGrade === 'danger'
+                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 print:bg-rose-50 print:text-rose-700'
+                  : hqFinancial.healthGrade === 'caution'
+                  ? 'bg-amber-500/15 text-amber-300 border-amber-500/35 print:bg-amber-50 print:text-amber-800'
+                  : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35 print:bg-emerald-50 print:text-emerald-700'
+              }`}
+            >
+              {hqFinancial.healthLabel}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
+            <div className="bg-[#161820] print:bg-white border border-white/8 print:border-slate-200 rounded-xl p-2.5">
+              <span className="block text-[10px] text-[#8E95A2] print:text-slate-500">본사 매출액</span>
+              <span className="text-xs sm:text-sm font-extrabold text-white print:text-slate-900">
+                {hqFinancial.salesText}
+              </span>
+            </div>
+            <div className="bg-[#161820] print:bg-white border border-white/8 print:border-slate-200 rounded-xl p-2.5">
+              <span className="block text-[10px] text-[#8E95A2] print:text-slate-500">
+                본사 영업이익
+                {hqFinancial.operatingMarginPct !== null
+                  ? ` (${hqFinancial.operatingMarginPct}%)`
+                  : ''}
+              </span>
+              <span
+                className={`text-xs sm:text-sm font-extrabold ${
+                  hqFinancial.isOperatingLoss
+                    ? 'text-rose-400 print:text-rose-700'
+                    : 'text-[#F59E0B] print:text-amber-700'
+                }`}
+              >
+                {hqFinancial.operatingProfitText}
+              </span>
+            </div>
+            <div className="bg-[#161820] print:bg-white border border-white/8 print:border-slate-200 rounded-xl p-2.5">
+              <span className="block text-[10px] text-[#8E95A2] print:text-slate-500">본사 자본 · 자산</span>
+              <span className="text-xs sm:text-sm font-bold text-white print:text-slate-900">
+                {hqFinancial.capitalText}
+              </span>
+              <span className="block text-[10px] text-[#717784] print:text-slate-500">
+                자산 {hqFinancial.assetsText}
+              </span>
+            </div>
+            <div className="bg-[#161820] print:bg-white border border-white/8 print:border-slate-200 rounded-xl p-2.5">
+              <span className="block text-[10px] text-[#8E95A2] print:text-slate-500">추정 부채비율</span>
+              <span
+                className={`text-xs sm:text-sm font-extrabold ${
+                  hqFinancial.isCapitalImpaired ||
+                  (hqFinancial.debtRatioPct !== null && hqFinancial.debtRatioPct >= 200)
+                    ? 'text-rose-400 print:text-rose-700'
+                    : 'text-emerald-400 print:text-emerald-700'
+                }`}
+              >
+                {hqFinancial.isCapitalImpaired
+                  ? '자본잠식'
+                  : hqFinancial.debtRatioPct !== null
+                  ? `${hqFinancial.debtRatioPct}%`
+                  : '-'}
+              </span>
+              <span className="block text-[10px] text-[#717784] print:text-slate-500">
+                부채 {hqFinancial.debtText}
               </span>
             </div>
           </div>

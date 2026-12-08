@@ -709,6 +709,41 @@ export class RiskEngine {
       })
     }
 
+    const fin = ftc.hqFinancial
+    if (fin) {
+      if (fin.isCapitalImpaired) {
+        flags.push({
+          session_id: input.sessionId,
+          flag_type: 'financial_risk',
+          severity: 'critical',
+          title: `가맹본부 자본잠식 위험 (${fin.accountingYear}년 결산 공시)`,
+          description: `공정위 공시 재무제표상 본사 자본(${fin.capitalText})이 0원 이하(자본잠식) 상태입니다. 가맹본부 경영 악화 시 물류 공급 중단 및 브랜드 존속 위험을 계약 전 반드시 확인하세요.`,
+          related_question_ids: [],
+          related_doc_fields: ['hq_financial'],
+        })
+      } else if (fin.isOperatingLoss) {
+        flags.push({
+          session_id: input.sessionId,
+          flag_type: 'financial_risk',
+          severity: fin.netIncomeAvgWon < 0 ? 'critical' : 'warning',
+          title: `가맹본부 영업적자 기록 (${fin.accountingYear}년 ${fin.operatingProfitText})`,
+          description: `가맹본부 최근 결산 영업이익이 적자(${fin.operatingProfitText})입니다. 가맹점 지원 여력과 본사 재무 안정성을 꼼꼼히 점검하세요.`,
+          related_question_ids: [],
+          related_doc_fields: ['hq_financial'],
+        })
+      } else if (fin.debtRatioPct !== null && fin.debtRatioPct >= 250) {
+        flags.push({
+          session_id: input.sessionId,
+          flag_type: 'financial_risk',
+          severity: fin.debtRatioPct >= 400 ? 'critical' : 'warning',
+          title: `가맹본부 부채비율 과다 (추정 ${fin.debtRatioPct}%)`,
+          description: `가맹본부의 공시 자본(${fin.capitalText}) 대비 부채(${fin.debtText}) 비중이 높습니다. 본사 재무 건전성을 확인하세요.`,
+          related_question_ids: [],
+          related_doc_fields: ['hq_financial'],
+        })
+      }
+    }
+
     const bench = ftc.industryBenchmark
     if (
       bench &&

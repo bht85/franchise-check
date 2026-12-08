@@ -207,6 +207,7 @@ export default function BrandCompareClient() {
                     directStoreCount: data.brand?.directStoreCount ?? b.directStoreCount,
                     regionalStores: data.brand?.regionalStores ?? b.regionalStores,
                     interiorCost: data.brand?.interiorCost ?? b.interiorCost,
+                    hqFinancial: data.brand?.hqFinancial ?? b.hqFinancial,
                   }
                 : b
             )
@@ -938,6 +939,67 @@ export default function BrandCompareClient() {
                             </div>
                           ) : (
                             <span className="text-xs text-[#717784]">지역 상세 미등록</span>
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
+
+                  {/* 10-2. 가맹본부 재무 건전성 */}
+                  <tr>
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/10">
+                      본사 재무 건전성
+                    </td>
+                    {brands.map((b, i) => {
+                      const fin = b.hqFinancial
+                      return (
+                        <td key={i} className="p-3.5 sm:p-4 border-r border-white/6 last:border-r-0">
+                          {fin ? (
+                            <>
+                              <span
+                                className={`inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full border mb-1 ${
+                                  fin.healthGrade === 'danger'
+                                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+                                    : fin.healthGrade === 'caution'
+                                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                                    : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                                }`}
+                              >
+                                {fin.healthLabel}
+                              </span>
+                              <div className="space-y-0.5 text-[11px] text-[#9CA3AF]">
+                                <div>
+                                  매출 <strong className="text-white">{fin.salesText}</strong>
+                                </div>
+                                <div>
+                                  영업이익{' '}
+                                  <strong
+                                    className={fin.isOperatingLoss ? 'text-rose-400' : 'text-[#F59E0B]'}
+                                  >
+                                    {fin.operatingProfitText}
+                                  </strong>
+                                </div>
+                                <div>
+                                  부채비율{' '}
+                                  <strong
+                                    className={
+                                      fin.isCapitalImpaired ||
+                                      (fin.debtRatioPct !== null && fin.debtRatioPct >= 200)
+                                        ? 'text-rose-300'
+                                        : 'text-emerald-300'
+                                    }
+                                  >
+                                    {fin.isCapitalImpaired
+                                      ? '자본잠식'
+                                      : fin.debtRatioPct !== null
+                                      ? `${fin.debtRatioPct}%`
+                                      : '-'}
+                                  </strong>
+                                </div>
+                              </div>
+                            </>
+                          ) : (
+                            <span className="text-xs text-[#717784]">재무 미공시</span>
                           )}
                         </td>
                       )

@@ -151,6 +151,7 @@ export default function PublicBrandLookup() {
                     directStoreCount: data.brand?.directStoreCount ?? prev.directStoreCount,
                     regionalStores: data.brand?.regionalStores ?? [],
                     interiorCost: data.brand?.interiorCost ?? null,
+                    hqFinancial: data.brand?.hqFinancial ?? null,
                   }
                 : prev
             )
@@ -523,6 +524,7 @@ export default function PublicBrandLookup() {
             history={selected.history}
             regionalStores={selected.regionalStores}
             interiorCost={selected.interiorCost}
+            hqFinancial={selected.hqFinancial}
             loadingRegional={loadingDetail}
           />
 

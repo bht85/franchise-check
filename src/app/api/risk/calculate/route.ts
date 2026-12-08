@@ -234,6 +234,7 @@ export async function POST(req: NextRequest) {
             history: ftcSummary.history,
             regionalStores: ftcSummary.regionalStores,
             interiorCost: ftcSummary.interiorCost ?? null,
+            hqFinancial: ftcSummary.hqFinancial ?? null,
             industryBenchmark: ftcSummary.industryBenchmark ?? null,
           }
         : null,

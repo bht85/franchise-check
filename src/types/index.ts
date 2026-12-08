@@ -369,6 +369,27 @@ export interface ReportData {
       unitAreaCostAvgWon: number
       totalCostAvgWon: number
     } | null
+    hqFinancial?: {
+      accountingYear: string
+      assetsText: string
+      capitalText: string
+      debtText: string
+      salesText: string
+      operatingProfitText: string
+      netIncomeText: string
+      assetsAvgWon: number
+      capitalAvgWon: number
+      debtAvgWon: number
+      salesAvgWon: number
+      operatingProfitAvgWon: number
+      netIncomeAvgWon: number
+      debtRatioPct: number | null
+      operatingMarginPct: number | null
+      isCapitalImpaired: boolean
+      isOperatingLoss: boolean
+      healthGrade: 'healthy' | 'caution' | 'danger'
+      healthLabel: string
+    } | null
     industryBenchmark?: {
       categoryName: string
       brandCount: number

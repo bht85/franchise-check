@@ -42,9 +42,32 @@ export interface FtcInteriorCost {
   totalCostAvgWon: number
 }
 
+export interface FtcHqFinancial {
+  accountingYear: string
+  assetsText: string
+  capitalText: string
+  debtText: string
+  salesText: string
+  operatingProfitText: string
+  netIncomeText: string
+  assetsAvgWon: number
+  capitalAvgWon: number
+  debtAvgWon: number
+  salesAvgWon: number
+  operatingProfitAvgWon: number
+  netIncomeAvgWon: number
+  debtRatioPct: number | null
+  operatingMarginPct: number | null
+  isCapitalImpaired: boolean
+  isOperatingLoss: boolean
+  healthGrade: 'healthy' | 'caution' | 'danger'
+  healthLabel: string
+}
+
 export interface FtcBrandSummary {
   year: string
   brandMnno?: string
+  hqMnno?: string
   brandName: string
   hqName: string
   hqRepName?: string
@@ -75,6 +98,7 @@ export interface FtcBrandSummary {
   history?: FtcYearPoint[]
   regionalStores?: FtcRegionStoreItem[]
   interiorCost?: FtcInteriorCost | null
+  hqFinancial?: FtcHqFinancial | null
   industryBenchmark?: FtcIndustryBenchmark | null
 }
 
@@ -126,7 +150,7 @@ interface FtcCatalogBundle {
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const FTC_TARGET_YEAR = '2025'
 const STORAGE_BUCKET = 'documents'
-const STORAGE_CACHE_PATH = '_system/ftc_catalog_2025_v5.json'
+const STORAGE_CACHE_PATH = '_system/ftc_catalog_2025_v6.json'
 
 // 한국 소비자들이 자주 검색하는 프랜차이즈 약칭·오타 → 공정위 공식 등록명 매핑
 const KOREAN_BRAND_ALIASES: Record<string, string[]> = {
@@ -214,6 +238,11 @@ interface InteriorCacheEntry {
   expiresAt: number
 }
 
+interface HqFinancialCacheEntry {
+  hqFinancial: FtcHqFinancial | null
+  expiresAt: number
+}
+
 const REGIONAL_CACHE_MAX_SIZE = 500
 
 const globalForFtc = globalThis as typeof globalThis & {
@@ -225,6 +254,7 @@ const globalForFtc = globalThis as typeof globalThis & {
   __ftcBundleInFlight?: Promise<{ bundle: FtcCatalogBundle; indexed: IndexedFtcRecord[] }>
   __ftcRegionalCache?: Map<string, RegionalCacheEntry>
   __ftcInteriorCache?: Map<string, InteriorCacheEntry>
+  __ftcHqFinancialCache?: Map<string, HqFinancialCacheEntry>
 }
 
 function decodeHtmlEntities(value: string): string {
@@ -561,6 +591,7 @@ async function fetchFreshFtcBundle(): Promise<FtcCatalogBundle> {
     records.push({
       year: pt2025.year,
       brandMnno: rls?.brandMnno?.trim() || undefined,
+      hqMnno: rls?.jnghdqrtrsMnno?.trim() || undefined,
       brandName,
       hqName,
       hqRepName: rls?.jnghdqrtrsRprsvNm ? decodeHtmlEntities(rls.jnghdqrtrsRprsvNm) : undefined,
@@ -960,6 +991,169 @@ export async function fetchFtcInteriorCost(brandMnno?: string): Promise<FtcInter
   }
 }
 
+function formatSignedLargeWon(won: number): string {
+  const sign = won < 0 ? '-' : ''
+  const abs = Math.abs(won)
+  if (abs >= 100_000_000) {
+    const eok = abs / 100_000_000
+    const formatted = eok >= 10 ? Math.round(eok).toLocaleString() : eok.toFixed(1).replace(/\.0$/, '')
+    return `${sign}${formatted}억`
+  }
+  const man = Math.round(abs / 10_000)
+  return `${sign}${man.toLocaleString()}만`
+}
+
+function parseSignedThousandWonRange(raw?: string | number | null): {
+  avgWon: number
+  text: string
+} | null {
+  if (raw == null) return null
+  const str = String(raw).trim()
+  if (!str) return null
+  const parts = str
+    .split('~')
+    .map((p) => Number(p.replace(/[^0-9.-]/g, '')))
+    .filter((n) => Number.isFinite(n))
+  if (parts.length === 0) return null
+  const minWon = Math.round(parts[0] * 1000)
+  const maxWon = Math.round((parts.length >= 2 ? parts[1] : parts[0]) * 1000)
+  const avgWon = Math.round((minWon + maxWon) / 2)
+  const minTxt = formatSignedLargeWon(minWon)
+  const maxTxt = formatSignedLargeWon(maxWon)
+  const text = minTxt === maxTxt ? `${minTxt}원` : `${minTxt}~${maxTxt}원`
+  return { avgWon, text }
+}
+
+/**
+ * 공정위 가맹본부 재무정보 API(FftcjnghdqrtrsFnnrInfo3_Service/getjnghdqrtrsFnlttinfo2)에서
+ * 본사 자산·자본·부채·매출·영업이익·당기순이익 및 부채비율·자본잠식·영업손실 건전성 조회
+ */
+export async function fetchFtcHqFinancial(hqMnno?: string): Promise<FtcHqFinancial | null> {
+  if (!hqMnno) return null
+  const now = Date.now()
+  if (!globalForFtc.__ftcHqFinancialCache) {
+    globalForFtc.__ftcHqFinancialCache = new Map()
+  }
+  const cache = globalForFtc.__ftcHqFinancialCache
+  const cached = cache.get(hqMnno)
+  if (cached !== undefined) {
+    if (cached.expiresAt > now) return cached.hqFinancial
+    cache.delete(hqMnno)
+  }
+
+  const encodedKey = getEncodedServiceKey()
+  if (!encodedKey) return null
+
+  try {
+    const url = `https://apis.data.go.kr/1130000/FftcjnghdqrtrsFnnrInfo3_Service/getjnghdqrtrsFnlttinfo2?serviceKey=${encodedKey}&pageNo=1&numOfRows=5&resultType=json&jngBizCrtraYr=${FTC_TARGET_YEAR}&jnghdqrtrsMnno=${encodeURIComponent(hqMnno)}`
+    const res = await fetch(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!res.ok) return null
+    const json = (await res.json()) as {
+      resultCode?: string
+      items?: Array<{
+        acntgYr?: string
+        assetsAmtScopeVal?: string
+        caplAmtScopeVal?: string
+        debtAmtScopeVal?: string
+        slsAmtScopeVal?: string
+        bsnProfitAmtScopeVal?: string
+        thstrmNtpfAmtScopeVal?: string
+        fnlttWrtYn?: string
+      }>
+    }
+    if (json.resultCode !== '00' || !Array.isArray(json.items) || json.items.length === 0) {
+      return null
+    }
+
+    const row = json.items[0]
+    if (row.fnlttWrtYn === 'N') {
+      cache.set(hqMnno, { hqFinancial: null, expiresAt: now + CACHE_TTL_MS })
+      return null
+    }
+
+    const assets = parseSignedThousandWonRange(row.assetsAmtScopeVal)
+    const capital = parseSignedThousandWonRange(row.caplAmtScopeVal)
+    const debt = parseSignedThousandWonRange(row.debtAmtScopeVal)
+    const sales = parseSignedThousandWonRange(row.slsAmtScopeVal)
+    const opProfit = parseSignedThousandWonRange(row.bsnProfitAmtScopeVal)
+    const netInc = parseSignedThousandWonRange(row.thstrmNtpfAmtScopeVal)
+
+    if (!assets && !sales && !capital) {
+      cache.set(hqMnno, { hqFinancial: null, expiresAt: now + CACHE_TTL_MS })
+      return null
+    }
+
+    const assetsAvgWon = assets?.avgWon ?? 0
+    const capitalAvgWon = capital?.avgWon ?? 0
+    const debtAvgWon = debt?.avgWon ?? 0
+    const salesAvgWon = sales?.avgWon ?? 0
+    const operatingProfitAvgWon = opProfit?.avgWon ?? 0
+    const netIncomeAvgWon = netInc?.avgWon ?? 0
+
+    const isCapitalImpaired = capital !== null && capitalAvgWon <= 0
+    const isOperatingLoss = opProfit !== null && operatingProfitAvgWon < 0
+    const debtRatioPct =
+      capital && capitalAvgWon > 0 && debt
+        ? Math.round((debtAvgWon / capitalAvgWon) * 100)
+        : null
+    const operatingMarginPct =
+      sales && salesAvgWon > 0 && opProfit
+        ? Math.round((operatingProfitAvgWon / salesAvgWon) * 1000) / 10
+        : null
+
+    let healthGrade: 'healthy' | 'caution' | 'danger' = 'healthy'
+    let healthLabel = '재무 안정'
+
+    if (isCapitalImpaired) {
+      healthGrade = 'danger'
+      healthLabel = '자본잠식 위험'
+    } else if (
+      (isOperatingLoss && netIncomeAvgWon < 0) ||
+      (debtRatioPct !== null && debtRatioPct >= 300)
+    ) {
+      healthGrade = 'danger'
+      healthLabel = isOperatingLoss ? '적자·재무 위험' : `고부채 위험 (${debtRatioPct}%)`
+    } else if (isOperatingLoss || (debtRatioPct !== null && debtRatioPct >= 200)) {
+      healthGrade = 'caution'
+      healthLabel = isOperatingLoss ? '영업손실 주의' : `부채비율 주의 (${debtRatioPct}%)`
+    }
+
+    const hqFinancial: FtcHqFinancial = {
+      accountingYear: String(row.acntgYr ?? '2024'),
+      assetsText: assets?.text ?? '미공시',
+      capitalText: capital?.text ?? '미공시',
+      debtText: debt?.text ?? '미공시',
+      salesText: sales?.text ?? '미공시',
+      operatingProfitText: opProfit?.text ?? '미공시',
+      netIncomeText: netInc?.text ?? '미공시',
+      assetsAvgWon,
+      capitalAvgWon,
+      debtAvgWon,
+      salesAvgWon,
+      operatingProfitAvgWon,
+      netIncomeAvgWon,
+      debtRatioPct,
+      operatingMarginPct,
+      isCapitalImpaired,
+      isOperatingLoss,
+      healthGrade,
+      healthLabel,
+    }
+
+    if (cache.size >= REGIONAL_CACHE_MAX_SIZE) {
+      const oldestKey = cache.keys().next().value
+      if (oldestKey) cache.delete(oldestKey)
+    }
+    cache.set(hqMnno, { hqFinancial, expiresAt: now + CACHE_TTL_MS })
+    return hqFinancial
+  } catch {
+    return null
+  }
+}
+
 export async function findFtcBrandRecord(
   brandName: string,
   hqName?: string | null
@@ -1002,15 +1196,17 @@ export async function findFtcBrandRecord(
 
   if (!matched) return null
 
-  const [{ directStoreCount, regionalStores }, interiorCost] = await Promise.all([
+  const [{ directStoreCount, regionalStores }, interiorCost, hqFinancial] = await Promise.all([
     fetchFtcRegionalStores(matched.brandMnno),
     fetchFtcInteriorCost(matched.brandMnno),
+    fetchFtcHqFinancial(matched.hqMnno),
   ])
   return {
     ...matched,
     directStoreCount,
     regionalStores,
     interiorCost,
+    hqFinancial,
   }
 }
 
@@ -1069,15 +1265,18 @@ export async function compareFtcBrands(
       const enrichedPeers = await Promise.all(
         peerCandidates.map(async (peer) => {
           const withBench = attachBenchmark(peer, benchmarks)
-          const [{ directStoreCount, regionalStores }, interiorCost] = await Promise.all([
-            fetchFtcRegionalStores(peer.brandMnno),
-            fetchFtcInteriorCost(peer.brandMnno),
-          ])
+          const [{ directStoreCount, regionalStores }, interiorCost, hqFinancial] =
+            await Promise.all([
+              fetchFtcRegionalStores(peer.brandMnno),
+              fetchFtcInteriorCost(peer.brandMnno),
+              fetchFtcHqFinancial(peer.hqMnno),
+            ])
           return {
             ...withBench,
             directStoreCount,
             regionalStores,
             interiorCost,
+            hqFinancial,
           }
         })
       )
