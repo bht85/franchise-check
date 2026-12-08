@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: '우리 동네 상권 경쟁밀도 · 영업 점포 수 무료 조회 | 가맹검증',
   description:
     '소상공인시장진흥공단 공식 상가(상권)정보 API로 창업 희망 행정동의 카페·치킨·분식·한식 실제 영업 점포 수와 구 평균 대비 과밀도를 로그인 없이 확인하세요.',
+  alternates: { canonical: '/area' },
   openGraph: {
     title: '우리 동네 상권 경쟁밀도 체커 | 가맹검증',
     description:
@@ -18,8 +19,22 @@ export const metadata: Metadata = {
 export default async function AreaCheckerPage() {
   const personalization = await getServerPersonalization()
 
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: '가맹검증 우리 동네 상권 경쟁밀도 체커',
+    url: 'https://www.fc-check.shop/area',
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW' },
+  }
+
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <DashboardHeader initialLoggedIn={personalization.isLoggedIn} />
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">

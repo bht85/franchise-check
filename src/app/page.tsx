@@ -60,9 +60,69 @@ const PRINCIPLES = {
   ],
 } as const
 
+const POPULAR_SEO_BRANDS = [
+  '메가엠지씨커피(MEGA MGC COFFEE)',
+  '컴포즈커피(COMPOSE COFFEE)',
+  '빽다방',
+  '더벤티',
+  '교촌치킨',
+  '비에이치씨(BHC)',
+  '비비큐(BBQ)',
+  '동대문엽기떡볶이',
+  '맘스터치',
+  '요아정',
+  '이디야커피',
+  '파리바게뜨',
+] as const
+
+const HOME_FAQ_ITEMS = [
+  {
+    q: '프랜차이즈 정보공개서란 무엇이고 어디서 확인하나요?',
+    a: '정보공개서는 공정거래위원회에 등록되는 공식 문서로 가맹점 수, 폐점률, 평균 매출, 초기 창업비용, 본사 재무와 법 위반 이력이 담겨 있습니다. 가맹검증에서 브랜드명을 검색하면 공식 수치를 바로 확인할 수 있습니다.',
+  },
+  {
+    q: '예상매출액 산정서는 꼭 문서로 받아야 하나요?',
+    a: '가맹점 100개 이상 등 중대형 가맹본부는 가맹계약 체결 14일 전까지 점포 예정지 기준 예상매출액 산정서를 서면으로 제공할 법적 의무가 있습니다. 구두 설명만 듣고 서명하는 것은 위험합니다.',
+  },
+  {
+    q: '로그인 없이 무료로 볼 수 있는 범위는 어디까지인가요?',
+    a: '브랜드 한눈에 비교표, 브랜드별 정보공개서 상세, 우리 동네 상권 밀집도, 소상공인 지원금 공고, 실수익·창업비 계산기는 로그인 없이 무제한 무료입니다. 개인 맞춤형 59항목 계약 검증은 기본 3개 브랜드까지 무료로 제공됩니다.',
+  },
+] as const
+
 export default function LandingPage() {
+  const homeJsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: '가맹검증',
+      url: 'https://www.fc-check.shop',
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: 'https://www.fc-check.shop/compare?brands={search_term_string}',
+        'query-input': 'required name=search_term_string',
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: HOME_FAQ_ITEMS.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.a,
+        },
+      })),
+    },
+  ]
+
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd) }}
+      />
       {/* 고정 헤더 + 모바일 빠른 메뉴 */}
       <header className="sticky top-0 z-40 bg-[#0B0C10]/90 backdrop-blur-md border-b border-white/10">
         <div className="max-w-6xl h-16 mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
@@ -458,6 +518,35 @@ export default function LandingPage() {
               </Link>
             </div>
           </Reveal>
+          {/* 인기 프랜차이즈 정보공개서 바로보기 + 자주 묻는 질문 (검색엔진 크롤링 & 사용자 안내) */}
+          <div className="mt-14 pt-10 border-t border-white/10 space-y-8">
+            <div>
+              <p className="text-xs font-bold text-[#F59E0B] mb-2">인기 프랜차이즈 정보공개서</p>
+              <div className="flex flex-wrap gap-2">
+                {POPULAR_SEO_BRANDS.map((name) => (
+                  <Link
+                    key={name}
+                    href={`/brand/${encodeURIComponent(name)}`}
+                    className="px-3 py-1.5 rounded-lg bg-[#13151C] hover:bg-white/8 border border-white/10 hover:border-[#F59E0B]/40 text-xs text-[#CBD5E1] hover:text-white transition-colors"
+                  >
+                    {name.replace(/\(.*\)/, '').trim()} 창업비용·매출
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {HOME_FAQ_ITEMS.map((faq) => (
+                <div
+                  key={faq.q}
+                  className="rounded-2xl bg-[#13151C] border border-white/10 p-5"
+                >
+                  <h3 className="text-sm font-bold text-white mb-2 break-keep">{faq.q}</h3>
+                  <p className="text-xs text-[#9CA3AF] leading-relaxed break-keep">{faq.a}</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 

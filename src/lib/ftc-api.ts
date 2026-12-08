@@ -1382,3 +1382,52 @@ export async function compareFtcBrands(
 
   return resolved.slice(0, 4)
 }
+
+/**
+ * SEO 사이트맵 및 인기 브랜드 내부 링크용 상위 프랜차이즈 목록 반환
+ */
+export async function getTopFtcBrandsForSeo(limit = 1000): Promise<FtcBrandSummary[]> {
+  const {
+    bundle: { records, benchmarks },
+  } = await getFtcBundleWithIndex()
+  if (records.length === 0) return []
+
+  const sorted = [...records]
+    .filter((r) => r.brandName && r.storeCount > 0)
+    .sort((a, b) => b.storeCount - a.storeCount)
+
+  const seen = new Set<string>()
+  const picked: FtcBrandSummary[] = []
+  for (const r of sorted) {
+    const key = normalizeText(r.brandName)
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    picked.push(attachBenchmark(r, benchmarks))
+    if (picked.length >= limit) break
+  }
+  return picked
+}
+
+/**
+ * 동일 업종(중/대분류) 내 대표 경쟁 브랜드 목록 반환 (내부 링크용)
+ */
+export async function getFtcPeerBrands(
+  brand: FtcBrandSummary,
+  limit = 6
+): Promise<FtcBrandSummary[]> {
+  const {
+    bundle: { records, benchmarks },
+  } = await getFtcBundleWithIndex()
+  const targetCat = brand.categoryMedium || brand.categoryLarge
+  if (!targetCat || records.length === 0) return []
+
+  const selfKey = normalizeText(brand.brandName)
+  return records
+    .filter((r) => {
+      const cat = r.categoryMedium || r.categoryLarge
+      return cat === targetCat && normalizeText(r.brandName) !== selfKey && r.storeCount >= 5
+    })
+    .sort((a, b) => b.storeCount - a.storeCount)
+    .slice(0, limit)
+    .map((r) => attachBenchmark(r, benchmarks))
+}

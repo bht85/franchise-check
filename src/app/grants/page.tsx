@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: '소상공인·예비창업자 지원금 · 정책자금 공고 실시간 조회 | 가맹검증',
   description:
     '중소벤처기업부 기업마당 실시간 공고 API로 지역별 소상공인 정책자금, 창업 지원사업, 경영·시설 자금 공고를 로그인 없이 한눈에 확인하세요.',
+  alternates: { canonical: '/grants' },
   openGraph: {
     title: '소상공인 지원금 · 정책자금 실시간 공고 | 가맹검증',
     description:
@@ -18,8 +19,22 @@ export const metadata: Metadata = {
 export default async function GrantsPage() {
   const personalization = await getServerPersonalization()
 
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: '가맹검증 소상공인·예비창업자 지원금 공고 조회',
+    url: 'https://www.fc-check.shop/grants',
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW' },
+  }
+
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <DashboardHeader initialLoggedIn={personalization.isLoggedIn} />
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">

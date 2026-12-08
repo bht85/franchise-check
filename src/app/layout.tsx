@@ -18,15 +18,43 @@ const plusJakarta = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://www.fc-check.shop'),
-  title: '가맹검증 | 프랜차이즈 계약 전 실사 플랫폼',
+  alternates: {
+    canonical: './',
+  },
+  title: '가맹검증 | 프랜차이즈 계약 전 실사·정보공개서 비교 플랫폼',
   description:
-    '계약서에 사인하기 전에, 본사가 말한 것부터 하나씩 확인하세요. 정보공개서와 계약서 수치를 비교하고 미확인 항목을 정리합니다.',
+    '계약서에 사인하기 전에 본사 설명과 공정거래위원회 정보공개서 수치를 나란히 비교하세요. 프랜차이즈 창업비용·월평균 매출·폐점률·상권 밀집도·소상공인 지원금을 무료로 조회합니다.',
+  keywords: [
+    '가맹검증',
+    '프랜차이즈 정보공개서',
+    '프랜차이즈 창업비용',
+    '가맹점 평균매출',
+    '프랜차이즈 폐점률',
+    '가맹계약서 체크리스트',
+    '상권 밀집도 조회',
+    '소상공인 지원금 공고',
+  ],
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+    },
+  },
   openGraph: {
-    title: '가맹검증 | 프랜차이즈 계약 전 실사 플랫폼',
-    description: '본사 설명과 실제 서류의 차이를 계약 전에 확인하세요.',
+    title: '가맹검증 | 프랜차이즈 계약 전 실사·정보공개서 비교 플랫폼',
+    description: '본사 설명과 공정위 정보공개서 실제 수치를 계약 전에 비교하고 미확인 위험을 점검하세요.',
     locale: 'ko_KR',
     type: 'website',
+    siteName: '가맹검증',
     images: [{ url: '/images/hero-dossier.jpg', width: 1200, height: 900, alt: '가맹검증 계약 실사 자료' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: '가맹검증 | 프랜차이즈 계약 전 실사·정보공개서 비교 플랫폼',
+    description: '공정위 정보공개서 매출·창업비·폐점률·본사재무 비교 및 상권·지원금 무료 조회',
+    images: ['/images/hero-dossier.jpg'],
   },
   verification: {
     google: 'C51LGvVzwpBT-B9NMyUjylNX8iTqR7SaM9x_sGJi6DM',
