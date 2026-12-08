@@ -738,7 +738,10 @@ export default function BrandCompareClient({
           {/* 메인 한눈에 비교 분석 표 (모바일 좌측 항목열 고정 + 가로 스크롤) */}
           <div className="bg-[#13151C] border border-white/10 rounded-2xl overflow-hidden shadow-2xl">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[640px]">
+              <table
+                className="w-full table-fixed text-left border-collapse"
+                style={{ minWidth: `${168 + Math.max(brands.length, 1) * 195}px` }}
+              >
                 <thead>
                   <tr className="border-b border-white/12 bg-[#161923]">
                     <th className="sticky left-0 z-20 bg-[#161923] w-36 sm:w-44 p-3.5 sm:p-4 text-xs font-bold text-[#9CA3AF] border-r border-white/10">
@@ -750,45 +753,50 @@ export default function BrandCompareClient({
                     {brands.map((b, idx) => (
                       <th
                         key={`${b.brandName}-${idx}`}
-                        className="p-3.5 sm:p-4 align-top min-w-[175px] border-r border-white/6 last:border-r-0"
+                        className="p-3.5 sm:p-4 align-top border-r border-white/6 last:border-r-0"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-white/8 text-[#CBD5E1] mb-1">
-                              {b.categoryMedium || b.categoryLarge || '프랜차이즈'}
-                            </span>
-                            <p className="text-sm sm:text-base font-extrabold text-white break-keep leading-snug">
-                              {b.brandName}
-                            </p>
-                            <p className="text-[11px] text-[#717784] truncate mt-0.5">
-                              {b.hqName}
-                            </p>
+                        <div className="flex flex-col justify-between min-h-[118px]">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-white/8 text-[#CBD5E1] mb-1">
+                                {b.categoryMedium || b.categoryLarge || '프랜차이즈'}
+                              </span>
+                              <p
+                                className="text-sm sm:text-base font-extrabold text-white break-keep leading-snug line-clamp-2"
+                                title={b.brandName}
+                              >
+                                {b.brandName}
+                              </p>
+                              <p className="text-[11px] text-[#717784] truncate mt-0.5">
+                                {b.hqName}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveBrand(idx)}
+                              className="text-[#6B7280] hover:text-rose-400 p-1 cursor-pointer shrink-0"
+                              title="비교에서 제외"
+                            >
+                              <X size={14} />
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveBrand(idx)}
-                            className="text-[#6B7280] hover:text-rose-400 p-1 cursor-pointer shrink-0"
-                            title="비교에서 제외"
-                          >
-                            <X size={14} />
-                          </button>
-                        </div>
 
-                        <div className="grid grid-cols-2 gap-1.5 mt-3">
-                          <Link
-                            href={`/tools?brand=${encodeURIComponent(b.brandName)}`}
-                            className="py-1.5 px-2 rounded-lg bg-[#0B0C10] hover:bg-white/10 border border-white/12 text-[11px] font-semibold text-white flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
-                          >
-                            <Calculator size={11} className="text-[#F59E0B] shrink-0" />
-                            실수익
-                          </Link>
-                          <Link
-                            href={`/session/new?brand=${encodeURIComponent(b.brandName)}&hq=${encodeURIComponent(b.hqName)}`}
-                            className="py-1.5 px-2 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] text-[11px] font-extrabold flex items-center justify-center gap-0.5 transition-colors whitespace-nowrap"
-                          >
-                            계약검증
-                            <ArrowRight size={11} className="shrink-0" />
-                          </Link>
+                          <div className="grid grid-cols-2 gap-1.5 mt-3">
+                            <Link
+                              href={`/tools?brand=${encodeURIComponent(b.brandName)}`}
+                              className="py-1.5 px-2 rounded-lg bg-[#0B0C10] hover:bg-white/10 border border-white/12 text-[11px] font-semibold text-white flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
+                            >
+                              <Calculator size={11} className="text-[#F59E0B] shrink-0" />
+                              실수익
+                            </Link>
+                            <Link
+                              href={`/session/new?brand=${encodeURIComponent(b.brandName)}&hq=${encodeURIComponent(b.hqName)}`}
+                              className="py-1.5 px-2 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] text-[11px] font-extrabold flex items-center justify-center gap-0.5 transition-colors whitespace-nowrap"
+                            >
+                              계약검증
+                              <ArrowRight size={11} className="shrink-0" />
+                            </Link>
+                          </div>
                         </div>
                       </th>
                     ))}
