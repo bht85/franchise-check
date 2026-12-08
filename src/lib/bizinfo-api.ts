@@ -137,6 +137,94 @@ function parseDeadline(rawPeriod?: string): {
   }
 }
 
+const EXCLUDE_PATTERNS = [
+  '어촌정착',
+  '귀어',
+  '귀농',
+  '농업',
+  '농림',
+  '어업',
+  '임업',
+  '수산',
+  '축산',
+  '양식',
+  '해상풍력',
+  '무탄소',
+  '태양광',
+  '산업재해예방',
+  '스마트공장',
+  '소공인',
+  '제조업',
+  '공장',
+  'r&d',
+  '기술개발',
+  '딥테크',
+  '바이오',
+  '반도체',
+  '이차전지',
+  '우주',
+  '항공',
+  '문화산업',
+  '웹툰',
+  '게임',
+  '음반',
+  '출판',
+  '수출바우처',
+  '해외진출',
+  '무역',
+  '방위산업',
+  '조달',
+]
+
+const SMALL_BIZ_POSITIVE = [
+  '소상공인',
+  '자영업',
+  '프랜차이즈',
+  '가맹',
+  '점포',
+  '외식',
+  '음식점',
+  '식품위생',
+  '식품진흥',
+  '카페',
+  '상권',
+  '골목',
+  '착한가격',
+  '간판',
+  '임대료',
+  '소규모',
+  '청년창업',
+  '예비창업',
+  '생애 첫 창업',
+  '생애 최초',
+  '창업자금',
+]
+
+const SPECIFIC_REGION_NAMES = Object.keys(REGION_KEYWORDS)
+
+function isExcludedNonRetail(raw: {
+  title: string
+  targetName: string
+  summaryText: string
+  hashtags: string[]
+}): boolean {
+  const hay = `${raw.title} ${raw.targetName} ${raw.summaryText} ${raw.hashtags.join(' ')}`.toLowerCase()
+  return EXCLUDE_PATTERNS.some((kw) => hay.includes(kw))
+}
+
+function isSmallBizOrFranchiseRelevant(raw: {
+  title: string
+  fieldName: string
+  targetName: string
+  summaryText: string
+  hashtags: string[]
+}): boolean {
+  if (isExcludedNonRetail(raw)) return false
+  if (raw.targetName.includes('소상공인')) return true
+  const hay = `${raw.title} ${raw.targetName} ${raw.summaryText} ${raw.hashtags.join(' ')}`.toLowerCase()
+  return SMALL_BIZ_POSITIVE.some((kw) => hay.includes(kw))
+}
+
 function computeFounderRelevance(raw: {
   title: string
   fieldName: string
@@ -145,15 +233,19 @@ function computeFounderRelevance(raw: {
   hashtags: string[]
 }): number {
   const text = `${raw.title} ${raw.targetName} ${raw.hashtags.join(' ')} ${raw.summaryText}`.toLowerCase()
-  let score = 0
+  if (isExcludedNonRetail(raw)) return -100
 
+  let score = 0
+  if (text.includes('프랜차이즈') || text.includes('가맹')) score += 60
   if (raw.targetName.includes('소상공인') || text.includes('소상공인')) score += 40
-  if (text.includes('자영업') || text.includes('외식') || text.includes('프랜차이즈')) score += 25
-  if (text.includes('예비창업') || text.includes('초기창업') || text.includes('청년창업')) score += 22
-  if (text.includes('정책자금') || text.includes('융자') || text.includes('이차보전') || text.includes('보증')) score += 20
-  if (text.includes('점포') || text.includes('간판') || text.includes('인테리어') || text.includes('설비')) score += 18
-  if (raw.fieldName === '금융' || raw.fieldName === '창업') score += 12
-  if (raw.fieldName === '경영' || raw.fieldName === '내수') score += 8
+  if (text.includes('자영업') || text.includes('외식') || text.includes('음식점') || text.includes('식품진흥')) score += 28
+  if (text.includes('예비창업') || text.includes('초기창업') || text.includes('청년창업') || text.includes('생애 첫')) score += 24
+  if (text.includes('정책자금') || text.includes('특례보증') || text.includes('융자') || text.includes('이차보전')) score += 20
+  if (text.includes('점포') || text.includes('임대료') || text.includes('간판') || text.includes('인테리어') || text.includes('키오스크')) score += 20
+  if (raw.fieldName === '금융' || raw.fieldName === '창업') score += 10
+  if (raw.fieldName === '경영' || raw.fieldName === '내수') score += 6
+  // 폐업·재기 지원은 예비·초기 창업자 기본 추천에서 후순위 배치
+  if (text.includes('폐업') || text.includes('재기지원')) score -= 35
   return score
 }
 
@@ -292,31 +384,42 @@ export async function searchBizinfoGrants(params: {
     // 이미 마감된 공고 제외
     if (item.isClosed) return false
 
+    const smallBizFit = isSmallBizOrFranchiseRelevant(item)
+
     if (category === 'founder') {
-      if (item.relevanceScore < 20) return false
+      if (!smallBizFit || item.relevanceScore < 25) return false
     } else if (category === 'finance') {
       const fin =
         item.fieldName === '금융' ||
         item.title.includes('자금') ||
         item.title.includes('융자') ||
         item.title.includes('보증')
-      if (!fin) return false
+      if (!fin || !smallBizFit) return false
     } else if (category === 'startup') {
       const st = item.fieldName === '창업' || item.title.includes('창업')
-      if (!st) return false
+      if (!st || !smallBizFit) return false
     } else if (category === 'management') {
       const mgmt = item.fieldName === '경영' || item.fieldName === '내수'
-      if (!mgmt) return false
+      if (!mgmt || !smallBizFit) return false
     }
 
     if (regionTerms) {
-      const tagStr = `${item.orgName} ${item.title} ${item.hashtags.join(' ')}`
+      const orgAndTitle = `${item.orgName} ${item.title}`
       const isNationwide =
         item.orgName.includes('중소벤처기업부') ||
         item.orgName.includes('기획재정부') ||
-        item.orgName.includes('소상공인시장진흥공단')
-      const matchesRegion = regionTerms.some((t) => tagStr.includes(t))
-      if (!matchesRegion && !isNationwide) return false
+        item.orgName.includes('소상공인시장진흥공단') ||
+        item.orgName.includes('신용보증') ||
+        item.orgName.includes('고용노동부')
+      const matchesTargetRegion = regionTerms.some((t) => orgAndTitle.includes(t))
+      const belongsToOtherRegion = SPECIFIC_REGION_NAMES.some(
+        (r) =>
+          r !== region &&
+          (REGION_KEYWORDS[r] ?? [r]).some((kw) => orgAndTitle.includes(kw))
+      )
+      if (!matchesTargetRegion && (!isNationwide || belongsToOtherRegion)) {
+        return false
+      }
     }
 
     if (normQuery) {

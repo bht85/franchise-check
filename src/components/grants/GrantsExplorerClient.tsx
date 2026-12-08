@@ -18,11 +18,11 @@ import {
 import type { BizGrantItem, GrantCategoryFilter } from '@/lib/bizinfo-api'
 
 const CATEGORY_TABS: Array<{ id: GrantCategoryFilter; label: string }> = [
-  { id: 'founder', label: '소상공인 · 창업 맞춤 추천' },
-  { id: 'finance', label: '정책자금 · 융자 · 보증' },
-  { id: 'startup', label: '창업 지원 · 입점' },
-  { id: 'management', label: '경영 · 시설 · 판로' },
-  { id: 'all', label: '전체 진행 중 공고' },
+  { id: 'founder', label: '소상공인 · 프랜차이즈 추천' },
+  { id: 'finance', label: '정책자금 · 특례보증 · 융자' },
+  { id: 'startup', label: '점포 창업 · 임대료 지원' },
+  { id: 'management', label: '간판 · 설비 · 법률 · 운영' },
+  { id: 'all', label: '기타 포함 전체 공고' },
 ]
 
 const REGION_CHIPS = [
@@ -46,7 +46,7 @@ const REGION_CHIPS = [
   '제주',
 ] as const
 
-const KEYWORD_SUGGESTIONS = ['소상공인', '창업자금', '청년창업', '임대료', '융자', '간판'] as const
+const KEYWORD_SUGGESTIONS = ['프랜차이즈', '소상공인', '창업자금', '임대료', '특례보증', '간판'] as const
 
 export default function GrantsExplorerClient() {
   const [category, setCategory] = useState<GrantCategoryFilter>('founder')
@@ -213,7 +213,7 @@ export default function GrantsExplorerClient() {
           {totalMatched > items.length ? ` (상위 ${items.length}건 표시)` : ''}
         </p>
         <p className="text-[11px] text-[#717784]">
-          출처: 중소벤처기업부 기업마당 실시간 공고 (전국 부처 공고 포함)
+          농어촌·제조·R&amp;D 제외 · 자영업·프랜차이즈 소상공인 해당 공고 우선 선별 (기업마당)
         </p>
       </div>
 
