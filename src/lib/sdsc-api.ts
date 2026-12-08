@@ -35,12 +35,21 @@ export interface RegionOption {
   name: string
 }
 
-export interface LiveStoreSample {
+export interface StoreMapPoint {
   name: string
-  branch: string
-  categoryName: string
-  roadAddress: string
+  roadStem: string
+  address: string
   floor: string
+  lat: number
+  lon: number
+  isChain: boolean
+  chainName?: string
+}
+
+export interface RoadClusterItem {
+  road: string
+  count: number
+  sharePct: number
 }
 
 export interface DongCompetitionAnalysis {
@@ -57,7 +66,8 @@ export interface DongCompetitionAnalysis {
   densityRatio: number | null
   densityGrade: 'crowded' | 'moderate' | 'calm'
   densityLabel: string
-  sampleStores: LiveStoreSample[]
+  mapPoints: StoreMapPoint[]
+  roadClusters: RoadClusterItem[]
   brandHits: Array<{ brand: string; count: number }>
 }
 
@@ -210,9 +220,39 @@ interface RawStoreItem {
   brchNm?: string
   indsSclsNm?: string
   indsMclsNm?: string
+  rdnm?: string
   rdnmAdr?: string
   lnoAdr?: string
   flrNo?: string
+  lon?: number | string
+  lat?: number | string
+}
+
+function extractRoadStem(rdnm?: string, rdnmAdr?: string): string {
+  const base = String(rdnm ?? '').trim()
+  let streetToken = base
+  if (!streetToken && rdnmAdr) {
+    const parts = String(rdnmAdr).trim().split(/\s+/)
+    streetToken =
+      parts.find((p) => /(?:대로|로|길)(?:\d+길)?$/.test(p) && !p.endsWith('구')) ?? ''
+  }
+  if (!streetToken) return ''
+  // '와우산로21길' -> '와우산로' 로 간선 도로 기준 군집화
+  const majorMatch = streetToken.match(/^(.+?(?:대로|로))/)
+  return majorMatch ? majorMatch[1] : streetToken
+}
+
+function matchKnownChain(bizesNm: string): string | undefined {
+  const upperName = bizesNm.toUpperCase()
+  for (const kw of KNOWN_CHAIN_KEYWORDS) {
+    if (upperName.includes(kw.toUpperCase())) {
+      if (kw === '메가엠지씨') return '메가커피'
+      if (kw === '비에이치씨') return 'BHC'
+      if (kw === '비비큐') return 'BBQ'
+      return kw
+    }
+  }
+  return undefined
 }
 
 export async function analyzeDongCompetition(params: {
@@ -276,26 +316,59 @@ export async function analyzeDongCompetition(params: {
     densityLabel = '평균 대비 여유 상권'
   }
 
-  const sampleStores: LiveStoreSample[] = dongCatRes.items.slice(0, 30).map((it) => ({
-    name: String(it.bizesNm ?? '').trim(),
-    branch: String(it.brchNm ?? '').trim(),
-    categoryName: String(it.indsSclsNm || it.indsMclsNm || cat.label).trim(),
-    roadAddress: String(it.rdnmAdr || it.lnoAdr || '').trim(),
-    floor: String(it.flrNo ?? '').trim(),
-  }))
-
-  // 샘플 내 주요 프랜차이즈 출점 감지
+  // 60개 표본의 좌표·간선도로 군집·프랜차이즈 분포를 단일 루프로 산출 (추가 API 호출 0회)
+  const mapPoints: StoreMapPoint[] = []
+  const roadCountMap = new Map<string, number>()
   const brandCountMap = new Map<string, number>()
-  for (const s of dongCatRes.items) {
-    const upperName = String(s.bizesNm ?? '').toUpperCase()
-    for (const kw of KNOWN_CHAIN_KEYWORDS) {
-      if (upperName.includes(kw.toUpperCase())) {
-        const display = kw === '메가엠지씨' ? '메가커피' : kw === '비에이치씨' ? 'BHC' : kw === '비비큐' ? 'BBQ' : kw
-        brandCountMap.set(display, (brandCountMap.get(display) ?? 0) + 1)
-        break
-      }
+
+  for (const it of dongCatRes.items) {
+    const rawName = String(it.bizesNm ?? '').trim()
+    const branch = String(it.brchNm ?? '').trim()
+    const fullName = branch ? `${rawName} (${branch})` : rawName
+    const chainName = matchKnownChain(rawName)
+    if (chainName) {
+      brandCountMap.set(chainName, (brandCountMap.get(chainName) ?? 0) + 1)
+    }
+
+    const roadStem = extractRoadStem(it.rdnm, it.rdnmAdr)
+    if (roadStem) {
+      roadCountMap.set(roadStem, (roadCountMap.get(roadStem) ?? 0) + 1)
+    }
+
+    const lat = Number(it.lat)
+    const lon = Number(it.lon)
+    if (
+      rawName &&
+      Number.isFinite(lat) &&
+      Number.isFinite(lon) &&
+      lat > 32 &&
+      lat < 40 &&
+      lon > 123 &&
+      lon < 133
+    ) {
+      mapPoints.push({
+        name: fullName,
+        roadStem: roadStem || '기타 골목',
+        address: String(it.rdnmAdr || it.lnoAdr || '').trim(),
+        floor: String(it.flrNo ?? '').trim(),
+        lat,
+        lon,
+        isChain: Boolean(chainName),
+        ...(chainName ? { chainName } : {}),
+      })
     }
   }
+
+  const totalRoadBase = Math.max(1, dongCatRes.items.length)
+  const roadClusters: RoadClusterItem[] = Array.from(roadCountMap.entries())
+    .map(([road, count]) => ({
+      road,
+      count,
+      sharePct: Math.round((count / totalRoadBase) * 100),
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5)
+
   const brandHits = Array.from(brandCountMap.entries())
     .map(([brand, count]) => ({ brand, count }))
     .sort((a, b) => b.count - a.count)
@@ -315,7 +388,8 @@ export async function analyzeDongCompetition(params: {
     densityRatio,
     densityGrade,
     densityLabel,
-    sampleStores,
+    mapPoints,
+    roadClusters,
     brandHits,
   }
 
