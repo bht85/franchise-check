@@ -24,43 +24,43 @@ export default function PricingGuidePage() {
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
         <div className="max-w-2xl mb-10 sm:mb-12">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-300 mb-3">
-            오픈 베타 전면 무료 운영 안내
+            기본 3개 브랜드 무료 검증 · 추가 건당 10,000원
           </div>
           <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight break-keep">
-            후보 브랜드가 몇 개든,
+            후보 브랜드 3곳까지는 무료,
             <br />
-            <span className="text-[#F59E0B]">개수 제한 없이 무료</span>로 비교하세요
+            <span className="text-[#F59E0B]">4번째부터 건당 10,000원</span>으로 심층 검증하세요
           </h1>
           <p className="text-sm sm:text-base text-[#9CA3AF] mt-3 leading-relaxed break-keep">
-            예비 창업자는 최소 3~5개 브랜드를 나란히 비교해야 안전한 결정을 내릴 수 있습니다. 가맹검증은 브랜드 검증 횟수 제한을 두지 않고 무료로 제공합니다.
+            로그인 없이 쓰는 공정위 브랜드 비교표·상권 밀집도·지원금 공고·손익계산기는 제한 없이 무료이며, 맞춤형 59항목 계약 검증은 기본 3개 브랜드까지 무료로 제공됩니다.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
-          {/* 1. 무제한 브랜드 검증 */}
+          {/* 1. 기본 3개 브랜드 검증 + 추가 1만원 */}
           <div className="bg-[#171A24] rounded-2xl border border-[#F59E0B]/45 p-6 sm:p-7 flex flex-col shadow-[0_24px_50px_-24px_rgba(245,158,11,0.18)]">
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <h2 className="text-lg font-bold text-white flex items-center gap-1.5">
                 <Layers size={17} className="text-[#F59E0B]" />
-                브랜드 검증 · 비교
+                브랜드 계약 검증
               </h2>
               <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0">
-                무제한
+                3개 무료
               </span>
             </div>
             <p className="text-sm text-[#CBD5E1] mb-6 break-keep">
-              관심 있는 모든 프랜차이즈를 제한 없이 등록하고 나란히 비교합니다.
+              최대 3개 프랜차이즈까지는 무료로 계약 검증과 대시보드 비교를 이용합니다.
             </p>
             <div className="text-3xl sm:text-4xl font-extrabold text-[#F59E0B] tabular-nums mb-7">
               0
               <span className="text-base font-medium text-[#CBD5E1] ml-1">원</span>
-              <span className="text-xs font-normal text-[#9CA3AF] ml-1.5">/ 개수 제한 없음</span>
+              <span className="text-xs font-normal text-[#9CA3AF] ml-1.5">/ 3개까지 · 이후 10,000원/건</span>
             </div>
             <div className="flex-1 space-y-3.5 mb-8">
-              <FeatureItem text="공정위 11,724개 브랜드 공식 매출·폐점률·업종 평균 비교" highlight />
-              <FeatureItem text="59개 실전 계약 체크리스트 및 미확인 위험 리포트" highlight />
-              <FeatureItem text="대시보드 다중 브랜드 나란히 비교 표 무제한 제공" highlight />
-              <FeatureItem text="본사 담당자에게 물어볼 맞춤 질문지 & 공유 링크" highlight />
+              <FeatureItem text="계정당 기본 3개 브랜드 심층 검증 무료 제공" highlight />
+              <FeatureItem text="공정위 공식 매출·폐점률·본사 재무·법 위반 자동 대조" highlight />
+              <FeatureItem text="59개 실전 계약 체크리스트 & 본사 맞춤 질문지 생성" highlight />
+              <FeatureItem text="4번째 브랜드 검증 추가 시 건당 10,000원 (기존 3개 수정 무제한)" highlight />
             </div>
             <Link
               href="/session/new"

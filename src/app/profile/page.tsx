@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { Sparkles, ArrowRight } from 'lucide-react'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { isAdminUser } from '@/lib/security'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import ProfileClient from '@/components/profile/ProfileClient'
 
@@ -26,10 +27,12 @@ export default async function ProfilePage() {
   const prefs = (profile?.preferences as Record<string, string | number> | null) ?? {}
   const extraCredits = Number(prefs.extra_session_credits ?? 0)
   const premiumCredits = Number(prefs.premium_credits ?? 0)
+  const isAdmin = isAdminUser(user.email)
 
   const sessionCount = sessions?.length || 0
   const usedAiScanBrands = sessions?.filter((s) => s.is_premium).length || 0
   const freeAiScanRemaining = Math.max(3 - usedAiScanBrands, 0) + premiumCredits
+  const freeSessionRemaining = Math.max(3 - sessionCount, 0) + extraCredits
   const isPremium = usedAiScanBrands > 0 || premiumCredits > 0
 
   const isKakao =
@@ -116,9 +119,15 @@ export default async function ProfilePage() {
               </div>
               <div className="mt-4 flex items-end justify-between">
                 <div className="text-xs text-[#717784] tabular-nums">
-                  현재 {sessionCount}개 브랜드 검토 중
+                  현재 {sessionCount}개 브랜드 검증 중
                 </div>
-                <span className="text-sm font-bold text-emerald-400">무제한 무료</span>
+                {isAdmin ? (
+                  <span className="text-sm font-bold text-emerald-400">관리자 · 무제한 무료</span>
+                ) : (
+                  <span className="text-sm font-bold text-[#F59E0B] tabular-nums">
+                    잔여 {freeSessionRemaining}개 (기본 3개 무료 · 추가 1만원)
+                  </span>
+                )}
               </div>
             </div>
 

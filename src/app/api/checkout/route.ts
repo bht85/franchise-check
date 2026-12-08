@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import { getRequestBaseUrl } from '@/lib/utils'
-import { checkRateLimit, isValidUuid, verifySameOrigin } from '@/lib/security'
+import { checkRateLimit, isAdminUser, isValidUuid, verifySameOrigin } from '@/lib/security'
 
 export const dynamic = 'force-dynamic'
 
@@ -95,18 +95,19 @@ export async function POST(request: Request) {
     return NextResponse.redirect(new URL(`/session/${sessionId}/upload`, baseUrl), 303)
   }
 
+  const isAdmin = isAdminUser(user.email)
   const prefs = (profile?.preferences as Record<string, unknown> | null) ?? {}
   const bonusCredits = Math.max(0, Number(prefs.premium_credits ?? 0))
   const FREE_AI_SCAN_BRAND_LIMIT = 3
 
-  if ((activePremiumCount ?? 0) >= FREE_AI_SCAN_BRAND_LIMIT && bonusCredits <= 0) {
+  if (!isAdmin && (activePremiumCount ?? 0) >= FREE_AI_SCAN_BRAND_LIMIT && bonusCredits <= 0) {
     return NextResponse.redirect(
       new URL(`/session/${sessionId}/report?ai_quota=reached`, baseUrl),
       303
     )
   }
 
-  if ((activePremiumCount ?? 0) >= FREE_AI_SCAN_BRAND_LIMIT && bonusCredits > 0) {
+  if (!isAdmin && (activePremiumCount ?? 0) >= FREE_AI_SCAN_BRAND_LIMIT && bonusCredits > 0) {
     await admin.from('user_profiles').upsert(
       {
         user_id: user.id,

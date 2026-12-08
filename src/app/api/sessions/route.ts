@@ -3,7 +3,7 @@ import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/sup
 import { getCachedActiveQuestions } from '@/lib/supabase/queries'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
 import { buildFtcOfficialAnswerRows } from '@/lib/ftc-auto-answers'
-import { checkRateLimit, sanitizeText, verifySameOrigin } from '@/lib/security'
+import { checkRateLimit, isAdminUser, sanitizeText, verifySameOrigin } from '@/lib/security'
 import type { SourceType } from '@/types'
 
 // GET /api/sessions - 사용자의 세션 목록
@@ -80,15 +80,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: '세션 확인 중 오류가 발생했습니다.' }, { status: 500 })
   }
 
+  const isAdmin = isAdminUser(user.email)
   const prefs = (profile?.preferences as Record<string, unknown> | null) ?? {}
   const premiumCredits = Math.max(0, Number(prefs.premium_credits ?? 0))
+  const extraSessionCredits = Math.max(0, Number(prefs.extra_session_credits ?? 0))
   const savedRegion = sanitizeText(prefs.target_region, 140)
+  const FREE_SESSION_LIMIT = 3
+  const currentCount = count ?? 0
 
-  // 기본 브랜드 검증은 무제한 무료 제공 (단, 봇 남용 방지를 위해 계정당 최대 30개 상한만 유지)
-  if (count !== null && count >= 30) {
+  const needsExtraSessionCredit = !isAdmin && currentCount >= FREE_SESSION_LIMIT
+  if (needsExtraSessionCredit && extraSessionCredits <= 0) {
     return NextResponse.json(
-      { error: '계정당 최대 30개 브랜드까지 생성할 수 있습니다.' },
-      { status: 429 }
+      {
+        error:
+          '기본 무료 브랜드 검증 3개 한도를 모두 사용했습니다. 추가 브랜드 검증은 건당 10,000원입니다.',
+        quotaReached: true,
+        priceWon: 10_000,
+      },
+      { status: 402 }
     )
   }
 
@@ -125,13 +134,16 @@ export async function POST(req: NextRequest) {
 
   const grantPremium = premiumCredits > 0
 
-  if (grantPremium) {
+  if (grantPremium || needsExtraSessionCredit) {
     await admin.from('user_profiles').upsert(
       {
         user_id: userId,
         preferences: {
           ...prefs,
-          premium_credits: Math.max(premiumCredits - 1, 0),
+          ...(grantPremium ? { premium_credits: Math.max(premiumCredits - 1, 0) } : {}),
+          ...(needsExtraSessionCredit
+            ? { extra_session_credits: Math.max(extraSessionCredits - 1, 0) }
+            : {}),
         },
       },
       { onConflict: 'user_id' }

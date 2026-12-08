@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArrowLeft,
@@ -16,7 +17,20 @@ import { cn } from '@/lib/utils'
 import { formatKRW } from '@/types'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
 
-export default function NewSessionClient() {
+interface NewSessionClientProps {
+  isAdmin?: boolean
+  sessionCount?: number
+  extraCredits?: number
+}
+
+const FREE_SESSION_LIMIT = 3
+
+export default function NewSessionClient({
+  isAdmin = false,
+  sessionCount = 0,
+  extraCredits = 0,
+}: NewSessionClientProps) {
+  const isQuotaBlocked = !isAdmin && sessionCount >= FREE_SESSION_LIMIT && extraCredits <= 0
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -192,11 +206,23 @@ export default function NewSessionClient() {
       <main className="flex-1 flex items-start justify-center px-4 py-8 sm:py-12">
         <div className="w-full max-w-2xl space-y-6">
           <div>
-            <div className="flex items-baseline gap-2 mb-2">
-              <span className="text-sm font-black tracking-wider text-[#F59E0B] tabular-nums">
-                NEW CHECK
-              </span>
-              <span className="text-xs text-[#717784]">공정위 공식 데이터 자동 조회</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div className="flex items-baseline gap-2">
+                <span className="text-sm font-black tracking-wider text-[#F59E0B] tabular-nums">
+                  NEW CHECK
+                </span>
+                <span className="text-xs text-[#717784]">공정위 공식 데이터 자동 조회</span>
+              </div>
+              {isAdmin ? (
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  관리자 테스트 · 무제한 무료
+                </span>
+              ) : (
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F59E0B]/15 text-[#FBBF24] border border-[#F59E0B]/30 tabular-nums">
+                  기본 무료 {Math.min(sessionCount, FREE_SESSION_LIMIT)}/{FREE_SESSION_LIMIT}개 사용
+                  {extraCredits > 0 ? ` · 추가권 ${extraCredits}개` : ''}
+                </span>
+              )}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#F8FAFC] tracking-tight mb-2 break-keep">
               어떤 프랜차이즈를{' '}
@@ -207,6 +233,56 @@ export default function NewSessionClient() {
             </p>
           </div>
 
+          {isQuotaBlocked ? (
+            <div className="bg-[#13151C] border border-[#F59E0B]/40 rounded-2xl p-6 sm:p-8 space-y-5">
+              <div>
+                <span className="inline-block text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#F59E0B]/15 text-[#FBBF24] border border-[#F59E0B]/30 mb-3">
+                  무료 검증 3개 한도 도달
+                </span>
+                <h2 className="text-xl font-extrabold text-white break-keep">
+                  기본 무료 브랜드 검증 3개를 모두 사용하셨습니다
+                </h2>
+                <p className="text-sm text-[#9CA3AF] mt-2 leading-relaxed break-keep">
+                  이미 등록한 3개 브랜드 점검과 리포트 수정·열람은 계속 무료로 이용하실 수 있습니다. 4번째 브랜드부터는 추가 검증권(건당 10,000원)이 필요합니다.
+                </p>
+              </div>
+
+              <div className="bg-[#0B0C10] border border-white/10 rounded-xl p-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-bold text-white">추가 브랜드 계약 검증 1건</p>
+                  <p className="text-xs text-[#9CA3AF] mt-0.5">
+                    공정위 교차 대조 + 59개 실사 체크리스트 + 맞춤 질문지 리포트
+                  </p>
+                </div>
+                <div className="text-right shrink-0 tabular-nums">
+                  <span className="text-xl font-extrabold text-[#F59E0B]">10,000</span>
+                  <span className="text-xs text-[#9CA3AF] ml-0.5">원</span>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <Link
+                  href="/pricing"
+                  className="flex-1 py-3.5 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold text-sm text-center transition-colors"
+                >
+                  이용 요금 · 안내 보기
+                </Link>
+                <Link
+                  href="/compare"
+                  className="flex-1 py-3.5 px-4 rounded-xl bg-white/8 hover:bg-white/14 border border-white/12 text-white font-semibold text-sm text-center transition-colors"
+                >
+                  무료 브랜드 비교표로 비교하기
+                </Link>
+              </div>
+              <Link
+                href="/dashboard"
+                className="block text-center text-xs font-semibold text-[#9CA3AF] hover:text-white pt-1"
+              >
+                내 가맹검증 목록(기존 3개)으로 돌아가기 →
+              </Link>
+            </div>
+          ) : (
+          <>
           {/* 공정위 공식 브랜드 검색 카드 */}
           <div
             ref={searchBoxRef}
@@ -439,6 +515,8 @@ export default function NewSessionClient() {
               </>
             )}
           </button>
+          </>
+          )}
         </div>
       </main>
     </div>

@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase/server'
+import { isAdminUser } from '@/lib/security'
 import NewSessionClient from '@/components/session/NewSessionClient'
 
 export default async function NewSessionPage() {
@@ -12,5 +13,28 @@ export default async function NewSessionPage() {
     redirect('/login?redirect_to=%2Fsession%2Fnew')
   }
 
-  return <NewSessionClient />
+  const isAdmin = isAdminUser(user.email)
+  const admin = createSupabaseAdminClient()
+  const [{ count }, { data: profile }] = await Promise.all([
+    admin
+      .from('brand_sessions')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', user.id),
+    admin
+      .from('user_profiles')
+      .select('preferences')
+      .eq('user_id', user.id)
+      .maybeSingle(),
+  ])
+
+  const prefs = (profile?.preferences as Record<string, unknown> | null) ?? {}
+  const extraCredits = Math.max(0, Number(prefs.extra_session_credits ?? 0))
+
+  return (
+    <NewSessionClient
+      isAdmin={isAdmin}
+      sessionCount={count ?? 0}
+      extraCredits={extraCredits}
+    />
+  )
 }

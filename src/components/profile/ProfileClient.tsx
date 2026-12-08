@@ -83,7 +83,7 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
       <div className="bg-[#13151C] p-6 sm:p-7 rounded-2xl border border-white/10 space-y-5">
         <div className="border-l-2 border-[#F59E0B] pl-3.5 py-0.5">
           <p className="text-sm text-[#9CA3AF] leading-relaxed break-keep">
-            창업 예산과 희망 지역·시기를 저장해 두면, 여러 브랜드를 무제한 비교할 때마다 내 자본 기준이 자동으로 입력됩니다.
+            창업 예산과 희망 지역·시기를 저장해 두면, 새 브랜드를 검증할 때마다 내 자본 기준이 자동으로 입력됩니다.
           </p>
         </div>
 
@@ -225,7 +225,7 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
               className="mt-1 accent-[#F59E0B]"
             />
             <span className="text-xs text-[#CBD5E1] leading-relaxed break-keep">
-              <strong className="text-[#F59E0B]">[선택]</strong> 내 자본·업종 조건에 맞는 소상공인 정책자금 공고 및 창업 비용 절감 혜택 안내 수신에 동의합니다. 동의하지 않으셔도 무제한 브랜드 검증을 동일하게 이용하실 수 있으며 언제든 철회 가능합니다.{' '}
+              <strong className="text-[#F59E0B]">[선택]</strong> 내 자본·업종 조건에 맞는 소상공인 정책자금 공고 및 창업 비용 절감 혜택 안내 수신에 동의합니다. 동의하지 않으셔도 기본 무료 브랜드 검증을 동일하게 이용하실 수 있으며 언제든 철회 가능합니다.{' '}
               <Link href="/privacy" className="underline text-[#9CA3AF] hover:text-white">
                 개인정보처리방침 보기
               </Link>
