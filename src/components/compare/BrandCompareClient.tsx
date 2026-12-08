@@ -589,6 +589,23 @@ export default function BrandCompareClient() {
                             <X size={14} />
                           </button>
                         </div>
+
+                        <div className="grid grid-cols-2 gap-1.5 mt-3">
+                          <Link
+                            href={`/tools?brand=${encodeURIComponent(b.brandName)}`}
+                            className="py-1.5 px-2 rounded-lg bg-[#0B0C10] hover:bg-white/10 border border-white/12 text-[11px] font-semibold text-white flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
+                          >
+                            <Calculator size={11} className="text-[#F59E0B] shrink-0" />
+                            실수익
+                          </Link>
+                          <Link
+                            href={`/session/new?brand=${encodeURIComponent(b.brandName)}&hq=${encodeURIComponent(b.hqName)}`}
+                            className="py-1.5 px-2 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] text-[11px] font-extrabold flex items-center justify-center gap-0.5 transition-colors whitespace-nowrap"
+                          >
+                            계약검증
+                            <ArrowRight size={11} className="shrink-0" />
+                          </Link>
+                        </div>
                       </th>
                     ))}
                   </tr>
