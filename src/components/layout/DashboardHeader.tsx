@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Plus, UserCircle, LogOut } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
+import OnboardingModal from '@/components/ui/OnboardingModal'
 
 interface DashboardHeaderProps {
   sessionCount?: number
@@ -50,6 +51,7 @@ export default function DashboardHeader({
   }
 
   return (
+    <>
     <header className="sticky top-0 z-40 bg-[#0B0C10]/92 backdrop-blur-md border-b border-white/10">
       <div className="max-w-5xl h-16 mx-auto px-4 sm:px-6 flex justify-between items-center gap-4">
         <div className="flex items-center gap-7 min-w-0">
@@ -147,5 +149,7 @@ export default function DashboardHeader({
         })}
       </nav>
     </header>
+    <OnboardingModal isLoggedIn={isLoggedIn} />
+    </>
   )
 }

@@ -88,6 +88,38 @@ function sanitizeSavedCompares(raw: unknown): SavedCompareEntry[] | null {
   return result
 }
 
+export async function GET() {
+  const supabase = await createSupabaseServerClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    return NextResponse.json({ authenticated: false, needsOnboarding: false }, { status: 401 })
+  }
+
+  const { data: existing } = await supabase
+    .from('user_profiles')
+    .select('preferences')
+    .eq('user_id', user.id)
+    .maybeSingle()
+
+  const prefs = (existing?.preferences as Record<string, unknown> | null) ?? {}
+  const hasRegion = Boolean(String(prefs.target_region ?? '').trim())
+  const hasIndustry = Boolean(String(prefs.target_industry ?? '').trim())
+  const onboardingDone = prefs.onboarding_done === true
+
+  return NextResponse.json({
+    authenticated: true,
+    needsOnboarding: !onboardingDone && !hasRegion && !hasIndustry,
+    preferences: {
+      target_region: String(prefs.target_region ?? ''),
+      target_industry: String(prefs.target_industry ?? ''),
+      use_loan: String(prefs.use_loan ?? ''),
+      open_timeline: String(prefs.open_timeline ?? ''),
+    },
+  })
+}
+
 export async function POST(req: NextRequest) {
   if (!verifySameOrigin(req)) {
     return NextResponse.json({ error: 'Forbidden origin' }, { status: 403 })
@@ -178,6 +210,10 @@ export async function POST(req: NextRequest) {
   if ('saved_compares' in incoming) {
     const list = sanitizeSavedCompares(incoming.saved_compares)
     if (list !== null) safeUpdates.saved_compares = list
+  }
+
+  if ('onboarding_done' in incoming) {
+    safeUpdates.onboarding_done = incoming.onboarding_done === true
   }
 
   const mergedPreferences: Record<string, unknown> = {
