@@ -61,6 +61,7 @@ export async function proxy(request: NextRequest) {
     pathname === '/resources' ||
     pathname === '/tools' ||
     pathname.startsWith('/tools/') ||
+    pathname.startsWith('/workers/') ||
     pathname.startsWith('/auth/') ||
     pathname.startsWith('/report/') ||
     pathname === '/robots.txt' ||
@@ -150,6 +151,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|workers/|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }

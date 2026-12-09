@@ -114,6 +114,8 @@ export default function AreaMapLibreCanvas({
 
     let map: maplibregl.Map
     try {
+      // Turbopack이 import.meta.url 기반 워커 경로를 잘못 변환하는 문제를 피하기 위해 정적 워커 URL 직접 지정
+      maplibregl.setWorkerUrl(`${window.location.origin}/workers/maplibre-gl-worker.js`)
       map = new maplibregl.Map({
         container,
         style: STYLE_URL,
@@ -141,15 +143,21 @@ export default function AreaMapLibreCanvas({
       if (!loadedRef.current) {
         onFallbackRef.current()
       }
-    }, 8000)
+    }, 12000)
 
     map.on('error', (ev: maplibregl.ErrorEvent) => {
-      if (!loadedRef.current && ev?.error) {
+      const msg = ev?.error?.message ?? ''
+      if (msg) {
+        console.warn('[AreaMapLibreCanvas] map error:', msg)
+      }
+      if (!loadedRef.current && (msg.includes('Worker') || msg.includes('Failed to fetch'))) {
+        window.clearTimeout(fallbackTimer)
         onFallbackRef.current()
       }
     })
 
-    map.on('load', () => {
+    map.once('style.load', () => {
+      if (loadedRef.current) return
       window.clearTimeout(fallbackTimer)
       loadedRef.current = true
 
