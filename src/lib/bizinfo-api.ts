@@ -580,7 +580,7 @@ export async function searchBizinfoGrants(params: {
   limit?: number
 }): Promise<{ totalMatched: number; page: number; totalPages: number; items: BizGrantItem[] }> {
   const {
-    region = '전체',
+    region = '서울',
     category = 'founder',
     query = '',
     sigunguHint = '',

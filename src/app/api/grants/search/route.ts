@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
     )
   }
 
-  const region = sanitizeText(req.nextUrl.searchParams.get('region') ?? '전체', 20) || '전체'
+  const region = sanitizeText(req.nextUrl.searchParams.get('region') ?? '서울', 20) || '서울'
   const rawCategory = (req.nextUrl.searchParams.get('category') ?? 'founder') as GrantCategoryFilter
   const category: GrantCategoryFilter = ALLOWED_CATEGORIES.has(rawCategory)
     ? rawCategory
