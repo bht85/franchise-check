@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { QuestionEngine } from '@/lib/question-engine'
 import { useSurveyStore, saveAnswer, flushPendingAnswerSaves } from '@/store/surveyStore'
-import QuestionCard from '@/components/survey/QuestionCard'
+import QuestionCard, { type SurveyDocExtractionSummary } from '@/components/survey/QuestionCard'
 import type { Question, QuestionAnswer, AnswerState, SourceType } from '@/types'
 
 const CATEGORY_MAP: Record<number, { label: string }> = {
@@ -22,6 +22,9 @@ interface SurveyPageClientProps {
   initialQuestions: Question[]
   initialAnswers: QuestionAnswer[]
   stepNumber?: number | null
+  isPremium?: boolean
+  brandName?: string
+  docExtractionsByField?: Record<string, SurveyDocExtractionSummary>
 }
 
 export default function SurveyPageClient({
@@ -29,6 +32,9 @@ export default function SurveyPageClient({
   initialQuestions,
   initialAnswers,
   stepNumber,
+  isPremium = false,
+  brandName = '',
+  docExtractionsByField,
 }: SurveyPageClientProps) {
   const router = useRouter()
   const { answers: storeAnswers, sessionId: storeSessionId, setCurrentQuestion, setAnswer, hydrateSession } =
@@ -254,6 +260,10 @@ export default function SurveyPageClient({
           progress={progress}
           slideDirection={slideDirection}
           hideProgressHeader
+          sessionId={sessionId}
+          isPremium={isPremium}
+          brandName={brandName}
+          docExtractionsByField={docExtractionsByField}
         />
       </div>
     </div>

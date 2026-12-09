@@ -2,13 +2,24 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import Image from 'next/image'
-import type { Question, QuestionAnswer, AnswerState, SourceType } from '@/types'
+import Link from 'next/link'
+import type { DocumentType, Question, QuestionAnswer, AnswerState, SourceType } from '@/types'
 import { cn } from '@/lib/utils'
 import { getQuestionVisual } from '@/lib/question-visuals'
-import { ExternalLink, ArrowRight, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ExternalLink, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, FileText, Info } from 'lucide-react'
 import { SelectableCard } from '@/components/ui/SelectableCard'
 import { AmountField } from '@/components/ui/AmountField'
 import { ProgressChapter } from '@/components/ui/ProgressChapter'
+
+export interface SurveyDocExtractionSummary {
+  fieldKey: string
+  value: string
+  sourceText: string | null
+  sourcePage: number | null
+  docType: DocumentType
+  filename: string
+  confidence: 'confirmed' | 'uncertain'
+}
 
 interface QuestionCardProps {
   question: Question
@@ -21,11 +32,61 @@ interface QuestionCardProps {
   progress: { current: number; total: number; percentage: number; stepLabel: string }
   slideDirection?: 'next' | 'prev'
   hideProgressHeader?: boolean
+  sessionId?: string
+  isPremium?: boolean
+  brandName?: string
+  docExtractionsByField?: Record<string, SurveyDocExtractionSummary>
+}
+
+const DOC_TYPE_LABELS: Record<DocumentType, string> = {
+  contract: '가맹계약서',
+  disclosure_doc: '정보공개서',
+  sales_estimate: '예상매출액 산정서',
+  hq_material: '본사 제공 자료',
+  quote: '창업견적서',
+  consultation_record: '상담 내역',
+  other: '업로드 서류',
+}
+
+const QUESTION_TO_DOC_FIELD: Record<string, string> = {
+  royalty_confirmed: 'royalty',
+  ad_fee_confirmed: 'advertising_fee',
+  franchise_fee_confirmed: 'franchise_fee',
+  education_fee_confirmed: 'education_fee',
+  deposit_confirmed: 'deposit',
+  interior_cost_per_pyeong: 'interior_cost',
+  equipment_cost_confirmed: 'equipment_cost',
+  initial_inventory_cost: 'initial_inventory',
+  pos_cost_confirmed: 'other_costs',
+  disclosure_avg_sales: 'average_sales',
+  contract_term: 'contract_term',
+  renewal_conditions: 'renewal_conditions',
+  early_termination: 'termination_conditions',
+  early_termination_penalty: 'termination_conditions',
+  territory_in_contract: 'territory',
+  required_purchase_exists: 'required_purchase',
+  remodeling_obligation: 'remodeling_obligation',
+}
+
+const FTC_API_UNAVAILABLE_GUIDE: Record<string, string> = {
+  royalty_confirmed:
+    '공정위 공공 Open API에는 브랜드별 로열티(계속가맹금) 금액·비율이 제공되지 않아 자동 채움이 불가합니다. 정보공개서 원문(‘가맹점사업자의 부담’) 또는 계약서에서 확인해 주세요.',
+  ad_fee_confirmed:
+    '공정위 공공 Open API에는 광고·판촉 분담금 요율이 별도 제공되지 않습니다. 정보공개서 원문 또는 계약서 조항에서 확인해 주세요.',
 }
 
 const CONTEXTUAL_LINKS: Record<string, { title: string; url: string }> = {
   has_disclosure_doc: { title: '공정거래위원회 가맹사업정보제공시스템', url: 'https://franchise.ftc.go.kr/' },
   disclosure_avg_sales: { title: '공정위 가맹사업정보 (매출 조회)', url: 'https://franchise.ftc.go.kr/' },
+  royalty_confirmed: { title: '공정위 가맹사업정보 (정보공개서 원문 · 계속가맹금 확인)', url: 'https://franchise.ftc.go.kr/' },
+  ad_fee_confirmed: { title: '공정위 가맹사업정보 (정보공개서 원문 · 광고판촉비 확인)', url: 'https://franchise.ftc.go.kr/' },
+  contract_term: { title: '공정위 가맹사업정보 (정보공개서 원문 · 계약기간 확인)', url: 'https://franchise.ftc.go.kr/' },
+  renewal_conditions: { title: '공정위 가맹사업정보 (정보공개서 원문 · 갱신조건 확인)', url: 'https://franchise.ftc.go.kr/' },
+  early_termination: { title: '공정위 가맹사업정보 (정보공개서 원문 · 해지·위약금 확인)', url: 'https://franchise.ftc.go.kr/' },
+  early_termination_penalty: { title: '공정위 가맹사업정보 (정보공개서 원문 · 해지·위약금 확인)', url: 'https://franchise.ftc.go.kr/' },
+  territory_in_contract: { title: '공정위 가맹사업정보 (정보공개서 원문 · 영업지역 확인)', url: 'https://franchise.ftc.go.kr/' },
+  required_purchase_exists: { title: '공정위 가맹사업정보 (정보공개서 원문 · 필수품목 확인)', url: 'https://franchise.ftc.go.kr/' },
+  remodeling_obligation: { title: '공정위 가맹사업정보 (정보공개서 원문 · 환경개선 의무 확인)', url: 'https://franchise.ftc.go.kr/' },
   hq_financial_status: { title: '공정위 가맹사업정보 (본사 재무 조회)', url: 'https://franchise.ftc.go.kr/' },
   hq_financial_checked: { title: '공정위 가맹사업정보 (본사 재무 조회)', url: 'https://franchise.ftc.go.kr/' },
   building_registry_checked: { title: '정부24 건축물대장 무료 발급', url: 'https://www.gov.kr/portal/main/nologin' },
@@ -74,6 +135,10 @@ export default function QuestionCard({
   progress,
   slideDirection = 'next',
   hideProgressHeader = false,
+  sessionId,
+  isPremium = false,
+  brandName = '',
+  docExtractionsByField,
 }: QuestionCardProps) {
   const [localValue, setLocalValue] = useState<string>(
     currentAnswer?.answer_value != null ? String(currentAnswer.answer_value) : ''
@@ -314,6 +379,9 @@ export default function QuestionCard({
 
   const visual = getQuestionVisual(question.question_key, question.step_number)
   const lines = question.question_text.split('\n')
+  const mappedFieldKey = QUESTION_TO_DOC_FIELD[question.question_key]
+  const matchedExtraction = mappedFieldKey ? docExtractionsByField?.[mappedFieldKey] : undefined
+  const apiGuideText = FTC_API_UNAVAILABLE_GUIDE[question.question_key]
 
   return (
     <div
@@ -510,6 +578,60 @@ export default function QuestionCard({
                   </div>
                 )}
               </div>
+
+              {matchedExtraction && (
+                <div className="mb-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-bold text-emerald-300">
+                    <span className="inline-flex items-center gap-1">
+                      <FileText size={13} />
+                      업로드 서류 추출값 ({DOC_TYPE_LABELS[matchedExtraction.docType] ?? '서류'})
+                    </span>
+                    {matchedExtraction.sourcePage != null && (
+                      <span className="text-emerald-200/80">p.{matchedExtraction.sourcePage}</span>
+                    )}
+                  </div>
+                  <p className="text-xs sm:text-sm font-extrabold text-white break-keep">
+                    {matchedExtraction.value}
+                  </p>
+                  {matchedExtraction.sourceText && (
+                    <p className="text-[11px] text-[#CBD5E1] line-clamp-2 break-keep">
+                      원문: &ldquo;{matchedExtraction.sourceText}&rdquo;
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {!matchedExtraction && apiGuideText && (
+                <div className="mb-2.5 bg-[#161820]/90 border border-[#F59E0B]/30 rounded-xl p-3 space-y-2">
+                  <p className="text-[11px] sm:text-xs text-[#E2E8F0] leading-relaxed break-keep flex items-start gap-1.5">
+                    <Info size={14} className="text-[#F59E0B] shrink-0 mt-0.5" />
+                    <span>
+                      {brandName ? `[${brandName}] ` : ''}
+                      {apiGuideText}
+                    </span>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href="https://franchise.ftc.go.kr/"
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0B0C10] border border-white/15 hover:border-[#F59E0B]/50 text-[11px] font-semibold text-[#FBBF24] transition-colors"
+                    >
+                      정보공개서 원문 조회
+                      <ExternalLink size={11} />
+                    </a>
+                    {sessionId && isPremium && (
+                      <Link
+                        href={`/session/${sessionId}/upload`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F59E0B]/15 border border-[#F59E0B]/35 hover:bg-[#F59E0B]/25 text-[11px] font-semibold text-[#FBBF24] transition-colors"
+                      >
+                        <FileText size={11} />
+                        PDF 올려서 자동 추출
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {currentAnswer?.source_type === 'disclosure_doc' && !hasInteracted ? (
                 <p className="text-[11px] sm:text-xs font-medium text-[#FBBF24] bg-[#F59E0B]/10 border border-[#F59E0B]/25 rounded-lg px-2.5 py-1.5">
