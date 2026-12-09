@@ -1,8 +1,18 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { MapPin, ExternalLink, Compass, Layers, Navigation } from 'lucide-react'
 import type { RoadClusterItem, StoreMapPoint } from '@/lib/sdsc-api'
+
+const AreaMapLibreCanvas = dynamic(() => import('./AreaMapLibreCanvas'), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-[320px] sm:h-[380px] bg-[#141923] flex items-center justify-center text-xs text-[#9CA3AF]">
+      지도 배경을 불러오는 중입니다...
+    </div>
+  ),
+})
 
 interface AreaDistributionMapProps {
   dongName: string
@@ -26,6 +36,8 @@ export default function AreaDistributionMap({
   const [filterMode, setFilterMode] = useState<'all' | 'chain'>('all')
   const [focusedRoad, setFocusedRoad] = useState<string | null>(null)
   const [selectedPointKey, setSelectedPointKey] = useState<string | null>(null)
+  const [useSvgFallback, setUseSvgFallback] = useState(false)
+  const handleFallback = useCallback(() => setUseSvgFallback(true), [])
 
   const chainCount = useMemo(
     () => mapPoints.filter((p) => p.isChain).length,
@@ -203,9 +215,19 @@ export default function AreaDistributionMap({
 
       {/* 본문 2단: 좌측 SVG 분포도 / 우측 밀집 도로 TOP 5 */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* SVG 초경량 밀집 분포도 */}
+        {/* 실제 다크 지도 + 밀집 분포도 (WebGL 미지원 시 SVG 폴백) */}
         <div className="lg:col-span-7 space-y-2.5">
           <div className="relative bg-[#0B0C10] border border-white/12 rounded-2xl overflow-hidden">
+            {!useSvgFallback ? (
+              <AreaMapLibreCanvas
+                points={projected.points}
+                filterMode={filterMode}
+                focusedRoad={focusedRoad}
+                selectedPointKey={activePoint?.key ?? null}
+                onSelectPoint={setSelectedPointKey}
+                onFallback={handleFallback}
+              />
+            ) : (
             <svg
               viewBox={`0 0 ${SVG_W} ${SVG_H}`}
               className="w-full h-auto block select-none"
@@ -342,6 +364,7 @@ export default function AreaDistributionMap({
                 </text>
               </g>
             </svg>
+            )}
 
             {/* 범례 바 */}
             <div className="px-3.5 py-2 border-t border-white/8 bg-[#101218] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9CA3AF]">
