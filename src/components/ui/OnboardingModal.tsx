@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   Sparkles,
@@ -9,11 +10,13 @@ import {
   Wallet,
   Clock,
   Coins,
+  Ruler,
   X,
   Loader2,
   ArrowRight,
   AlertCircle,
 } from 'lucide-react'
+import { STORE_PYEONG_OPTIONS, STORE_STATUS_OPTIONS } from '@/lib/user-matching'
 
 const REGION_OPTIONS = [
   '서울',
@@ -77,6 +80,9 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
   const [ownCapital, setOwnCapital] = useState<number>(75_000_000)
   const [useLoan, setUseLoan] = useState('partial')
   const [timeline, setTimeline] = useState('within_6m')
+  const [storePyeongBand, setStorePyeongBand] = useState('10_to_20')
+  const [storeStatus, setStoreStatus] = useState('searching_spot')
+  const [marketingOptIn, setMarketingOptIn] = useState(false)
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -162,6 +168,9 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
             own_capital: ownCapital,
             use_loan: useLoan,
             open_timeline: timeline,
+            store_pyeong_band: storePyeongBand,
+            store_status: storeStatus,
+            marketing_opt_in: marketingOptIn,
             onboarding_done: true,
           },
         }),
@@ -356,6 +365,74 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
                 ))}
               </div>
             </div>
+          </div>
+
+          {/* 6. 예상 매장 규모 & 점포 확보 여부 */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-1.5">
+                <Ruler size={13} className="text-[#F59E0B]" />
+                6. 예상 매장 규모 (평수)
+              </label>
+              <div className="grid grid-cols-2 gap-1">
+                {STORE_PYEONG_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setStorePyeongBand(opt.value)}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                      storePyeongBand === opt.value
+                        ? 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/60'
+                        : 'bg-[#0B0C10] text-[#9CA3AF] border-white/10 hover:text-white'
+                    }`}
+                  >
+                    {opt.label.split(' ')[0]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-1.5">
+                <Store size={13} className="text-[#F59E0B]" />
+                7. 점포 준비 상태
+              </label>
+              <div className="grid grid-cols-2 gap-1">
+                {STORE_STATUS_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setStoreStatus(opt.value)}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                      storeStatus === opt.value
+                        ? 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/60'
+                        : 'bg-[#0B0C10] text-[#9CA3AF] border-white/10 hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* 선택형 혜택·정책자금 안내 수신 동의 (기본 미체크) */}
+          <div className="pt-2 border-t border-white/10">
+            <label className="flex items-start gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={marketingOptIn}
+                onChange={(e) => setMarketingOptIn(e.target.checked)}
+                className="mt-0.5 accent-[#F59E0B]"
+              />
+              <span className="text-[11px] text-[#CBD5E1] leading-relaxed break-keep">
+                <strong className="text-[#F59E0B]">[선택]</strong> 내 조건에 맞는 정부 지원금 공고·창업 비용 절감 혜택 안내 수신에 동의합니다. (미동의 시에도 무료 이용 동일 ·{' '}
+                <Link href="/privacy" className="underline text-[#9CA3AF] hover:text-white">
+                  개인정보처리방침
+                </Link>
+                )
+              </span>
+            </label>
           </div>
         </div>
 

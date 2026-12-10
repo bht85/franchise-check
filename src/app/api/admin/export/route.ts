@@ -56,7 +56,37 @@ export async function GET(req: NextRequest) {
   let csv = ''
   let filename = `fc-check-${exportType}-${dateStamp}.csv`
 
-  if (exportType === 'leads') {
+  if (exportType === 'anon_stats') {
+    filename = `fc-check-anon-stats-${dateStamp}.csv`
+    const header = ['구분', '항목', '건수', '비중(%)']
+    const totalM = Math.max(1, snapshot.anonStats.totalMembers)
+    const rows: Array<Array<string | number>> = [
+      ['전체요약', '누적 가입 회원(익명 집계)', snapshot.anonStats.totalMembers, 100],
+      ['전체요약', '누적 브랜드 검증 세션', snapshot.anonStats.totalSessions, 100],
+      ['전체요약', '고의도(점포확보·2개월내)', snapshot.anonStats.highIntentCount, Math.round((snapshot.anonStats.highIntentCount / totalM) * 100)],
+      ['전체요약', '혜택 수신 동의 비율', snapshot.optInUsersCount, snapshot.anonStats.optInRatePct],
+      ...snapshot.capitalBuckets.map((b) => [
+        '자기자본구간',
+        b.label,
+        b.count,
+        Math.round((b.count / totalM) * 100),
+      ]),
+      ...snapshot.anonStats.regionDistribution.map((r) => ['희망지역', r.label, r.count, r.sharePct]),
+      ...snapshot.anonStats.industryDistribution.map((r) => ['관심업종', r.label, r.count, r.sharePct]),
+      ...snapshot.anonStats.pyeongDistribution.map((r) => ['예상매장평수', r.label, r.count, r.sharePct]),
+      ...snapshot.anonStats.storeStatusDistribution.map((r) => ['점포준비상태', r.label, r.count, r.sharePct]),
+      ...snapshot.anonStats.timelineDistribution.map((r) => ['예상오픈시기', r.label, r.count, r.sharePct]),
+      ...snapshot.anonStats.loanDistribution.map((r) => ['자금대출계획', r.label, r.count, r.sharePct]),
+      ...snapshot.topBrands.map((b) => [
+        '관심브랜드TOP',
+        b.name,
+        b.count,
+        Math.round((b.count / Math.max(1, snapshot.totalSessions)) * 100),
+      ]),
+      ...snapshot.anonStats.compareCombinations.map((c) => ['다중비교조합', c.label, c.count, c.sharePct]),
+    ]
+    csv = toCsvLines([header, ...rows])
+  } else if (exportType === 'leads') {
     filename = `fc-check-leads-${dateStamp}.csv`
     const header = [
       '신청유형',
@@ -118,6 +148,8 @@ export async function GET(req: NextRequest) {
       '대출계획',
       '관심업종',
       '창업희망지역',
+      '예상매장평수',
+      '점포준비상태',
       '오픈시기',
       '상담연락처',
       '가입일시',
@@ -136,6 +168,8 @@ export async function GET(req: NextRequest) {
       m.loanPlan,
       m.targetIndustry,
       m.targetRegion,
+      m.storePyeongBand,
+      m.storeStatus,
       m.openTimeline,
       m.contactPhone ?? '',
       m.createdAt,

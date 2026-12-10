@@ -6,10 +6,17 @@ import {
   verifySameOrigin,
 } from '@/lib/security'
 import { fetchUserPersonalizationByUserId } from '@/lib/server-personalization'
-import type { SavedCompareEntry, ToolCalculatorPrefs } from '@/lib/user-matching'
+import {
+  STORE_PYEONG_OPTIONS,
+  STORE_STATUS_OPTIONS,
+  type SavedCompareEntry,
+  type ToolCalculatorPrefs,
+} from '@/lib/user-matching'
 
 const ALLOWED_LOAN_VALUES = new Set(['', 'no', 'partial', 'major', 'true', 'false'])
 const ALLOWED_TIMELINE_VALUES = new Set(['', 'within_2m', 'within_6m', 'after_6m', 'transfer'])
+const ALLOWED_PYEONG_VALUES = new Set(['', ...STORE_PYEONG_OPTIONS.map((o) => o.value)])
+const ALLOWED_STORE_STATUS_VALUES = new Set(['', ...STORE_STATUS_OPTIONS.map((o) => o.value)])
 const ALLOWED_EXTRA_KEYS = new Set([
   'demolition',
   'electric',
@@ -134,6 +141,8 @@ export async function GET(req: NextRequest) {
         target_industry: String(prefs.target_industry ?? ''),
         use_loan: String(prefs.use_loan ?? ''),
         open_timeline: String(prefs.open_timeline ?? ''),
+        store_pyeong_band: String(prefs.store_pyeong_band ?? ''),
+        store_status: String(prefs.store_status ?? ''),
       },
     },
     { headers: { 'Cache-Control': 'private, no-store' } }
@@ -231,6 +240,20 @@ export async function POST(req: NextRequest) {
     const rawTimeline = String(incoming.open_timeline ?? '').trim()
     if (ALLOWED_TIMELINE_VALUES.has(rawTimeline)) {
       safeUpdates.open_timeline = rawTimeline
+    }
+  }
+
+  if ('store_pyeong_band' in incoming) {
+    const rawPyeong = String(incoming.store_pyeong_band ?? '').trim()
+    if (ALLOWED_PYEONG_VALUES.has(rawPyeong)) {
+      safeUpdates.store_pyeong_band = rawPyeong
+    }
+  }
+
+  if ('store_status' in incoming) {
+    const rawStatus = String(incoming.store_status ?? '').trim()
+    if (ALLOWED_STORE_STATUS_VALUES.has(rawStatus)) {
+      safeUpdates.store_status = rawStatus
     }
   }
 

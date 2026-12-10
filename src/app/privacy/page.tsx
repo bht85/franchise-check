@@ -51,7 +51,7 @@ export default function PrivacyPolicyPage() {
                 <strong className="text-[#E2E8F0]">카카오 간편 로그인 시:</strong> 카카오 계정 식별자, 닉네임(또는 이름), 프로필 이미지, 이메일(제공 동의 시)
               </li>
               <li>
-                <strong className="text-[#E2E8F0]">서비스 이용 과정(선택 입력):</strong> 창업 보유 자금, 대출 계획, 관심 업종, 희망 창업 지역, 예상 오픈 시기, 브랜드별 체크리스트 답변 및 업로드 서류
+                <strong className="text-[#E2E8F0]">서비스 이용 과정(선택 입력):</strong> 창업 보유 자금, 대출 계획, 관심 업종, 희망 창업 지역, 예상 오픈 시기, 예상 매장 규모(평수), 점포 준비 상태, 브랜드별 체크리스트 답변 및 업로드 서류
               </li>
               <li>
                 <strong className="text-[#E2E8F0]">브랜드 검증 후 추가 안내 직접 신청 시(선택):</strong> 성함(또는 닉네임), 휴대전화번호, 희망 지역, 예상 오픈 시기, 선호 안내 방식, 문의 메모

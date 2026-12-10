@@ -11,20 +11,75 @@ import {
   CheckCircle2,
   MapPin,
   Layers,
+  BarChart3,
+  ShieldCheck,
 } from 'lucide-react'
 import { formatKRW } from '@/types'
 import { cn } from '@/lib/utils'
-import type { AdminMemberRecord } from '@/lib/admin-data'
+import type { AdminAnonStats, AdminMemberRecord, AdminStatRow } from '@/lib/admin-data'
 
-type SegmentFilter = 'all' | 'opt_in' | 'capital_50m' | 'loan_planned' | 'multi_brand' | 'has_phone'
+type SegmentFilter =
+  | 'all'
+  | 'opt_in'
+  | 'high_intent'
+  | 'capital_50m'
+  | 'loan_planned'
+  | 'multi_brand'
+  | 'has_phone'
 
 interface Props {
   members: AdminMemberRecord[]
   capitalBuckets: Array<{ label: string; count: number }>
   leadCount: number
+  topBrands: Array<{ name: string; count: number }>
+  anonStats: AdminAnonStats
 }
 
-export default function AdminMembersClient({ members, capitalBuckets, leadCount }: Props) {
+function AnonStatCard({
+  title,
+  rows,
+  emptyText = '아직 수집된 항목이 없습니다.',
+}: {
+  title: string
+  rows: AdminStatRow[]
+  emptyText?: string
+}) {
+  return (
+    <div className="bg-[#0B0C10] border border-white/10 rounded-xl p-4 space-y-2.5">
+      <h4 className="text-xs font-bold text-[#F59E0B]">{title}</h4>
+      {rows.length > 0 ? (
+        <div className="space-y-2">
+          {rows.map((r) => (
+            <div key={r.label} className="space-y-1">
+              <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                <span className="text-[#E2E8F0] truncate">{r.label}</span>
+                <span className="text-[#CBD5E1] font-semibold shrink-0">
+                  {r.count}명 ({r.sharePct}%)
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#F59E0B]/85"
+                  style={{ width: `${Math.max(4, r.sharePct)}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-[#717784]">{emptyText}</p>
+      )}
+    </div>
+  )
+}
+
+export default function AdminMembersClient({
+  members,
+  capitalBuckets,
+  leadCount,
+  topBrands,
+  anonStats,
+}: Props) {
   const [segment, setSegment] = useState<SegmentFilter>('all')
   const [query, setQuery] = useState('')
 
@@ -32,6 +87,9 @@ export default function AdminMembersClient({ members, capitalBuckets, leadCount 
     return {
       all: members.length,
       opt_in: members.filter((m) => m.marketingOptIn).length,
+      high_intent: members.filter(
+        (m) => m.storeStatusRaw === 'spot_secured' || m.openTimelineRaw === 'within_2m'
+      ).length,
       capital_50m: members.filter((m) => m.ownCapitalWon >= 50_000_000).length,
       loan_planned: members.filter(
         (m) => Boolean(m.loanPlan) && !m.loanPlan.includes('100%')
@@ -45,6 +103,13 @@ export default function AdminMembersClient({ members, capitalBuckets, leadCount 
     const q = query.trim().toLowerCase()
     return members.filter((m) => {
       if (segment === 'opt_in' && !m.marketingOptIn) return false
+      if (
+        segment === 'high_intent' &&
+        m.storeStatusRaw !== 'spot_secured' &&
+        m.openTimelineRaw !== 'within_2m'
+      ) {
+        return false
+      }
       if (segment === 'capital_50m' && m.ownCapitalWon < 50_000_000) return false
       if (segment === 'loan_planned' && (!m.loanPlan || m.loanPlan.includes('100%'))) return false
       if (segment === 'multi_brand' && m.sessionCount < 2) return false
@@ -56,6 +121,8 @@ export default function AdminMembersClient({ members, capitalBuckets, leadCount 
         m.nickname,
         m.targetRegion,
         m.targetIndustry,
+        m.storePyeongBand,
+        m.storeStatus,
         m.contactPhone ?? '',
         ...m.brandNames,
       ]
@@ -104,6 +171,13 @@ export default function AdminMembersClient({ members, capitalBuckets, leadCount 
           >
             <Download size={14} />
             상담 리드 CSV ({leadCount}건)
+          </a>
+          <a
+            href="/api/admin/export?type=anon_stats"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold transition-colors"
+          >
+            <Download size={14} />
+            익명 통계 CSV (B2B)
           </a>
         </div>
       </div>
@@ -213,6 +287,7 @@ export default function AdminMembersClient({ members, capitalBuckets, leadCount 
                 [
                   ['all', `전체 (${counts.all})`],
                   ['opt_in', `수신동의 (${counts.opt_in})`],
+                  ['high_intent', `점포확보·2개월내 (${counts.high_intent})`],
                   ['capital_50m', `자본 5천만+ (${counts.capital_50m})`],
                   ['loan_planned', `대출 예정 (${counts.loan_planned})`],
                   ['multi_brand', `2개+ 브랜드 비교 (${counts.multi_brand})`],
@@ -335,7 +410,11 @@ export default function AdminMembersClient({ members, capitalBuckets, leadCount 
                   </td>
 
                   <td className="px-4 py-3.5 text-xs">
-                    {m.targetRegion || m.targetIndustry || m.openTimeline ? (
+                    {m.targetRegion ||
+                    m.targetIndustry ||
+                    m.openTimeline ||
+                    m.storePyeongBand ||
+                    m.storeStatus ? (
                       <div className="space-y-0.5">
                         {m.targetRegion && (
                           <p className="text-[#E2E8F0] font-medium flex items-center gap-1">
@@ -346,6 +425,11 @@ export default function AdminMembersClient({ members, capitalBuckets, leadCount 
                         {(m.targetIndustry || m.openTimeline) && (
                           <p className="text-[#9CA3AF]">
                             {[m.targetIndustry, m.openTimeline].filter(Boolean).join(' · ')}
+                          </p>
+                        )}
+                        {(m.storePyeongBand || m.storeStatus) && (
+                          <p className="text-[11px] text-[#FBBF24]">
+                            {[m.storePyeongBand, m.storeStatus].filter(Boolean).join(' · ')}
                           </p>
                         )}
                       </div>
@@ -388,6 +472,54 @@ export default function AdminMembersClient({ members, capitalBuckets, leadCount 
               )}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* 비식별 익명 통계 리포트 (B2B 리서치 · 외부 제휴 제안용) */}
+      <div className="bg-[#13151C] rounded-2xl border border-emerald-500/25 p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-wider text-emerald-400 uppercase mb-1">
+              <ShieldCheck size={13} />
+              ANONYMIZED B2B INSIGHTS
+            </span>
+            <h3 className="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+              <BarChart3 size={17} className="text-emerald-400" />
+              비식별 익명 창업 통계 (외부 리서치 · 제휴 제안용)
+            </h3>
+            <p className="text-xs text-[#9CA3AF] mt-1 break-keep">
+              이름·이메일·전화번호 등 개인 식별 정보를 완전히 제외한 순수 집계 통계입니다. 금융·상권·인테리어 제휴 제안서나 시장 트렌드 자료로 활용할 수 있습니다.
+            </p>
+          </div>
+          <a
+            href="/api/admin/export?type=anon_stats"
+            className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold transition-colors"
+          >
+            <Download size={14} />
+            익명 통계 CSV 내려받기
+          </a>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <AnonStatCard title="희망 지역 분포" rows={anonStats.regionDistribution} />
+          <AnonStatCard title="관심 업종 분포" rows={anonStats.industryDistribution} />
+          <AnonStatCard title="예상 매장 평수" rows={anonStats.pyeongDistribution} />
+          <AnonStatCard title="점포 준비 상태" rows={anonStats.storeStatusDistribution} />
+          <AnonStatCard title="예상 오픈 시기" rows={anonStats.timelineDistribution} />
+          <AnonStatCard title="자금 · 대출 계획" rows={anonStats.loanDistribution} />
+          <AnonStatCard
+            title="인기 검증 브랜드 TOP"
+            rows={topBrands.map((b) => ({
+              label: b.name,
+              count: b.count,
+              sharePct: Math.round((b.count / Math.max(1, anonStats.totalSessions)) * 100),
+            }))}
+          />
+          <AnonStatCard
+            title="함께 비교한 브랜드 조합"
+            rows={anonStats.compareCombinations}
+            emptyText="2개 이상 브랜드를 검토한 회원이 늘어나면 자동 집계됩니다."
+          />
         </div>
       </div>
     </div>

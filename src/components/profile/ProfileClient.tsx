@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Save, CheckCircle2, AlertCircle } from 'lucide-react'
+import { STORE_PYEONG_OPTIONS, STORE_STATUS_OPTIONS } from '@/lib/user-matching'
 
 interface ProfileClientProps {
   initialPreferences: Record<string, unknown>
@@ -129,6 +130,46 @@ export default function ProfileClient({ initialPreferences }: ProfileClientProps
               <option value="within_6m">3~6개월 내 창업 준비 중</option>
               <option value="after_6m">6개월 이후 · 사전 정보 수집</option>
               <option value="transfer">기존 매장 양도양수 · 업종 전환</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label htmlFor="pref-store-pyeong" className="block text-sm font-semibold text-[#F8FAFC]">
+              예상 매장 규모 (평수)
+            </label>
+            <select
+              id="pref-store-pyeong"
+              value={String(preferences.store_pyeong_band ?? '')}
+              onChange={(e) => handleChange('store_pyeong_band', e.target.value)}
+              className={`${inputBase} text-sm font-medium`}
+            >
+              <option value="">선택 안 함</option>
+              {STORE_PYEONG_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="pref-store-status" className="block text-sm font-semibold text-[#F8FAFC]">
+              점포 준비 · 계약 상태
+            </label>
+            <select
+              id="pref-store-status"
+              value={String(preferences.store_status ?? '')}
+              onChange={(e) => handleChange('store_status', e.target.value)}
+              className={`${inputBase} text-sm font-medium`}
+            >
+              <option value="">선택 안 함</option>
+              {STORE_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
         </div>

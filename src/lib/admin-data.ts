@@ -1,5 +1,26 @@
 import { createSupabaseAdminClient } from '@/lib/supabase/server'
+import { STORE_PYEONG_LABELS, STORE_STATUS_LABELS } from '@/lib/user-matching'
 import type { ConsultationLead, ReportData } from '@/types'
+
+export interface AdminStatRow {
+  label: string
+  count: number
+  sharePct: number
+}
+
+export interface AdminAnonStats {
+  totalMembers: number
+  totalSessions: number
+  optInRatePct: number
+  highIntentCount: number
+  regionDistribution: AdminStatRow[]
+  industryDistribution: AdminStatRow[]
+  pyeongDistribution: AdminStatRow[]
+  storeStatusDistribution: AdminStatRow[]
+  timelineDistribution: AdminStatRow[]
+  loanDistribution: AdminStatRow[]
+  compareCombinations: AdminStatRow[]
+}
 
 export interface AdminMemberRecord {
   userId: string
@@ -19,6 +40,10 @@ export interface AdminMemberRecord {
   targetIndustry: string
   targetRegion: string
   openTimeline: string
+  openTimelineRaw: string
+  storePyeongBand: string
+  storeStatus: string
+  storeStatusRaw: string
   marketingOptIn: boolean
   marketingOptInAt: string | null
   leadTypes: string[]
@@ -36,6 +61,7 @@ export interface AdminDashboardSnapshot {
   allLeads: ConsultationLead[]
   topBrands: Array<{ name: string; count: number }>
   capitalBuckets: Array<{ label: string; count: number }>
+  anonStats: AdminAnonStats
   recentSessions: Array<{
     id: string
     created_at: string
@@ -85,6 +111,28 @@ const LOAN_LABELS: Record<string, string> = {
   major: '대출 비중 높음 (30%+)',
   true: '대출 예정',
   false: '자기자본 100%',
+}
+
+function incrementCount(map: Map<string, number>, key: string) {
+  const k = key.trim()
+  if (!k) return
+  map.set(k, (map.get(k) ?? 0) + 1)
+}
+
+function toRankedStats(
+  map: Map<string, number>,
+  totalBase: number,
+  limit = 8
+): AdminStatRow[] {
+  const denom = Math.max(1, totalBase)
+  return Array.from(map.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([label, count]) => ({
+      label,
+      count,
+      sharePct: Math.round((count / denom) * 100),
+    }))
 }
 
 /**
@@ -279,6 +327,10 @@ export async function loadAdminSnapshot(): Promise<AdminDashboardSnapshot> {
       const monthlyLoanWon = Number(prefs.monthly_loan_payment || 0) || fallbackMonthlyLoan
       const rawTimeline = String(prefs.open_timeline ?? '')
       const openTimeline = TIMELINE_LABELS[rawTimeline] || rawTimeline
+      const rawPyeong = String(prefs.store_pyeong_band ?? '')
+      const storePyeongBand = STORE_PYEONG_LABELS[rawPyeong] || rawPyeong
+      const rawStoreStatus = String(prefs.store_status ?? '')
+      const storeStatus = STORE_STATUS_LABELS[rawStoreStatus] || rawStoreStatus
 
       const providers = u.identities?.map((id) => id.provider) ?? []
       const provider: 'kakao' | 'email' | 'other' =
@@ -313,6 +365,10 @@ export async function loadAdminSnapshot(): Promise<AdminDashboardSnapshot> {
         targetIndustry: String(prefs.target_industry ?? ''),
         targetRegion: String(prefs.target_region ?? fallbackLocation ?? ''),
         openTimeline,
+        openTimelineRaw: rawTimeline,
+        storePyeongBand,
+        storeStatus,
+        storeStatusRaw: rawStoreStatus,
         marketingOptIn,
         marketingOptInAt: (prefs.marketing_opt_in_at as string | null) ?? null,
         leadTypes: Array.from(userLeadTypes),
@@ -362,9 +418,66 @@ export async function loadAdminSnapshot(): Promise<AdminDashboardSnapshot> {
     }
   })
 
+  const regionCounts = new Map<string, number>()
+  const industryCounts = new Map<string, number>()
+  const pyeongCounts = new Map<string, number>()
+  const storeStatusCounts = new Map<string, number>()
+  const timelineCounts = new Map<string, number>()
+  const loanCounts = new Map<string, number>()
+  const comparePairCounts = new Map<string, number>()
+
+  for (const m of members) {
+    const prefs = profileMap.get(m.userId) ?? {}
+    const regionTokens = Array.isArray(prefs.target_regions)
+      ? (prefs.target_regions as unknown[]).map((r) => String(r).trim()).filter(Boolean)
+      : m.targetRegion
+      ? m.targetRegion.split(',').map((r) => r.trim().split(/\s+/)[0]).filter(Boolean)
+      : []
+    for (const r of new Set(regionTokens)) incrementCount(regionCounts, r)
+
+    const industryTokens = m.targetIndustry
+      ? m.targetIndustry.split(',').map((s) => s.trim()).filter(Boolean)
+      : []
+    for (const ind of new Set(industryTokens)) incrementCount(industryCounts, ind)
+
+    incrementCount(pyeongCounts, m.storePyeongBand || '미입력')
+    incrementCount(storeStatusCounts, m.storeStatus || '미입력')
+    incrementCount(timelineCounts, m.openTimeline || '미입력')
+    incrementCount(loanCounts, m.loanPlan || '미입력')
+
+    if (m.brandNames.length >= 2) {
+      const sorted = [...m.brandNames].sort()
+      for (let i = 0; i < sorted.length && i < 4; i++) {
+        for (let j = i + 1; j < sorted.length && j < 4; j++) {
+          incrementCount(comparePairCounts, `${sorted[i]} vs ${sorted[j]}`)
+        }
+      }
+    }
+  }
+
+  const totalMembers = members.length
+  const optInUsersCount = members.filter((m) => m.marketingOptIn).length
+  const highIntentCount = members.filter(
+    (m) => m.storeStatusRaw === 'spot_secured' || m.openTimelineRaw === 'within_2m'
+  ).length
+
+  const anonStats: AdminAnonStats = {
+    totalMembers,
+    totalSessions: totalCountRes.count ?? sessions.length,
+    optInRatePct: totalMembers > 0 ? Math.round((optInUsersCount / totalMembers) * 100) : 0,
+    highIntentCount,
+    regionDistribution: toRankedStats(regionCounts, totalMembers, 8),
+    industryDistribution: toRankedStats(industryCounts, totalMembers, 6),
+    pyeongDistribution: toRankedStats(pyeongCounts, totalMembers, 5),
+    storeStatusDistribution: toRankedStats(storeStatusCounts, totalMembers, 5),
+    timelineDistribution: toRankedStats(timelineCounts, totalMembers, 5),
+    loanDistribution: toRankedStats(loanCounts, totalMembers, 4),
+    compareCombinations: toRankedStats(comparePairCounts, Math.max(1, members.filter((m) => m.brandNames.length >= 2).length), 8),
+  }
+
   return {
-    totalUsers: members.length,
-    optInUsersCount: members.filter((m) => m.marketingOptIn).length,
+    totalUsers: totalMembers,
+    optInUsersCount,
     capitalKnownCount: members.filter((m) => m.ownCapitalWon > 0 || Boolean(m.targetRegion)).length,
     totalSessions: totalCountRes.count ?? sessions.length,
     todaySessions: todayCountRes.count ?? 0,
@@ -373,6 +486,7 @@ export async function loadAdminSnapshot(): Promise<AdminDashboardSnapshot> {
     allLeads,
     topBrands,
     capitalBuckets,
+    anonStats,
     recentSessions,
   }
 }

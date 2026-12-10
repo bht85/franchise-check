@@ -22,6 +22,8 @@ export default async function AdminMembersPage() {
       members={snapshot.members}
       capitalBuckets={snapshot.capitalBuckets}
       leadCount={snapshot.allLeads.length}
+      topBrands={snapshot.topBrands}
+      anonStats={snapshot.anonStats}
     />
   )
 }

@@ -31,6 +31,28 @@ export interface SavedCompareEntry {
   savedAt: string
 }
 
+export const STORE_PYEONG_OPTIONS = [
+  { value: 'under_10', label: '10평 미만 (테이크아웃·소형)' },
+  { value: '10_to_20', label: '10~20평 (일반 매장)' },
+  { value: '20_to_30', label: '20~30평 (중형 홀)' },
+  { value: 'over_30', label: '30평 이상 (대형 매장)' },
+] as const
+
+export const STORE_STATUS_OPTIONS = [
+  { value: 'brand_only', label: '브랜드 탐색 중' },
+  { value: 'searching_spot', label: '점포·자리 찾는 중' },
+  { value: 'spot_secured', label: '점포 가계약·임대 완료' },
+  { value: 'operating', label: '기존 매장 운영·전환' },
+] as const
+
+export const STORE_PYEONG_LABELS: Record<string, string> = Object.fromEntries(
+  STORE_PYEONG_OPTIONS.map((o) => [o.value, o.label])
+)
+
+export const STORE_STATUS_LABELS: Record<string, string> = Object.fromEntries(
+  STORE_STATUS_OPTIONS.map((o) => [o.value, o.label])
+)
+
 export interface UserPreferencesShape {
   target_region?: unknown
   target_regions?: unknown
@@ -39,6 +61,8 @@ export interface UserPreferencesShape {
   open_timeline?: unknown
   use_loan?: unknown
   own_capital?: unknown
+  store_pyeong_band?: unknown
+  store_status?: unknown
   tool_calculator?: unknown
   saved_compares?: unknown
 }
