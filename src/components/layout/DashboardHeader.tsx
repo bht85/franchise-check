@@ -7,6 +7,7 @@ import { Plus, UserCircle, LogOut } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import OnboardingModal from '@/components/ui/OnboardingModal'
+import MobileNavMenu from '@/components/layout/MobileNavMenu'
 import { useLoginHref } from '@/lib/use-login-href'
 
 interface DashboardHeaderProps {
@@ -60,7 +61,7 @@ export default function DashboardHeader({
   return (
     <>
     <header className="sticky top-0 z-40 bg-[#0B0C10]/92 backdrop-blur-md border-b border-white/10">
-      <div className="max-w-5xl h-16 mx-auto px-4 sm:px-6 flex justify-between items-center gap-4">
+      <div className="max-w-5xl h-14 sm:h-16 mx-auto px-4 sm:px-6 flex justify-between items-center gap-3 sm:gap-4">
         <div className="flex items-center gap-7 min-w-0">
           <Link href={isLoggedIn ? '/dashboard' : '/'} className="flex items-center gap-2.5 shrink-0">
             <img
@@ -95,7 +96,7 @@ export default function DashboardHeader({
         <div className="flex items-center gap-2 shrink-0">
           <Link
             href="/session/new"
-            className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-bold text-[#0B0C10] bg-[#F59E0B] px-3.5 py-2 rounded-xl hover:bg-[#FBBF24] transition-all active:scale-[0.98]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm font-bold text-[#0B0C10] bg-[#F59E0B] px-3 sm:px-3.5 py-2 rounded-xl hover:bg-[#FBBF24] transition-all active:scale-[0.98]"
           >
             <Plus size={15} strokeWidth={2.5} />
             <span className="hidden sm:inline">새 브랜드 검증</span>
@@ -106,7 +107,7 @@ export default function DashboardHeader({
             <>
               <Link
                 href="/profile"
-                className="w-9 h-9 bg-white/8 border border-white/10 rounded-xl flex items-center justify-center text-[#CBD5E1] hover:border-[#F59E0B]/50 transition-all overflow-hidden shrink-0"
+                className="hidden md:flex w-9 h-9 bg-white/8 border border-white/10 rounded-xl items-center justify-center text-[#CBD5E1] hover:border-[#F59E0B]/50 transition-all overflow-hidden shrink-0"
                 title="내 정보"
               >
                 {avatarUrl ? (
@@ -117,7 +118,7 @@ export default function DashboardHeader({
               </Link>
               <button
                 onClick={handleLogout}
-                className="w-9 h-9 bg-white/8 border border-white/10 rounded-xl flex items-center justify-center text-[#9CA3AF] hover:text-rose-400 hover:border-rose-500/40 transition-colors shrink-0 cursor-pointer"
+                className="hidden md:flex w-9 h-9 bg-white/8 border border-white/10 rounded-xl items-center justify-center text-[#9CA3AF] hover:text-rose-400 hover:border-rose-500/40 transition-colors shrink-0 cursor-pointer"
                 title="로그아웃"
                 aria-label="로그아웃"
               >
@@ -127,34 +128,21 @@ export default function DashboardHeader({
           ) : (
             <Link
               href={loginHref}
-              className="text-sm font-semibold text-white bg-white/8 border border-white/12 hover:bg-white/14 px-3.5 py-2 rounded-xl transition-colors"
+              className="hidden md:inline-flex text-sm font-semibold text-white bg-white/8 border border-white/12 hover:bg-white/14 px-3.5 py-2 rounded-xl transition-colors"
             >
               로그인
             </Link>
           )}
+
+          <MobileNavMenu
+            items={navItems}
+            isLoggedIn={isLoggedIn}
+            loginHref={loginHref}
+            avatarUrl={avatarUrl}
+            onLogout={handleLogout}
+          />
         </div>
       </div>
-
-      {/* 모바일 전용 빠른 메뉴 바 */}
-      <nav className="md:hidden border-t border-white/8 px-4 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
-        {navItems.map((item) => {
-          const active = pathname === item.href
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                'px-3.5 py-1.5 min-h-[34px] inline-flex items-center rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors border',
-                active
-                  ? 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/40 font-bold'
-                  : 'text-[#CBD5E1] bg-white/5 border-white/10 hover:text-white'
-              )}
-            >
-              {item.label}
-            </Link>
-          )
-        })}
-      </nav>
     </header>
     <OnboardingModal isLoggedIn={isLoggedIn} />
     </>

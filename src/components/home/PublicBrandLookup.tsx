@@ -13,6 +13,7 @@ import {
   Store,
   AlertTriangle,
   Layers,
+  ChevronDown,
   X,
 } from 'lucide-react'
 import { formatKRW } from '@/types'
@@ -118,6 +119,7 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
   const [selected, setSelected] = useState<FtcBrandSummary | null>(initialBrand)
   const [detailFailedKey, setDetailFailedKey] = useState<string | null>(null)
   const [activeChip, setActiveChip] = useState<string>('메가커피')
+  const [showMobileDetails, setShowMobileDetails] = useState(false)
   const [isChipLoading, setIsChipLoading] = useState(!initialBrand)
   const boxRef = useRef<HTMLDivElement | null>(null)
   const skipNextSearchRef = useRef(false)
@@ -306,17 +308,18 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
   return (
     <div
       ref={boxRef}
-      className="mt-6 rounded-3xl bg-[#13151C] border border-[#F59E0B]/30 p-5 sm:p-8 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.85)]"
+      className="mt-4 sm:mt-6 rounded-2xl sm:rounded-3xl bg-[#13151C] border border-[#F59E0B]/30 p-4 sm:p-8 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.85)]"
     >
       {/* 상단 타이틀 & 검색창 */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 sm:gap-4 mb-4 sm:mb-5">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[11px] font-bold text-[#F59E0B] mb-2.5">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:py-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[11px] font-bold text-[#F59E0B] mb-2">
             <Building2 size={12} />
-            로그인 없이 즉시 조회 · 공정위 2025 공식 정보공개서 11,724개 브랜드
+            <span>공정위 2025 공식 정보공개서</span>
+            <span className="hidden sm:inline">· 로그인 없이 11,724개 브랜드 즉시 조회</span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight break-keep">
-            관심 브랜드의 <span className="text-[#F59E0B]">공식 매출·폐점률</span>을 동종 업종 평균과 비교해 보세요
+          <h2 className="text-lg sm:text-2xl font-extrabold text-white tracking-tight break-keep">
+            관심 브랜드의 <span className="text-[#F59E0B]">공식 매출·폐점률</span>을 바로 확인해 보세요
           </h2>
         </div>
 
@@ -451,27 +454,27 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
           </div>
 
           {/* 4대 공식 지표 요약 */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-[#0B0C10] border border-white/12 rounded-2xl p-4">
-              <div className="flex items-center gap-1.5 text-xs text-[#9CA3AF] mb-1">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="bg-[#0B0C10] border border-white/12 rounded-xl sm:rounded-2xl p-3 sm:p-4">
+              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#9CA3AF] mb-1">
                 <Store size={13} className="text-[#F59E0B] shrink-0" />
                 전국 가맹점 수
               </div>
-              <p className="text-lg sm:text-xl font-extrabold text-white tabular-nums">
+              <p className="text-base sm:text-xl font-extrabold text-white tabular-nums">
                 {selected.storeCount.toLocaleString()}개
               </p>
-              <p className="text-[11px] sm:text-xs text-[#9CA3AF] mt-1 tabular-nums leading-snug break-keep">
+              <p className="hidden sm:block text-xs text-[#9CA3AF] mt-1 tabular-nums leading-snug break-keep">
                 신규 +{selected.newCount.toLocaleString()} · 명의변경 {selected.transferCount.toLocaleString()}
               </p>
             </div>
 
-            <div className="bg-[#0B0C10] border border-white/12 rounded-2xl p-4">
-              <div className="flex items-center gap-1.5 text-xs text-[#9CA3AF] mb-1">
+            <div className="bg-[#0B0C10] border border-white/12 rounded-xl sm:rounded-2xl p-3 sm:p-4">
+              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#9CA3AF] mb-1">
                 <AlertTriangle size={13} className="text-[#F59E0B] shrink-0" />
                 연간 해지·종료율
               </div>
               <p
-                className={`text-lg sm:text-xl font-extrabold tabular-nums ${
+                className={`text-base sm:text-xl font-extrabold tabular-nums ${
                   selected.closureRatePct >= 12
                     ? 'text-rose-400'
                     : selected.closureRatePct >= 6
@@ -481,104 +484,123 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
               >
                 {selected.closureRatePct}%
               </p>
-              <p className="text-[11px] sm:text-xs text-[#9CA3AF] mt-1 tabular-nums leading-snug">
+              <p className="hidden sm:block text-xs text-[#9CA3AF] mt-1 tabular-nums leading-snug">
                 해지 {selected.cancelCount} · 종료 {selected.endCount}개
               </p>
             </div>
 
-            <div className="bg-[#0B0C10] border border-white/12 rounded-2xl p-4">
-              <div className="flex items-center gap-1.5 text-xs text-[#9CA3AF] mb-1">
+            <div className="bg-[#0B0C10] border border-white/12 rounded-xl sm:rounded-2xl p-3 sm:p-4">
+              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#9CA3AF] mb-1">
                 <TrendingUp size={13} className="text-[#F59E0B] shrink-0" />
                 공식 월평균 매출
               </div>
-              <p className="text-lg sm:text-xl font-extrabold text-[#F59E0B] tabular-nums">
+              <p className="text-base sm:text-xl font-extrabold text-[#F59E0B] tabular-nums">
                 {selected.monthlyAvgSalesWon > 0 ? formatKRW(selected.monthlyAvgSalesWon) : '미공시'}
               </p>
-              <p className="text-[11px] sm:text-xs text-[#9CA3AF] mt-1 tabular-nums leading-snug">
+              <p className="hidden sm:block text-xs text-[#9CA3AF] mt-1 tabular-nums leading-snug">
                 {selected.annualAvgSalesWon > 0
                   ? `연평균 ${formatKRW(selected.annualAvgSalesWon)}`
                   : '직영 또는 5개점 미만'}
               </p>
             </div>
 
-            <div className="bg-[#0B0C10] border border-white/12 rounded-2xl p-4">
-              <div className="flex items-center gap-1.5 text-xs text-[#9CA3AF] mb-1">
+            <div className="bg-[#0B0C10] border border-white/12 rounded-xl sm:rounded-2xl p-3 sm:p-4">
+              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#9CA3AF] mb-1">
                 <ShieldCheck size={13} className="text-[#F59E0B] shrink-0" />
                 공식 초기 창업비
               </div>
-              <p className="text-lg sm:text-xl font-extrabold text-white tabular-nums">
+              <p className="text-base sm:text-xl font-extrabold text-white tabular-nums">
                 {selected.totalStartupCostWon > 0 ? formatKRW(selected.totalStartupCostWon) : '미공시'}
               </p>
-              <p className="text-[11px] sm:text-xs text-[#9CA3AF] mt-1 leading-snug break-keep">
+              <p className="hidden sm:block text-xs text-[#9CA3AF] mt-1 leading-snug break-keep">
                 점포 보증금·별도공사 제외
               </p>
             </div>
           </div>
 
-          {/* 동종 업종 평균 대비 3대 비교 그래프 */}
-          {bench && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3">
-              {selected.monthlyAvgSalesWon > 0 && bench.avgMonthlySalesWon > 0 && (
+          {/* 모바일 전용: 상세 비교 그래프·재무·지역 분포 접기/펼치기 (PC에서는 항상 노출) */}
+          <button
+            type="button"
+            onClick={() => setShowMobileDetails((prev) => !prev)}
+            className="md:hidden w-full py-2.5 px-3.5 rounded-xl bg-[#0B0C10] border border-white/12 text-xs font-bold text-[#CBD5E1] hover:text-white flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <span>
+              {showMobileDetails
+                ? '업종 평균 · 재무 · 지역 분포 접기'
+                : '업종 평균 비교 · 본사 재무 · 지역 분포 더보기'}
+            </span>
+            <ChevronDown
+              size={14}
+              className={`text-[#F59E0B] transition-transform ${showMobileDetails ? 'rotate-180' : ''}`}
+            />
+          </button>
+
+          <div className={showMobileDetails ? 'space-y-4' : 'hidden md:block space-y-4'}>
+            {/* 동종 업종 평균 대비 3대 비교 그래프 */}
+            {bench && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3">
+                {selected.monthlyAvgSalesWon > 0 && bench.avgMonthlySalesWon > 0 && (
+                  <CompareBarRow
+                    label="월평균 매출 비교"
+                    brandValueText={formatKRW(selected.monthlyAvgSalesWon)}
+                    avgValueText={formatKRW(bench.avgMonthlySalesWon)}
+                    brandRaw={selected.monthlyAvgSalesWon}
+                    avgRaw={bench.avgMonthlySalesWon}
+                    categoryName={bench.categoryName}
+                  />
+                )}
                 <CompareBarRow
-                  label="월평균 매출 비교"
-                  brandValueText={formatKRW(selected.monthlyAvgSalesWon)}
-                  avgValueText={formatKRW(bench.avgMonthlySalesWon)}
-                  brandRaw={selected.monthlyAvgSalesWon}
-                  avgRaw={bench.avgMonthlySalesWon}
-                  categoryName={bench.categoryName}
-                />
-              )}
-              <CompareBarRow
-                label="해지·종료(폐점)율 비교"
-                brandValueText={`${selected.closureRatePct}%`}
-                avgValueText={`${bench.avgClosureRatePct}%`}
-                brandRaw={selected.closureRatePct}
-                avgRaw={bench.avgClosureRatePct}
-                lowerIsBetter
-                categoryName={bench.categoryName}
-              />
-              {selected.totalStartupCostWon > 0 && bench.avgStartupCostWon > 0 && (
-                <CompareBarRow
-                  label="초기 창업비용 비교"
-                  brandValueText={formatKRW(selected.totalStartupCostWon)}
-                  avgValueText={formatKRW(bench.avgStartupCostWon)}
-                  brandRaw={selected.totalStartupCostWon}
-                  avgRaw={bench.avgStartupCostWon}
+                  label="해지·종료(폐점)율 비교"
+                  brandValueText={`${selected.closureRatePct}%`}
+                  avgValueText={`${bench.avgClosureRatePct}%`}
+                  brandRaw={selected.closureRatePct}
+                  avgRaw={bench.avgClosureRatePct}
                   lowerIsBetter
                   categoryName={bench.categoryName}
                 />
-              )}
-            </div>
-          )}
+                {selected.totalStartupCostWon > 0 && bench.avgStartupCostWon > 0 && (
+                  <CompareBarRow
+                    label="초기 창업비용 비교"
+                    brandValueText={formatKRW(selected.totalStartupCostWon)}
+                    avgValueText={formatKRW(bench.avgStartupCostWon)}
+                    brandRaw={selected.totalStartupCostWon}
+                    avgRaw={bench.avgStartupCostWon}
+                    lowerIsBetter
+                    categoryName={bench.categoryName}
+                  />
+                )}
+              </div>
+            )}
 
-          {/* 3개년 추세 · 평당 매출 내 평수 환산 · 시/도별 가맹/직영 분포 */}
-          <FtcDeepInsights
-            key={`${selected.brandName}::${selected.hqName}`}
-            brandName={selected.brandName}
-            businessStartDate={selected.businessStartDate}
-            hqRepName={selected.hqRepName}
-            majorProducts={selected.majorProducts}
-            storeCount={selected.storeCount}
-            directStoreCount={selected.directStoreCount}
-            newCount={selected.newCount}
-            closureCount={selected.closureCount}
-            transferCount={selected.transferCount}
-            turnoverCount={selected.turnoverCount}
-            turnoverRatePct={selected.turnoverRatePct}
-            monthlyAvgSalesWon={selected.monthlyAvgSalesWon}
-            areaMonthlySalesWon={selected.areaMonthlySalesWon}
-            estimatedAvgPyeong={selected.estimatedAvgPyeong}
-            history={selected.history}
-            regionalStores={selected.regionalStores}
-            interiorCost={selected.interiorCost}
-            hqFinancial={selected.hqFinancial}
-            lawViolation={selected.lawViolation}
-            loadingRegional={loadingDetail}
-          />
+            {/* 3개년 추세 · 평당 매출 내 평수 환산 · 시/도별 가맹/직영 분포 */}
+            <FtcDeepInsights
+              key={`${selected.brandName}::${selected.hqName}`}
+              brandName={selected.brandName}
+              businessStartDate={selected.businessStartDate}
+              hqRepName={selected.hqRepName}
+              majorProducts={selected.majorProducts}
+              storeCount={selected.storeCount}
+              directStoreCount={selected.directStoreCount}
+              newCount={selected.newCount}
+              closureCount={selected.closureCount}
+              transferCount={selected.transferCount}
+              turnoverCount={selected.turnoverCount}
+              turnoverRatePct={selected.turnoverRatePct}
+              monthlyAvgSalesWon={selected.monthlyAvgSalesWon}
+              areaMonthlySalesWon={selected.areaMonthlySalesWon}
+              estimatedAvgPyeong={selected.estimatedAvgPyeong}
+              history={selected.history}
+              regionalStores={selected.regionalStores}
+              interiorCost={selected.interiorCost}
+              hqFinancial={selected.hqFinancial}
+              lawViolation={selected.lawViolation}
+              loadingRegional={loadingDetail}
+            />
+          </div>
 
           {/* 세부 창업비 구성 안내 + 원탭 다음 행동 CTA 2종 */}
-          <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-xs text-[#8E95A2] tabular-nums break-keep">
+          <div className="pt-1 sm:pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="hidden sm:block text-xs text-[#8E95A2] tabular-nums break-keep">
               {selected.totalStartupCostWon > 0 ? (
                 <>
                   세부 등록비: 가맹비 {formatKRW(selected.franchiseFeeWon)} · 교육비{' '}
@@ -590,28 +612,30 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
               )}
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
-              <Link
-                href={`/compare?brands=${encodeURIComponent(selected.brandName)}&peers=1`}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B0C10] border border-white/18 text-xs sm:text-sm font-bold text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B] transition-all whitespace-nowrap"
-              >
-                <Layers size={15} className="text-[#F59E0B]" />
-                경쟁사와 표로 비교
-              </Link>
-              <Link
-                href={`/tools?brand=${encodeURIComponent(selected.brandName)}`}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B0C10] border border-[#F59E0B]/40 text-xs sm:text-sm font-bold text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B] transition-all whitespace-nowrap"
-              >
-                <Calculator size={15} className="text-[#F59E0B]" />
-                실수익 계산
-              </Link>
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-2.5 shrink-0">
               <Link
                 href={`/session/new?brand=${encodeURIComponent(selected.brandName)}&hq=${encodeURIComponent(selected.hqName)}`}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F59E0B] text-[#0B0C10] text-xs sm:text-sm font-extrabold hover:bg-[#FBBF24] transition-all whitespace-nowrap"
+                className="sm:order-3 inline-flex items-center justify-center gap-1.5 px-4 py-3 sm:py-2.5 rounded-xl bg-[#F59E0B] text-[#0B0C10] text-xs sm:text-sm font-extrabold hover:bg-[#FBBF24] transition-all whitespace-nowrap"
               >
                 본사 상담 조건 검증
                 <ArrowRight size={15} />
               </Link>
+              <div className="grid grid-cols-2 sm:flex gap-2 sm:gap-2.5">
+                <Link
+                  href={`/compare?brands=${encodeURIComponent(selected.brandName)}&peers=1`}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl bg-[#0B0C10] border border-white/18 text-xs sm:text-sm font-bold text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B] transition-all whitespace-nowrap"
+                >
+                  <Layers size={14} className="text-[#F59E0B]" />
+                  경쟁사 비교
+                </Link>
+                <Link
+                  href={`/tools?brand=${encodeURIComponent(selected.brandName)}`}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl bg-[#0B0C10] border border-[#F59E0B]/40 text-xs sm:text-sm font-bold text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B] transition-all whitespace-nowrap"
+                >
+                  <Calculator size={14} className="text-[#F59E0B]" />
+                  실수익 계산
+                </Link>
+              </div>
             </div>
           </div>
         </div>

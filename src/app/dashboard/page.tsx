@@ -2,37 +2,14 @@ import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import Link from 'next/link'
-import { ArrowRight, Clock, FileText, ShieldCheck, Layers } from 'lucide-react'
+import { ArrowRight, FileText, ShieldCheck, Layers } from 'lucide-react'
 import DashboardHeader from '@/components/layout/DashboardHeader'
+import DashboardSessionList, { type DashboardSessionItem } from '@/components/dashboard/DashboardSessionList'
 import { cn } from '@/lib/utils'
-import type { BrandSession, Brand, ReportData, ScoreLevel } from '@/types'
-import { getScoreLevel, SCORE_LEVEL_CONFIG } from '@/types'
+import type { BrandSession, Brand, ReportData } from '@/types'
 import { isAdminUser } from '@/lib/security'
 import WorkspaceSidebar from '@/components/dashboard/WorkspaceSidebar'
 import { buildPersonalizedMatchContext, type UserPreferencesShape } from '@/lib/user-matching'
-
-const SCORE_TONE: Record<ScoreLevel, { box: string; badge: string; label: string }> = {
-  good: {
-    box: 'bg-emerald-500/10 border-emerald-500/25',
-    badge: 'bg-emerald-500/20 text-emerald-300',
-    label: 'text-emerald-300',
-  },
-  needs_check: {
-    box: 'bg-amber-500/10 border-amber-500/25',
-    badge: 'bg-amber-500/20 text-[#FBBF24]',
-    label: 'text-[#F59E0B]',
-  },
-  caution: {
-    box: 'bg-orange-500/10 border-orange-500/25',
-    badge: 'bg-orange-500/20 text-orange-300',
-    label: 'text-orange-300',
-  },
-  very_high_risk: {
-    box: 'bg-rose-500/10 border-rose-500/25',
-    badge: 'bg-rose-500/20 text-rose-300',
-    label: 'text-rose-300',
-  },
-}
 
 export default async function DashboardPage() {
   const supabase = await createSupabaseServerClient()
@@ -106,6 +83,20 @@ export default async function DashboardPage() {
       }
     : null
 
+  const sessionItems: DashboardSessionItem[] = typedSessions.map((s) => {
+    const rd = Array.isArray(s.reports) ? s.reports[0]?.report_data : s.reports?.report_data
+    return {
+      id: s.id,
+      brandName: s.brand.brand_name,
+      hqName: s.brand.hq_name,
+      isCompleted: s.status === 'completed',
+      isPremium: Boolean(s.is_premium),
+      completionPct: s.completion_pct,
+      score: rd?.risk_result?.readiness_score,
+      updatedAt: s.updated_at,
+    }
+  })
+
   const isAdmin = isAdminUser(user.email)
   const avatarUrl = (user.user_metadata?.avatar_url || user.user_metadata?.picture || null) as string | null
 
@@ -118,15 +109,15 @@ export default async function DashboardPage() {
         initialAvatarUrl={avatarUrl}
       />
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-10">
         {/* 상단 요약 헤더 */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 mb-5 sm:mb-8">
           <div>
-            <p className="text-xs font-bold text-[#F59E0B] mb-1">WORKSPACE</p>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+            <p className="text-[11px] sm:text-xs font-bold text-[#F59E0B] mb-1">WORKSPACE</p>
+            <h1 className="text-xl sm:text-3xl font-extrabold text-white tracking-tight">
               내 가맹검증
             </h1>
-            <p className="text-sm text-[#9CA3AF] mt-1">
+            <p className="text-xs sm:text-sm text-[#9CA3AF] mt-1">
               검토 중인 브랜드의 진행 상태와 계약 준비도 점수를 한눈에 확인하세요.
             </p>
           </div>
@@ -188,12 +179,12 @@ export default async function DashboardPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                {/* 2개 이상 브랜드 검토 시: 나란히 비교 매트릭스 */}
+                {/* 2개 이상 브랜드 검토 시: 모바일 카드 비교 / PC 비교 매트릭스 */}
                 {typedSessions.length >= 2 ? (
-                  <section className="bg-[#13151C] rounded-2xl border border-[#F59E0B]/30 p-5 sm:p-6 mb-5">
-                    <div className="flex items-center justify-between gap-3 mb-4">
+                  <section className="bg-[#13151C] rounded-2xl border border-[#F59E0B]/30 p-4 sm:p-6 mb-4 sm:mb-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-3 sm:mb-4">
                       <div className="flex items-center gap-2">
-                        <Layers size={17} className="text-[#F59E0B]" />
+                        <Layers size={16} className="text-[#F59E0B]" />
                         <h2 className="text-sm sm:text-base font-bold text-white">
                           후보 브랜드 핵심 지표 비교
                         </h2>
@@ -211,11 +202,54 @@ export default async function DashboardPage() {
                           href="/session/new"
                           className="text-xs font-semibold text-[#F59E0B] hover:text-[#FBBF24]"
                         >
-                          + 비교 브랜드 무료 추가
+                          + 비교 브랜드 추가
                         </Link>
                       </div>
                     </div>
-                    <div className="overflow-x-auto -mx-2 px-2">
+
+                    {/* 모바일 전용: 글자 깨짐 없는 2열 요약 카드 비교 */}
+                    <div className="grid grid-cols-2 gap-2.5 md:hidden">
+                      {typedSessions.slice(0, 4).map((s) => {
+                        const rd = Array.isArray(s.reports)
+                          ? s.reports[0]?.report_data
+                          : s.reports?.report_data
+                        const sc = rd?.risk_result?.readiness_score
+                        const flags = rd?.flags ?? rd?.top_issues ?? []
+                        const crit = flags.filter((f) => f.severity === 'critical').length
+                        return (
+                          <Link
+                            key={s.id}
+                            href={s.status === 'completed' ? `/session/${s.id}/report` : `/session/${s.id}`}
+                            className="rounded-xl bg-[#0B0C10] border border-white/10 p-3 space-y-1.5 hover:border-[#F59E0B]/50 transition-colors"
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-xs font-bold text-white truncate">
+                                {s.brand.brand_name}
+                              </span>
+                              {s.is_premium && (
+                                <span className="text-[9px] bg-[#F59E0B]/20 text-[#F59E0B] px-1 py-0.5 rounded font-extrabold shrink-0">
+                                  PRO
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-base font-extrabold text-[#F59E0B] tabular-nums">
+                              {sc !== undefined ? `${sc}점` : `${s.completion_pct}% 진행`}
+                            </p>
+                            <p
+                              className={cn(
+                                'text-[11px] font-semibold tabular-nums',
+                                !rd ? 'text-[#717784]' : crit > 0 ? 'text-rose-400' : 'text-emerald-400'
+                              )}
+                            >
+                              {rd ? `즉시 위험 ${crit}건` : '리포트 생성 전'}
+                            </p>
+                          </Link>
+                        )
+                      })}
+                    </div>
+
+                    {/* 데스크톱 전용: 4열 상세 비교 표 */}
+                    <div className="hidden md:block overflow-x-auto -mx-2 px-2">
                       <table className="w-full text-xs sm:text-sm text-left min-w-[440px]">
                         <thead>
                           <tr className="border-b border-white/10 text-[#9CA3AF]">
@@ -326,106 +360,7 @@ export default async function DashboardPage() {
                   </div>
                 )}
 
-                {typedSessions.map((session, index) => {
-                  const reportData = Array.isArray(session.reports)
-                    ? session.reports[0]?.report_data
-                    : session.reports?.report_data
-
-                  const score = reportData?.risk_result?.readiness_score
-                  const level = score !== undefined ? getScoreLevel(score) : null
-                  const scoreCfg = level ? SCORE_LEVEL_CONFIG[level] : null
-                  const tone = level ? SCORE_TONE[level] : null
-                  const isCompleted = session.status === 'completed'
-
-                  return (
-                    <Link
-                      key={session.id}
-                      href={isCompleted ? `/session/${session.id}/report` : `/session/${session.id}`}
-                      className="block bg-[#13151C] rounded-2xl border border-white/10 p-5 sm:p-6 hover:border-[#F59E0B]/50 transition-all group"
-                    >
-                      <div className="flex justify-between items-start gap-3 mb-4">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2.5">
-                            <span className="text-sm font-black text-[#F59E0B] tabular-nums">
-                              {String(index + 1).padStart(2, '0')}
-                            </span>
-                            <h3 className="text-lg sm:text-xl font-bold text-white group-hover:text-[#F59E0B] transition-colors truncate">
-                              {session.brand.brand_name}
-                            </h3>
-                          </div>
-                          <p className="text-sm text-[#9CA3AF] mt-0.5 truncate pl-7">
-                            {session.brand.hq_name}
-                          </p>
-                        </div>
-                        <span
-                          className={cn(
-                            'text-xs font-semibold px-3 py-1 rounded-full border shrink-0',
-                            isCompleted
-                              ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/30'
-                              : 'bg-white/6 text-[#CBD5E1] border-white/12'
-                          )}
-                        >
-                          {isCompleted ? '완료됨' : '진행 중'}
-                        </span>
-                      </div>
-
-                      {!isCompleted && (
-                        <div className="mb-4">
-                          <div className="flex justify-between text-xs font-medium text-[#9CA3AF] mb-2">
-                            <span>점검 진행률</span>
-                            <span className="tabular-nums font-bold text-white">
-                              {session.completion_pct}%
-                            </span>
-                          </div>
-                          <div className="w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
-                            <div
-                              className="bg-[#F59E0B] h-1.5 rounded-full transition-all duration-500"
-                              style={{ width: `${session.completion_pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      )}
-
-                      {score !== undefined && scoreCfg && tone && (
-                        <div
-                          className={cn(
-                            'mb-4 p-4 rounded-xl border flex items-center justify-between gap-3',
-                            tone.box
-                          )}
-                        >
-                          <div>
-                            <span className={cn('text-xs font-semibold block mb-1', tone.label)}>
-                              {isCompleted ? '최종 검증 점수' : '중간 점검 점수'}
-                            </span>
-                            <span className="text-2xl font-extrabold text-white leading-none tabular-nums">
-                              {score}
-                              <span className="text-sm font-medium text-[#9CA3AF] ml-0.5">점</span>
-                            </span>
-                          </div>
-                          <span
-                            className={cn(
-                              'text-xs sm:text-sm font-semibold px-3 py-1 rounded-full shrink-0',
-                              tone.badge
-                            )}
-                          >
-                            {scoreCfg.label}
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-between pt-3 border-t border-white/8">
-                        <div className="flex items-center gap-1.5 text-xs text-[#717784] tabular-nums">
-                          <Clock size={13} />
-                          {new Date(session.updated_at).toLocaleDateString('ko-KR')}
-                        </div>
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#CBD5E1] group-hover:text-[#F59E0B] transition-colors">
-                          {isCompleted ? '리포트 보기' : '이어서 점검하기'}
-                          <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
-                        </span>
-                      </div>
-                    </Link>
-                  )
-                })}
+                <DashboardSessionList items={sessionItems} />
               </div>
             )}
           </div>
