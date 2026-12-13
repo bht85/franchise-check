@@ -1,0 +1,75 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { FileText } from 'lucide-react'
+import DashboardHeader from '@/components/layout/DashboardHeader'
+import SiteFooter from '@/components/layout/SiteFooter'
+import { OPERATOR_INFO } from '@/lib/operator-info'
+
+export const metadata: Metadata = {
+  title: '이용약관 | 가맹검증',
+  description:
+    '가맹검증(fc-check.shop) 서비스 이용 조건, 유료 건별 검증 결제·환불 규정 및 면책 사항 안내입니다.',
+  alternates: { canonical: '/terms' },
+}
+
+export default function TermsPage() {
+  return (
+    <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
+      <DashboardHeader />
+
+      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6">
+        <div>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-xs font-bold text-[#F59E0B] mb-3">
+            <FileText size={13} />
+            TERMS OF SERVICE
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+            가맹검증 서비스 이용약관
+          </h1>
+          <p className="text-xs text-[#9CA3AF] mt-2">
+            운영자: {OPERATOR_INFO.companyName} (사업자등록번호: {OPERATOR_INFO.businessRegNo})
+          </p>
+        </div>
+
+        <div className="space-y-5 text-sm text-[#CBD5E1] leading-relaxed break-keep">
+          <section className="bg-[#13151C] border border-white/10 rounded-2xl p-6 space-y-2">
+            <h2 className="text-base font-bold text-white">제1조 (목적 및 서비스 내용)</h2>
+            <p className="text-[#9CA3AF]">
+              본 약관은 {OPERATOR_INFO.companyName}(이하 &quot;운영자&quot;)가 운영하는 가맹검증(fc-check.shop) 웹사이트에서 제공하는 공정위 정보공개서 조회, 브랜드 비교, 상권·지원금 조회, 가맹계약 실사 체크리스트 및 AI 문서 요약 서비스의 이용 조건을 정합니다.
+            </p>
+          </section>
+
+          <section className="bg-[#13151C] border border-white/10 rounded-2xl p-6 space-y-2">
+            <h2 className="text-base font-bold text-white">제2조 (무료 및 유료 이용 기준)</h2>
+            <ul className="list-disc pl-5 space-y-1.5 text-[#9CA3AF]">
+              <li>브랜드 정보공개서 상세(/brand), 브랜드 비교표(/compare), 상권 밀집도(/area), 지원금 공고(/grants), 손익계산기(/tools)는 로그인 없이 무료로 이용할 수 있습니다.</li>
+              <li>개인별 계약 체크리스트 저장은 계정당 기본 3개 브랜드까지 무료이며, 4번째 브랜드 검증 추가 시 건당 10,000원(VAT 포함)의 이용료가 적용됩니다.</li>
+              <li>결제 완료 후 해당 브랜드 검증 세션이나 AI 문서 스캔을 아직 개시하지 않은 경우 7일 이내 청약철회(전액 환불)를 요청할 수 있습니다.</li>
+            </ul>
+          </section>
+
+          <section className="bg-[#13151C] border border-white/10 rounded-2xl p-6 space-y-2">
+            <h2 className="text-base font-bold text-white">제3조 (공공 데이터 출처 및 면책)</h2>
+            <p className="text-[#9CA3AF]">
+              본 서비스에 표시되는 가맹점 수, 매출, 창업비용, 재무 및 법 위반 이력은 공정거래위원회 가맹사업거래 Open API 등 공공기관 데이터를 기반으로 제공되며, 공시 시점에 따른 시차가 발생할 수 있습니다. 또한 본 서비스는 법률·세무·투자 자문을 대체하지 않으며, 최종 계약 체결 전 반드시 가맹본부 제공 서면 자료 확인 및 가맹거래사·변호사 자문을 권장합니다.
+            </p>
+          </section>
+
+          <section className="bg-[#13151C] border border-white/10 rounded-2xl p-6 space-y-2">
+            <h2 className="text-base font-bold text-white">제4조 (운영자 연락처 및 분쟁 해결)</h2>
+            <p className="text-[#9CA3AF]">
+              서비스 이용 및 환불 관련 문의는{' '}
+              <strong className="text-white">{OPERATOR_INFO.contactEmail}</strong> 또는{' '}
+              <Link href="/contact" className="text-[#F59E0B] underline">
+                문의하기 페이지
+              </Link>
+              를 통해 접수해 주세요. 시행일자: 2026년 12월 14일.
+            </p>
+          </section>
+        </div>
+      </main>
+
+      <SiteFooter />
+    </div>
+  )
+}

@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ShieldCheck, ArrowLeft } from 'lucide-react'
+import SiteFooter from '@/components/layout/SiteFooter'
+import { OPERATOR_INFO } from '@/lib/operator-info'
 
 export const metadata: Metadata = {
   title: '개인정보처리방침 | 가맹검증',
@@ -97,8 +99,25 @@ export default function PrivacyPolicyPage() {
             </p>
             <p className="text-xs text-[#717784] pt-2">시행일자: 2026년 12월 7일</p>
           </section>
+
+          <section className="bg-[#13151C] border border-white/10 rounded-2xl p-6 space-y-2">
+            <h2 className="text-base font-bold text-white">6. 개인정보 보호책임자(CPO) 및 권익침해 구제</h2>
+            <p className="text-[#9CA3AF]">
+              개인정보 열람·정정·삭제 요청 및 보호 관련 문의는 아래 개인정보 보호책임자에게 연락하시면 지체 없이 조치하겠습니다.
+            </p>
+            <ul className="list-disc pl-5 space-y-1 text-[#9CA3AF] pt-1">
+              <li>성명: <strong className="text-[#E2E8F0]">{OPERATOR_INFO.cpoName}</strong></li>
+              <li>직책: {OPERATOR_INFO.cpoTitle}</li>
+              <li>이메일: <strong className="text-[#F59E0B]">{OPERATOR_INFO.cpoEmail}</strong></li>
+              <li>연락처: {OPERATOR_INFO.cpoPhone}</li>
+            </ul>
+            <p className="text-xs text-[#717784] pt-2">
+              ※ 기타 개인정보 침해 신고·상담: 개인정보침해신고센터(privacy.kisa.or.kr / 국번없이 118), 대검찰청(1301), 경찰청(182)
+            </p>
+          </section>
         </div>
       </main>
+      <SiteFooter />
     </div>
   )
 }

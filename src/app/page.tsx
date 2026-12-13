@@ -4,10 +4,13 @@ import { ArrowRight, Check, X, Calculator, Scale, MapPin, Landmark } from 'lucid
 import { HeroEntrance, Reveal } from '@/components/ui/MotionPrimitives'
 import PublicBrandLookup from '@/components/home/PublicBrandLookup'
 import MobileNavMenu from '@/components/layout/MobileNavMenu'
+import SiteFooter from '@/components/layout/SiteFooter'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
+import { buildBrandDetailHref, getBrandCanonicalSlug } from '@/lib/brand-slug'
+import { OPERATOR_INFO } from '@/lib/operator-info'
 import { safeJsonLd } from '@/lib/security'
 
-export const revalidate = 86400
+export const revalidate = 3600
 
 const COMPARISON_ITEMS = [
   {
@@ -66,13 +69,13 @@ const PRINCIPLES = {
 } as const
 
 const POPULAR_SEO_BRANDS = [
-  '메가엠지씨커피(MEGA MGC COFFEE)',
-  '컴포즈커피(COMPOSE COFFEE)',
+  '메가엠지씨커피',
+  '컴포즈커피',
   '빽다방',
   '더벤티',
   '교촌치킨',
-  '비에이치씨(BHC)',
-  '비비큐(BBQ)',
+  '비에이치씨',
+  '비비큐',
   '동대문엽기떡볶이',
   '맘스터치',
   '요아정',
@@ -83,7 +86,7 @@ const POPULAR_SEO_BRANDS = [
 const HOME_FAQ_ITEMS = [
   {
     q: '프랜차이즈 정보공개서란 무엇이고 어디서 확인하나요?',
-    a: '정보공개서는 공정거래위원회에 등록되는 공식 문서로 가맹점 수, 폐점률, 평균 매출, 초기 창업비용, 본사 재무와 법 위반 이력이 담겨 있습니다. 가맹검증에서 브랜드명을 검색하면 공식 수치를 바로 확인할 수 있습니다.',
+    a: '정보공개서는 공정거래위원회에 등록되는 공식 문서로 가맹점 수, 폐점률, 평균 매출, 초기 창업비용, 본사 재무와 법 위반 이력이 담겨 있습니다. 가맹검증 브랜드 상세(/brand)와 비교표(/compare)에서 로그인 없이 바로 확인할 수 있습니다.',
   },
   {
     q: '예상매출액 산정서는 꼭 문서로 받아야 하나요?',
@@ -91,21 +94,35 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: '로그인 없이 무료로 볼 수 있는 범위는 어디까지인가요?',
-    a: '브랜드 한눈에 비교표, 브랜드별 정보공개서 상세, 우리 동네 상권 밀집도, 소상공인 지원금 공고, 실수익·창업비 계산기는 로그인 없이 무제한 무료입니다. 개인 맞춤형 59항목 계약 검증은 기본 3개 브랜드까지 무료로 제공됩니다.',
+    a: '브랜드 상세 정보공개서, 브랜드 한눈에 비교표, 우리 동네 상권 밀집도, 소상공인 지원금 공고, 실수익·창업비 계산기는 로그인 없이 무제한 무료입니다. 개인별 계약 체크리스트 저장과 AI 서류 스캔은 로그인 후 3개 브랜드까지 무료(4번째부터 건당 10,000원)로 제공됩니다.',
   },
 ] as const
 
 export default async function LandingPage() {
-  const defaultBrand = await findFtcBrandRecord('메가커피').catch(() => null)
+  const defaultBrand = await findFtcBrandRecord('메가엠지씨커피').catch(() => null)
   const homeJsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: OPERATOR_INFO.serviceName,
+      alternateName: OPERATOR_INFO.companyName,
+      url: OPERATOR_INFO.domain,
+      logo: `${OPERATOR_INFO.domain}/logo.jpg`,
+      contactPoint: {
+        '@type': 'ContactPoint',
+        contactType: 'customer support',
+        email: OPERATOR_INFO.contactEmail,
+        availableLanguage: ['Korean'],
+      },
+    },
     {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       name: '가맹검증',
-      url: 'https://www.fc-check.shop',
+      url: OPERATOR_INFO.domain,
       potentialAction: {
         '@type': 'SearchAction',
-        target: 'https://www.fc-check.shop/compare?brands={search_term_string}',
+        target: `${OPERATOR_INFO.domain}/brand/{search_term_string}`,
         'query-input': 'required name=search_term_string',
       },
     },
@@ -518,10 +535,10 @@ export default async function LandingPage() {
                 {POPULAR_SEO_BRANDS.map((name) => (
                   <Link
                     key={name}
-                    href={`/brand/${encodeURIComponent(name)}`}
+                    href={buildBrandDetailHref(name)}
                     className="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl bg-[#13151C] hover:bg-white/8 border border-white/12 hover:border-[#F59E0B]/40 text-xs sm:text-[13px] font-medium text-[#CBD5E1] hover:text-white transition-colors"
                   >
-                    {name.replace(/\(.*\)/, '').trim()} 창업비용·매출
+                    {getBrandCanonicalSlug(name)} 창업비용·매출
                   </Link>
                 ))}
               </div>
@@ -542,37 +559,7 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* 푸터 */}
-      <footer className="border-t border-white/10 bg-[#0B0C10] py-10 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/logo.jpg"
-              alt="가맹검증 로고"
-              className="w-7 h-7 rounded-lg object-cover ring-1 ring-white/15"
-            />
-            <span className="font-bold text-sm text-white">가맹검증</span>
-          </div>
-          <div className="flex flex-col sm:items-end gap-2">
-            <div className="flex items-center gap-4 text-xs font-semibold text-[#9CA3AF]">
-              <Link href="/pricing" className="hover:text-white transition-colors">
-                이용 안내
-              </Link>
-              <Link href="/privacy" className="text-[#CBD5E1] hover:text-[#F59E0B] transition-colors">
-                개인정보처리방침
-              </Link>
-              <Link href="/resources" className="hover:text-white transition-colors">
-                계약 전 확인처
-              </Link>
-            </div>
-            <p className="text-xs text-[#717784] leading-relaxed sm:text-right break-keep">
-              가맹검증은 법률 자문 서비스가 아니며 입력된 정보 기준으로만 분석합니다.
-              <br />
-              실제 계약 체결 전 가맹거래사 또는 변호사의 검토를 권장합니다.
-            </p>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

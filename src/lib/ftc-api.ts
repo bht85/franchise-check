@@ -6,6 +6,7 @@
 
 import { unstable_cache } from 'next/cache'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
+import { getBrandCanonicalSlug } from '@/lib/brand-slug'
 
 export interface FtcIndustryBenchmark {
   categoryName: string
@@ -159,7 +160,8 @@ interface FtcCatalogBundle {
 }
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
-const FTC_TARGET_YEAR = '2025'
+export const FTC_TARGET_YEAR = '2025'
+export const FTC_DATA_SOURCE_LABEL = '공정거래위원회 가맹사업거래 정보공개서'
 const STORAGE_BUCKET = 'documents'
 const STORAGE_CACHE_PATH = '_system/ftc_catalog_2025_v6.json'
 
@@ -1304,9 +1306,15 @@ export async function findFtcBrandRecord(
 
   if (!matched) {
     const exactMatches = indexed
-      .filter(
-        ({ normBrand, normCore }) => normBrand === targetBrand || normCore === targetCore
-      )
+      .filter(({ normBrand, normCore, item }) => {
+        const canonical = normalizeText(getBrandCanonicalSlug(item.brandName))
+        return (
+          normBrand === targetBrand ||
+          normCore === targetCore ||
+          canonical === targetBrand ||
+          canonical === targetCore
+        )
+      })
       .sort((a, b) => b.item.storeCount - a.item.storeCount)
     if (exactMatches[0]) matched = attachBenchmark(exactMatches[0].item, benchmarks)
   }

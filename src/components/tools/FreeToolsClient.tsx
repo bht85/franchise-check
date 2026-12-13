@@ -121,6 +121,18 @@ function NumberSliderField({
   hint?: string
   onChange: (val: number) => void
 }) {
+  const [editingText, setEditingText] = useState<string | null>(null)
+  const safeVal = Number.isFinite(value) ? value : min
+  const effectiveMin = Math.min(min, safeVal)
+  const effectiveMax = Math.max(max, safeVal)
+  const sliderStep =
+    step > 1 && Math.abs((safeVal - effectiveMin) % step) > 0.001 ? 1 : step
+  const clampedValue = Math.min(effectiveMax, Math.max(effectiveMin, safeVal))
+  const pct =
+    effectiveMax > effectiveMin
+      ? Math.max(0, Math.min(100, ((clampedValue - effectiveMin) / (effectiveMax - effectiveMin)) * 100))
+      : 0
+
   return (
     <div className="bg-[#161820] border border-white/10 rounded-xl p-3.5 sm:p-4">
       <div className="flex items-center justify-between gap-2 mb-2">
@@ -131,10 +143,22 @@ function NumberSliderField({
           <input
             type="number"
             inputMode="decimal"
-            value={value}
+            value={editingText !== null ? editingText : String(safeVal)}
+            onFocus={() => setEditingText(String(safeVal))}
             onChange={(e) => {
-              const next = Number(e.target.value)
-              onChange(Number.isFinite(next) ? Math.max(0, next) : 0)
+              const raw = e.target.value
+              setEditingText(raw)
+              if (raw.trim() === '') return
+              const next = Number(raw)
+              if (Number.isFinite(next)) {
+                onChange(Math.max(0, next))
+              }
+            }}
+            onBlur={() => {
+              if (editingText !== null && editingText.trim() === '') {
+                onChange(min)
+              }
+              setEditingText(null)
             }}
             className="w-20 text-right text-sm font-bold text-[#F59E0B] bg-transparent outline-none tabular-nums"
           />
@@ -143,12 +167,18 @@ function NumberSliderField({
       </div>
       <input
         type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={Math.min(max, Math.max(min, value))}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-[#F59E0B] cursor-pointer h-1.5 bg-white/10 rounded-lg"
+        min={effectiveMin}
+        max={effectiveMax}
+        step={sliderStep}
+        value={clampedValue}
+        onChange={(e) => {
+          setEditingText(null)
+          onChange(Number(e.target.value))
+        }}
+        style={{
+          background: `linear-gradient(to right, #F59E0B 0%, #F59E0B ${pct}%, rgba(255,255,255,0.12) ${pct}%, rgba(255,255,255,0.12) 100%)`,
+        }}
+        className="w-full accent-[#F59E0B] cursor-pointer h-1.5 rounded-lg"
       />
       {hint && <p className="text-[11px] text-[#717784] mt-1.5 break-keep">{hint}</p>}
     </div>

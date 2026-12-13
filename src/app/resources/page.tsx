@@ -1,6 +1,15 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowLeft, ExternalLink, Landmark, Building2, FileCheck2, FileText } from 'lucide-react'
 import DashboardHeader from '@/components/layout/DashboardHeader'
+import SiteFooter from '@/components/layout/SiteFooter'
+
+export const metadata: Metadata = {
+  title: '계약 직전 외부 공식 확인처 4곳 | 가맹검증',
+  description:
+    '상가 계약 전 반드시 확인해야 할 대법원 인터넷등기소, 정부24 건축물대장, 국세청 사업자 조회, 공정위 정보공개서 원문 링크를 모았습니다.',
+  alternates: { canonical: '/resources' },
+}
 
 const RESOURCES = [
   {
@@ -98,6 +107,7 @@ export default function ResourcesPage() {
           })}
         </div>
       </main>
+      <SiteFooter />
     </div>
   )
 }

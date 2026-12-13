@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { formatKRW } from '@/types'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
+import { buildBrandDetailHref, getBrandCanonicalSlug } from '@/lib/brand-slug'
 import FtcDeepInsights from '@/components/ftc/FtcDeepInsights'
 
 const POPULAR_BRANDS = [
@@ -172,8 +173,7 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
             setSelected((prev) =>
               prev && `${prev.brandName}::${prev.hqName}` === targetKey
                 ? {
-                    ...prev,
-                    directStoreCount: enriched.directStoreCount ?? prev.directStoreCount,
+                    ...enriched,
                     regionalStores: enriched.regionalStores ?? [],
                     interiorCost: enriched.interiorCost ?? null,
                     hqFinancial: enriched.hqFinancial ?? null,
@@ -433,7 +433,15 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-lg sm:text-xl font-extrabold text-white">{selected.brandName}</h3>
+                <Link
+                  href={buildBrandDetailHref(selected.brandName)}
+                  className="group inline-flex items-center gap-1.5"
+                >
+                  <h3 className="text-lg sm:text-xl font-extrabold text-white group-hover:text-[#F59E0B] transition-colors">
+                    {selected.brandName}
+                  </h3>
+                  <ArrowRight size={15} className="text-[#F59E0B] group-hover:translate-x-0.5 transition-transform" />
+                </Link>
                 {(selected.categoryMedium || selected.categoryLarge) && (
                   <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white/8 text-[#CBD5E1] border border-white/10">
                     {selected.categoryMedium || selected.categoryLarge}
@@ -442,7 +450,7 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
                 )}
               </div>
               <p className="text-xs text-[#8E95A2] mt-0.5">
-                가맹본부: {selected.hqName} · {selected.year}년 공정위 등록 기준
+                가맹본부: {selected.hqName} · 출처: 공정거래위원회 정보공개서 ({selected.year}년 공시 기준 · 직영 별도)
               </p>
             </div>
             {selected.closureRatePct >= 10 && (
@@ -614,13 +622,13 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
 
             <div className="flex flex-col sm:flex-row gap-2 sm:gap-2.5 shrink-0">
               <Link
-                href={`/session/new?brand=${encodeURIComponent(selected.brandName)}&hq=${encodeURIComponent(selected.hqName)}`}
-                className="sm:order-3 inline-flex items-center justify-center gap-1.5 px-4 py-3 sm:py-2.5 rounded-xl bg-[#F59E0B] text-[#0B0C10] text-xs sm:text-sm font-extrabold hover:bg-[#FBBF24] transition-all whitespace-nowrap"
+                href={buildBrandDetailHref(selected.brandName)}
+                className="sm:order-1 inline-flex items-center justify-center gap-1.5 px-4 py-3 sm:py-2.5 rounded-xl bg-[#F59E0B] text-[#0B0C10] text-xs sm:text-sm font-extrabold hover:bg-[#FBBF24] transition-all whitespace-nowrap"
               >
-                본사 상담 조건 검증
+                {getBrandCanonicalSlug(selected.brandName)} 공개 상세 보기 (무료)
                 <ArrowRight size={15} />
               </Link>
-              <div className="grid grid-cols-2 sm:flex gap-2 sm:gap-2.5">
+              <div className="grid grid-cols-2 sm:flex gap-2 sm:gap-2.5 sm:order-2">
                 <Link
                   href={`/compare?brands=${encodeURIComponent(selected.brandName)}&peers=1`}
                   className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl bg-[#0B0C10] border border-white/18 text-xs sm:text-sm font-bold text-[#F8FAFC] hover:border-[#F59E0B] hover:text-[#F59E0B] transition-all whitespace-nowrap"
@@ -636,6 +644,12 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
                   실수익 계산
                 </Link>
               </div>
+              <Link
+                href={`/session/new?brand=${encodeURIComponent(selected.brandName)}&hq=${encodeURIComponent(selected.hqName)}`}
+                className="sm:order-3 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/6 border border-white/12 text-xs font-bold text-[#CBD5E1] hover:border-[#F59E0B] hover:text-[#F59E0B] transition-all whitespace-nowrap"
+              >
+                맞춤 계약 검증 (로그인)
+              </Link>
             </div>
           </div>
         </div>

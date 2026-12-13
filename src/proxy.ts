@@ -52,12 +52,17 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith('/compare/') ||
     pathname === '/brand' ||
     pathname.startsWith('/brand/') ||
+    pathname === '/brands' ||
+    pathname.startsWith('/brands/') ||
     pathname === '/area' ||
     pathname.startsWith('/area/') ||
     pathname === '/grants' ||
     pathname.startsWith('/grants/') ||
     pathname === '/pricing' ||
     pathname === '/privacy' ||
+    pathname === '/about' ||
+    pathname === '/contact' ||
+    pathname === '/terms' ||
     pathname === '/resources' ||
     pathname === '/tools' ||
     pathname.startsWith('/tools/') ||

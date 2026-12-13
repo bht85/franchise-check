@@ -1,6 +1,15 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Check, ArrowRight, ShieldCheck, Layers, FileSearch, Handshake } from 'lucide-react'
 import DashboardHeader from '@/components/layout/DashboardHeader'
+import SiteFooter from '@/components/layout/SiteFooter'
+
+export const metadata: Metadata = {
+  title: '이용 안내 · 요금제 (기본 3개 무료 · 추가 10,000원) | 가맹검증',
+  description:
+    '브랜드 상세·비교표·상권·지원금·계산기는 로그인 없이 무제한 무료, 59항목 맞춤형 계약 검증 및 AI 서류 스캔은 계정당 3개 브랜드까지 무료(추가 건당 10,000원)입니다.',
+  alternates: { canonical: '/pricing' },
+}
 
 function FeatureItem({ text, highlight = false }: { text: string; highlight?: boolean }) {
   return (
@@ -32,7 +41,7 @@ export default function PricingGuidePage() {
             <span className="text-[#F59E0B]">4번째부터 건당 10,000원</span>으로 심층 검증하세요
           </h1>
           <p className="text-sm sm:text-base text-[#9CA3AF] mt-3 leading-relaxed break-keep">
-            로그인 없이 쓰는 공정위 브랜드 비교표·상권 밀집도·지원금 공고·손익계산기는 제한 없이 무료이며, 맞춤형 59항목 계약 검증은 기본 3개 브랜드까지 무료로 제공됩니다.
+            로그인 없이 쓰는 브랜드 상세 정보공개서(/brand)·비교표·상권 밀집도·지원금 공고·손익계산기는 제한 없이 무료이며, 맞춤형 59항목 계약 검증은 기본 3개 브랜드까지 무료로 제공됩니다.
           </p>
         </div>
 
@@ -145,6 +154,7 @@ export default function PricingGuidePage() {
           </div>
         </div>
       </main>
+      <SiteFooter />
     </div>
   )
 }

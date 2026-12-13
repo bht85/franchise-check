@@ -1,7 +1,7 @@
 import { cache } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import {
   Building2,
   Store,
@@ -13,14 +13,24 @@ import {
   ShieldCheck,
   ArrowRight,
   ChevronRight,
+  FileCheck2,
 } from 'lucide-react'
 import DashboardHeader from '@/components/layout/DashboardHeader'
+import SiteFooter from '@/components/layout/SiteFooter'
 import FtcDeepInsights from '@/components/ftc/FtcDeepInsights'
-import { findFtcBrandRecord, getFtcPeerBrands, getTopFtcBrandsForSeo } from '@/lib/ftc-api'
+import {
+  FTC_DATA_SOURCE_LABEL,
+  findFtcBrandRecord,
+  getFtcPeerBrands,
+  getTopFtcBrandsForSeo,
+  type FtcBrandSummary,
+} from '@/lib/ftc-api'
+import { buildBrandDetailHref, getBrandCanonicalSlug } from '@/lib/brand-slug'
+import { OPERATOR_INFO } from '@/lib/operator-info'
 import { safeJsonLd } from '@/lib/security'
 import { formatKRW } from '@/types'
 
-export const revalidate = 86400
+export const revalidate = 3600
 export const dynamicParams = true
 
 const getCachedBrandRecord = cache(async (query: string) =>
@@ -30,9 +40,15 @@ const getCachedBrandRecord = cache(async (query: string) =>
 export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
   try {
     const topBrands = await getTopFtcBrandsForSeo(20)
-    return topBrands
-      .filter((b) => b.brandName && !b.brandName.includes('/'))
-      .map((b) => ({ slug: b.brandName }))
+    const seen = new Set<string>()
+    const params: Array<{ slug: string }> = []
+    for (const b of topBrands) {
+      const slug = getBrandCanonicalSlug(b.brandName)
+      if (!slug || slug.includes('/') || seen.has(slug)) continue
+      seen.add(slug)
+      params.push({ slug })
+    }
+    return params
   } catch {
     return []
   }
@@ -50,6 +66,79 @@ function safeDecode(raw: string): string {
   }
 }
 
+function buildBrandAnalysisNarrative(brand: FtcBrandSummary): {
+  storeTrendText: string
+  salesTrendText: string
+  stabilityText: string
+} {
+  const bench = brand.industryBenchmark
+  const catName = bench?.categoryName || brand.categoryMedium || brand.categoryLarge || '동종 업종'
+  const sortedHist = [...(brand.history ?? [])].sort((a, b) => Number(a.year) - Number(b.year))
+  const firstHist = sortedHist[0]
+  const lastHist = sortedHist[sortedHist.length - 1]
+
+  // 1) 매장 증감 및 폐점·손바뀜 추세 해석
+  let storeTrendPart = `${brand.year}년 공정위 등록 기준 ${brand.brandName}의 전국 가맹점은 ${brand.storeCount.toLocaleString()}개`
+  if (typeof brand.directStoreCount === 'number') {
+    storeTrendPart += `(직영점 ${brand.directStoreCount.toLocaleString()}개 별도)`
+  }
+  storeTrendPart += `입니다. 최근 1년간 신규 개점은 ${brand.newCount.toLocaleString()}개, 계약 해지·종료는 ${brand.closureCount.toLocaleString()}개(해지 ${brand.cancelCount}·종료 ${brand.endCount})로 가맹점 순증감은 ${brand.newCount - brand.closureCount >= 0 ? '+' : ''}${(brand.newCount - brand.closureCount).toLocaleString()}개입니다.`
+
+  if (sortedHist.length >= 2 && firstHist && lastHist && firstHist.storeCount > 0) {
+    const storeDelta = lastHist.storeCount - firstHist.storeCount
+    const storePct = Math.round((storeDelta / firstHist.storeCount) * 1000) / 10
+    storeTrendPart += ` ${firstHist.year}~${lastHist.year}년 기간 전체 가맹점 수는 ${storeDelta >= 0 ? '+' : ''}${storeDelta.toLocaleString()}개(${storePct >= 0 ? '+' : ''}${storePct}%) 변동했고, 명의변경을 포함한 실질 손바뀜률은 ${brand.turnoverRatePct}% 수준입니다.`
+  }
+  if (bench && bench.avgClosureRatePct > 0) {
+    const diffP = Math.round((brand.closureRatePct - bench.avgClosureRatePct) * 10) / 10
+    storeTrendPart += ` 해지·종료율(${brand.closureRatePct}%)은 ${catName} 평균(${bench.avgClosureRatePct}%)보다 ${Math.abs(diffP)}%p ${diffP > 0 ? '높은 편이므로 출점 상권의 생존 경쟁력을 꼼꼼히 봐야 합니다.' : diffP < 0 ? '낮아 상대적으로 안정적인 점포 유지 흐름을 보입니다.' : '비슷한 수준입니다.'}`
+  }
+
+  // 2) 매출 변동 및 매장 규모 해석
+  const salesHist = sortedHist.filter((h) => h.monthlyAvgSalesWon > 0)
+  let salesTrendPart = ''
+  if (brand.monthlyAvgSalesWon > 0) {
+    salesTrendPart = `공식 가맹점 월평균 매출은 ${formatKRW(brand.monthlyAvgSalesWon)}(연평균 ${formatKRW(brand.annualAvgSalesWon)})입니다.`
+    if (salesHist.length >= 2) {
+      const sFirst = salesHist[0]
+      const sLast = salesHist[salesHist.length - 1]
+      const sPct = Math.round(((sLast.monthlyAvgSalesWon - sFirst.monthlyAvgSalesWon) / sFirst.monthlyAvgSalesWon) * 1000) / 10
+      salesTrendPart += ` ${sFirst.year}년(${formatKRW(sFirst.monthlyAvgSalesWon)}) 대비 ${sLast.year}년(${formatKRW(sLast.monthlyAvgSalesWon)}) 기준 월평균 매출은 ${sPct >= 0 ? '+' : ''}${sPct}% 변동했습니다.`
+    }
+    if (bench && bench.avgMonthlySalesWon > 0) {
+      const bPct = Math.round(((brand.monthlyAvgSalesWon - bench.avgMonthlySalesWon) / bench.avgMonthlySalesWon) * 100)
+      salesTrendPart += ` 동일 ${catName} 업종 평균(${formatKRW(bench.avgMonthlySalesWon)})과 비교하면 ${Math.abs(bPct)}% ${bPct >= 0 ? '높은' : '낮은'} 수준입니다.`
+    }
+    if (brand.areaMonthlySalesWon > 0) {
+      salesTrendPart += ` 3.3㎡(1평)당 월평균 매출은 ${formatKRW(brand.areaMonthlySalesWon)}${brand.estimatedAvgPyeong ? `(평균 약 ${brand.estimatedAvgPyeong}평 추정)` : ''}이므로 계약 전 내 매장의 실평수에 대입해 손익분기점을 계산해야 합니다.`
+    }
+  } else {
+    salesTrendPart = `${brand.brandName}은 가맹점 수 5개 미만이거나 공정위 공시 기준 월평균 매출이 미공시된 상태입니다. 본사로부터 인근 실제 가맹점 5곳 이상의 매출 현황과 서면 예상매출액 산정서를 반드시 확인하세요.`
+  }
+
+  // 3) 초기 창업비 및 본사 재무·제재 해석
+  let stabilityPart =
+    brand.totalStartupCostWon > 0
+      ? `공식 초기 창업비(가맹비 ${formatKRW(brand.franchiseFeeWon)} · 교육비 ${formatKRW(brand.educationFeeWon)} · 보증금 ${formatKRW(brand.depositWon)} · 인테리어/기타 ${formatKRW(brand.otherStartupFeeWon)}) 합계는 ${formatKRW(brand.totalStartupCostWon)}입니다.`
+      : `초기 가맹금·인테리어 세부 비용이 정보공개서 표에서 일부 미공시되어 있어 견적서 내 별도 공사 내역을 확인해야 합니다.`
+  if (bench && bench.avgStartupCostWon > 0 && brand.totalStartupCostWon > 0) {
+    const costDiff = Math.round(((brand.totalStartupCostWon - bench.avgStartupCostWon) / bench.avgStartupCostWon) * 100)
+    stabilityPart += ` 이는 ${catName} 평균 초기비용(${formatKRW(bench.avgStartupCostWon)}) 대비 ${Math.abs(costDiff)}% ${costDiff >= 0 ? '높은' : '낮은'} 수준이며 점포 임대 보증금·권리금·철거·전기증설은 포함되지 않은 수치입니다.`
+  }
+  if (brand.hqFinancial) {
+    stabilityPart += ` 가맹본부(${brand.hqName})의 최근 회계연도(${brand.hqFinancial.accountingYear}년) 재무 상태는 ${brand.hqFinancial.healthLabel}(매출 ${brand.hqFinancial.salesText}, 영업이익 ${brand.hqFinancial.operatingProfitText}${brand.hqFinancial.debtRatioPct !== null ? `, 부채비율 ${brand.hqFinancial.debtRatioPct}%` : ''})입니다.`
+  }
+  if (brand.lawViolation) {
+    stabilityPart += ` 공정위 공시 법 위반·시정조치 이력은 ${brand.lawViolation.totalCount}건입니다.`
+  }
+
+  return {
+    storeTrendText: storeTrendPart,
+    salesTrendText: salesTrendPart,
+    stabilityText: stabilityPart,
+  }
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const decoded = safeDecode(slug)
@@ -62,26 +151,27 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     }
   }
 
+  const canonicalSlug = getBrandCanonicalSlug(brand.brandName)
   const salesTxt = brand.monthlyAvgSalesWon > 0 ? formatKRW(brand.monthlyAvgSalesWon) : '미공시'
   const costTxt = brand.totalStartupCostWon > 0 ? formatKRW(brand.totalStartupCostWon) : '미공시'
-  const canonicalPath = `/brand/${encodeURIComponent(brand.brandName)}`
+  const canonicalPath = `/brand/${encodeURIComponent(canonicalSlug)}`
 
   return {
-    title: `${brand.brandName} 창업비용·월평균 매출·폐점률·정보공개서 (${brand.year} 공정위) | 가맹검증`,
-    description: `${brand.brandName}(${brand.hqName}) 공정거래위원회 공식 정보공개서 분석: 전국 가맹점 ${brand.storeCount.toLocaleString()}개, 월평균 매출 ${salesTxt}, 초기 창업비 ${costTxt}, 해지·종료율 ${brand.closureRatePct}%.`,
+    title: `${canonicalSlug} 창업비용·월평균 매출·폐점률·정보공개서 (${brand.year} 공정위) | 가맹검증`,
+    description: `${brand.brandName}(${brand.hqName}) ${brand.year}년 공정위 공식 정보공개서: 전국 가맹점 ${brand.storeCount.toLocaleString()}개, 월평균 매출 ${salesTxt}, 초기 창업비 ${costTxt}, 해지·종료율 ${brand.closureRatePct}%. 로그인 없이 무료 확인.`,
     keywords: [
-      `${brand.brandName} 창업비용`,
-      `${brand.brandName} 매출`,
-      `${brand.brandName} 폐점률`,
-      `${brand.brandName} 정보공개서`,
-      `${brand.brandName} 인테리어`,
+      `${canonicalSlug} 창업비용`,
+      `${canonicalSlug} 매출`,
+      `${canonicalSlug} 폐점률`,
+      `${canonicalSlug} 정보공개서`,
+      `${canonicalSlug} 인테리어`,
       brand.hqName,
     ],
     alternates: {
       canonical: canonicalPath,
     },
     openGraph: {
-      title: `${brand.brandName} 창업비용·매출·폐점률 (${brand.year} 공정위 공식)`,
+      title: `${canonicalSlug} 창업비용·매출·폐점률 (${brand.year} 공정위 공식)`,
       description: `전국 가맹점 ${brand.storeCount.toLocaleString()}개 · 월평균 매출 ${salesTxt} · 초기 창업비 ${costTxt} · 해지율 ${brand.closureRatePct}%`,
       type: 'article',
       locale: 'ko_KR',
@@ -97,12 +187,20 @@ export default async function BrandDetailSeoPage({ params }: Props) {
   const brand = await getCachedBrandRecord(decoded)
   if (!brand) notFound()
 
+  const canonicalSlug = getBrandCanonicalSlug(brand.brandName)
+  // 괄호·영문 병기가 포함된 구 URL이나 별칭(/brand/메가커피)은 짧은 한글 정규 슬러그로 영구 리다이렉트
+  if (canonicalSlug && decoded !== canonicalSlug) {
+    permanentRedirect(`/brand/${encodeURIComponent(canonicalSlug)}`)
+  }
+
   const peers = await getFtcPeerBrands(brand, 6).catch(() => [])
   const bench = brand.industryBenchmark
   const categoryLabel = bench?.categoryName || brand.categoryMedium || brand.categoryLarge || '프랜차이즈'
   const salesTxt = brand.monthlyAvgSalesWon > 0 ? formatKRW(brand.monthlyAvgSalesWon) : '미공시'
   const costTxt = brand.totalStartupCostWon > 0 ? formatKRW(brand.totalStartupCostWon) : '미공시'
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.fc-check.shop'
+  const canonicalUrl = `${baseUrl}/brand/${encodeURIComponent(canonicalSlug)}`
+  const narrative = buildBrandAnalysisNarrative(brand)
 
   const salesDiffPct =
     bench && bench.avgMonthlySalesWon > 0 && brand.monthlyAvgSalesWon > 0
@@ -119,10 +217,32 @@ export default async function BrandDetailSeoPage({ params }: Props) {
         {
           '@type': 'ListItem',
           position: 3,
-          name: brand.brandName,
-          item: `${baseUrl}/brand/${encodeURIComponent(brand.brandName)}`,
+          name: canonicalSlug,
+          item: canonicalUrl,
         },
       ],
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: `${canonicalSlug} 창업비용·월평균 매출·폐점률 분석 (${brand.year} 공정위 정보공개서)`,
+      description: `${brand.brandName}(${brand.hqName}) 전국 가맹점 ${brand.storeCount.toLocaleString()}개, 월평균 매출 ${salesTxt}, 초기 창업비 ${costTxt}, 해지·종료율 ${brand.closureRatePct}% 데이터 분석`,
+      mainEntityOfPage: canonicalUrl,
+      dateModified: `${brand.year}-12-31`,
+      author: {
+        '@type': 'Organization',
+        name: OPERATOR_INFO.serviceName,
+        url: baseUrl,
+      },
+      publisher: {
+        '@type': 'Organization',
+        name: OPERATOR_INFO.serviceName,
+        url: baseUrl,
+        logo: {
+          '@type': 'ImageObject',
+          url: `${baseUrl}/logo.jpg`,
+        },
+      },
     },
     {
       '@context': 'https://schema.org',
@@ -130,7 +250,7 @@ export default async function BrandDetailSeoPage({ params }: Props) {
       mainEntity: [
         {
           '@type': 'Question',
-          name: `${brand.brandName} 초기 창업비용은 얼마인가요?`,
+          name: `${canonicalSlug} 초기 창업비용은 얼마인가요?`,
           acceptedAnswer: {
             '@type': 'Answer',
             text: `${brand.year}년 공정거래위원회 정보공개서 기준 ${brand.brandName}의 공식 초기 창업비 합계(가맹비·교육비·보증금·인테리어·기타)는 ${costTxt}입니다. 점포 보증금·권리금과 철거·전기증설 등 별도 공사는 제외된 수치입니다.`,
@@ -138,7 +258,7 @@ export default async function BrandDetailSeoPage({ params }: Props) {
         },
         {
           '@type': 'Question',
-          name: `${brand.brandName} 가맹점 월평균 매출과 폐점률은 얼마인가요?`,
+          name: `${canonicalSlug} 가맹점 월평균 매출과 폐점률은 얼마인가요?`,
           acceptedAnswer: {
             '@type': 'Answer',
             text: `공시 기준 전국 가맹점 수는 ${brand.storeCount.toLocaleString()}개이며, 월평균 매출은 ${salesTxt}, 계약 해지·종료율은 ${brand.closureRatePct}%입니다.`,
@@ -146,7 +266,7 @@ export default async function BrandDetailSeoPage({ params }: Props) {
         },
         {
           '@type': 'Question',
-          name: `${brand.brandName} 본사(${brand.hqName})의 재무 및 법 위반 이력은 어떤가요?`,
+          name: `${canonicalSlug} 본사(${brand.hqName})의 재무 및 법 위반 이력은 어떤가요?`,
           acceptedAnswer: {
             '@type': 'Answer',
             text: `${brand.hqFinancial ? `본사 재무 건전성은 ${brand.hqFinancial.healthLabel}(매출 ${brand.hqFinancial.salesText}, 영업이익 ${brand.hqFinancial.operatingProfitText})입니다.` : '본사 재무 요약 정보는 정보공개서 공시 기준을 확인하세요.'} ${brand.lawViolation ? `법 위반·제재 이력은 총 ${brand.lawViolation.totalCount}건 확인되었습니다.` : ''}`,
@@ -175,7 +295,7 @@ export default async function BrandDetailSeoPage({ params }: Props) {
             브랜드 비교표
           </Link>
           <ChevronRight size={12} />
-          <span className="text-[#F59E0B] font-semibold">{brand.brandName}</span>
+          <span className="text-[#F59E0B] font-semibold">{canonicalSlug}</span>
         </nav>
 
         {/* 브랜드 헤더 */}
@@ -197,9 +317,13 @@ export default async function BrandDetailSeoPage({ params }: Props) {
                   창업비용 · 매출 · 폐점률
                 </span>
               </h1>
-              <p className="text-sm text-[#9CA3AF] mt-1.5 flex items-center gap-1.5">
-                <Building2 size={14} className="text-[#F59E0B]" />
-                가맹본부: <strong className="text-white">{brand.hqName}</strong>
+              <p className="text-sm text-[#9CA3AF] mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="inline-flex items-center gap-1.5">
+                  <Building2 size={14} className="text-[#F59E0B]" />
+                  가맹본부: <strong className="text-white">{brand.hqName}</strong>
+                </span>
+                <span className="text-[#717784]">·</span>
+                <span className="text-xs text-emerald-300 font-semibold">로그인 없이 무료 조회</span>
               </p>
             </div>
 
@@ -293,7 +417,44 @@ export default async function BrandDetailSeoPage({ params }: Props) {
               </p>
             </div>
           </div>
+          {/* 데이터 출처 및 기준연도 명시 */}
+          <div className="mt-4 pt-3 border-t border-white/8 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9CA3AF]">
+            <span className="inline-flex items-center gap-1.5">
+              <FileCheck2 size={13} className="text-[#F59E0B]" />
+              출처: <strong className="text-[#CBD5E1]">{FTC_DATA_SOURCE_LABEL}</strong> ({brand.year}년 사업기준 공시)
+            </span>
+            <span>
+              ※ 전국 가맹점 수({brand.storeCount.toLocaleString()}개)는 직영점을 제외한 가맹계약 매장 수 기준입니다.
+            </span>
+          </div>
         </header>
+
+        {/* 브랜드별 수치 기반 고유 해석 리포트 */}
+        <section className="bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-7 space-y-4">
+          <div>
+            <p className="text-[11px] font-black tracking-wider text-[#F59E0B] uppercase mb-1">
+              DATA INTERPRETATION
+            </p>
+            <h2 className="text-base sm:text-lg font-extrabold text-white">
+              {canonicalSlug} 공정위 공시 수치 핵심 해석
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs sm:text-[13px] text-[#CBD5E1] leading-relaxed break-keep">
+            <div className="bg-[#0B0C10] border border-white/8 rounded-xl p-4 space-y-1.5">
+              <p className="text-xs font-bold text-[#F59E0B]">1. 매장 증감 · 폐점률 추세</p>
+              <p>{narrative.storeTrendText}</p>
+            </div>
+            <div className="bg-[#0B0C10] border border-white/8 rounded-xl p-4 space-y-1.5">
+              <p className="text-xs font-bold text-[#F59E0B]">2. 매출 변동 · 평당 효율</p>
+              <p>{narrative.salesTrendText}</p>
+            </div>
+            <div className="bg-[#0B0C10] border border-white/8 rounded-xl p-4 space-y-1.5">
+              <p className="text-xs font-bold text-[#F59E0B]">3. 초기 투자 · 본사 안정성</p>
+              <p>{narrative.stabilityText}</p>
+            </div>
+          </div>
+        </section>
 
         {/* 공정위 심층 지표 (3개년 추세 · 평당 시뮬레이터 · 시/도 분포 · 인테리어 · 본사 재무 · 법 위반) */}
         <section className="bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-7">
@@ -338,7 +499,7 @@ export default async function BrandDetailSeoPage({ params }: Props) {
               {peers.map((p) => (
                 <Link
                   key={p.brandName}
-                  href={`/brand/${encodeURIComponent(p.brandName)}`}
+                  href={buildBrandDetailHref(p.brandName)}
                   className="bg-[#0B0C10] border border-white/8 hover:border-[#F59E0B]/45 rounded-xl p-3.5 transition-colors group"
                 >
                   <p className="text-sm font-bold text-white group-hover:text-[#F59E0B] truncate transition-colors">
@@ -355,6 +516,7 @@ export default async function BrandDetailSeoPage({ params }: Props) {
           </section>
         )}
       </main>
+      <SiteFooter />
     </div>
   )
 }
