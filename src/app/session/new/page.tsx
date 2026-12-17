@@ -1,4 +1,10 @@
+import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+
+export const metadata: Metadata = {
+  title: '새 브랜드 검증 시작 | 가맹검증',
+  robots: { index: false, follow: false },
+}
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase/server'
 import { isAdminUser } from '@/lib/security'
 import NewSessionClient from '@/components/session/NewSessionClient'

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight, Check, X, Calculator, Scale, MapPin, Landmark } from 'lucide-react'
@@ -11,6 +12,12 @@ import { OPERATOR_INFO } from '@/lib/operator-info'
 import { safeJsonLd } from '@/lib/security'
 
 export const revalidate = 3600
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: '/',
+  },
+}
 
 const COMPARISON_ITEMS = [
   {

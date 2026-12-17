@@ -18,9 +18,6 @@ const plusJakarta = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://www.fc-check.shop'),
-  alternates: {
-    canonical: './',
-  },
   title: '가맹검증 | 프랜차이즈 계약 전 실사·정보공개서 비교 플랫폼',
   description:
     '계약서에 사인하기 전에 본사 설명과 공정거래위원회 정보공개서 수치를 나란히 비교하세요. 프랜차이즈 창업비용·월평균 매출·폐점률·상권 밀집도·소상공인 지원금을 무료로 조회합니다.',

@@ -1,4 +1,10 @@
+import type { Metadata } from 'next'
 import { Suspense } from 'react'
+
+export const metadata: Metadata = {
+  title: '내 가맹검증 | 가맹검증',
+  robots: { index: false, follow: false },
+}
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import Link from 'next/link'

@@ -1,4 +1,10 @@
+import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+
+export const metadata: Metadata = {
+  title: '내 창업 조건 · 프로필 설정 | 가맹검증',
+  robots: { index: false, follow: false },
+}
 import Link from 'next/link'
 import { Sparkles, ArrowRight } from 'lucide-react'
 import { createSupabaseServerClient } from '@/lib/supabase/server'

@@ -11,6 +11,21 @@ import {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   const ua = request.headers.get('user-agent')
+  const rawHost = (request.headers.get('host') ?? '').split(':')[0].toLowerCase()
+
+  // 0) non-www(fc-check.shop) → canonical www.fc-check.shop 1회 영구 리디렉션 (중복 호스트 제거)
+  if (rawHost === 'fc-check.shop') {
+    const redirectUrl = request.nextUrl.clone()
+    redirectUrl.protocol = 'https:'
+    redirectUrl.host = 'www.fc-check.shop'
+    if (redirectUrl.pathname.length > 1 && redirectUrl.pathname.endsWith('/')) {
+      redirectUrl.pathname = redirectUrl.pathname.slice(0, -1)
+    }
+    if (redirectUrl.pathname === '/brands') {
+      redirectUrl.pathname = '/compare'
+    }
+    return NextResponse.redirect(redirectUrl, 308)
+  }
 
   // 1) .env / .git / WordPress / PHP 등 취약점 스캐너 경로 및 공격 툴 즉시 차단
   if (isSuspiciousProbePath(pathname)) {
@@ -38,11 +53,14 @@ export async function proxy(request: NextRequest) {
           headers: {
             'Retry-After': String(rl.retryAfterSec),
             'Cache-Control': 'no-store',
+            'X-Robots-Tag': 'noindex, nofollow',
           },
         }
       )
     }
-    return NextResponse.next()
+    const apiRes = NextResponse.next()
+    apiRes.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    return apiRes
   }
 
   const isAuthRoute = pathname === '/login' || pathname === '/signup'
@@ -72,8 +90,29 @@ export async function proxy(request: NextRequest) {
     pathname === '/robots.txt' ||
     pathname === '/sitemap.xml'
 
-  // 공개 페이지는 미들웨어 Auth 왕복 및 헤더 변형 없이 즉시 통과 (Edge/ISR 캐시 HIT 보장)
+  // 공개 페이지는 미들웨어 Auth 왕복 없이 즉시 통과 (검색·필터 쿼리 파라미터 중복 URL은 noindex, follow 처리)
   if (isPublicRoute && !isAuthRoute) {
+    const isParameterizedPublicTarget =
+      pathname === '/compare' ||
+      pathname === '/area' ||
+      pathname === '/grants' ||
+      pathname === '/tools' ||
+      pathname.startsWith('/brand/')
+    if (isParameterizedPublicTarget) {
+      const hasFilterQuery = Array.from(request.nextUrl.searchParams.keys()).some(
+        (k) => !k.startsWith('utm_') && k !== 'fbclid' && k !== 'gclid'
+      )
+      if (hasFilterQuery) {
+        const paramRes = NextResponse.next()
+        paramRes.headers.set('X-Robots-Tag', 'noindex, follow')
+        return paramRes
+      }
+    }
+    if (pathname.startsWith('/auth/') || pathname.startsWith('/report/')) {
+      const privPublicRes = NextResponse.next()
+      privPublicRes.headers.set('X-Robots-Tag', 'noindex, nofollow')
+      return privPublicRes
+    }
     return NextResponse.next()
   }
 
@@ -81,13 +120,14 @@ export async function proxy(request: NextRequest) {
     .getAll()
     .some((cookie) => cookie.name.startsWith('sb-'))
 
-  // 비로그인 상태가 확실한 경우 즉시 리다이렉트 (쿼리 파라미터 보존 + 오픈 리다이렉트 방지)
+  // 비로그인 상태가 확실한 경우 즉시 리다이렉트 (쿼리 파라미터 보존 + 오픈 리다이렉트 방지 + noindex)
   if (!hasSupabaseCookie) {
     if (!isAuthRoute) {
       const targetPath = sanitizeRedirectPath(`${pathname}${request.nextUrl.search}`, '/dashboard')
       const loginUrl = new URL('/login', request.url)
       loginUrl.searchParams.set('redirect_to', targetPath)
       const redirectRes = NextResponse.redirect(loginUrl)
+      redirectRes.headers.set('X-Robots-Tag', 'noindex, nofollow')
       redirectRes.cookies.set('fc_post_login_redirect', targetPath, {
         path: '/',
         maxAge: 600,
@@ -97,9 +137,11 @@ export async function proxy(request: NextRequest) {
       })
       return redirectRes
     }
-    return NextResponse.next({
+    const authRes = NextResponse.next({
       request: { headers: request.headers },
     })
+    authRes.headers.set('X-Robots-Tag', 'noindex, follow')
+    return authRes
   }
 
   let supabaseResponse = NextResponse.next({
@@ -135,6 +177,7 @@ export async function proxy(request: NextRequest) {
     const loginUrl = new URL('/login', request.url)
     loginUrl.searchParams.set('redirect_to', targetPath)
     const redirectRes = NextResponse.redirect(loginUrl)
+    redirectRes.headers.set('X-Robots-Tag', 'noindex, nofollow')
     redirectRes.cookies.set('fc_post_login_redirect', targetPath, {
       path: '/',
       maxAge: 600,
@@ -148,9 +191,15 @@ export async function proxy(request: NextRequest) {
   if (isAuthenticated && isAuthRoute) {
     const url = request.nextUrl.clone()
     url.pathname = '/dashboard'
-    return NextResponse.redirect(url)
+    const authRedir = NextResponse.redirect(url)
+    authRedir.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    return authRedir
   }
 
+  supabaseResponse.headers.set(
+    'X-Robots-Tag',
+    isAuthRoute ? 'noindex, follow' : 'noindex, nofollow'
+  )
   return supabaseResponse
 }
 

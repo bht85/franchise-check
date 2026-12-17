@@ -1,4 +1,10 @@
+import type { Metadata } from 'next'
 import { ReactNode } from 'react'
+
+export const metadata: Metadata = {
+  title: '관리자 대시보드 | 가맹검증',
+  robots: { index: false, follow: false },
+}
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
