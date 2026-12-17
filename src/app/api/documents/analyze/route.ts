@@ -9,9 +9,11 @@ import {
 import {
   checkRateLimit,
   detectVerifiedFileType,
+  isAdminUser,
   isValidUuid,
   verifySameOrigin,
 } from '@/lib/security'
+import { PROMO_INFO } from '@/lib/operator-info'
 import type { DocumentType } from '@/types'
 
 export const maxDuration = 60
@@ -29,10 +31,10 @@ export async function POST(req: NextRequest) {
   } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const rl = checkRateLimit(`doc-analyze:${user.id}`, 8, 60_000)
+  const rl = checkRateLimit(`doc-analyze:${user.id}`, 6, 60_000)
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: '문서 분석 요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+      { error: '짧은 시간 내 분석 요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
       { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
     )
   }
@@ -68,6 +70,45 @@ export async function POST(req: NextRequest) {
   const storedPath = String(doc.file_path ?? '')
   if (!storedPath.startsWith(`${user.id}/`) || storedPath.includes('..')) {
     return NextResponse.json({ error: '잘못된 문서 경로입니다.' }, { status: 403 })
+  }
+
+  // 비정상 반복 호출 차단: 이미 분석 중인 동일 문서 중복 호출 방지
+  if (doc.parse_status === 'processing') {
+    return NextResponse.json(
+      { error: '현재 해당 문서를 분석하고 있습니다. 완료될 때까지 잠시 기다려 주세요.' },
+      { status: 409 }
+    )
+  }
+
+  // 계정당 일일 AI 스캔 상한 체크 (무료 프로모션 남용 및 API 비용 폭주 방지)
+  const isAdmin = isAdminUser(user.email)
+  if (!isAdmin) {
+    const since24hIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+    const { data: userSessions } = await supabase
+      .from('brand_sessions')
+      .select('id')
+      .eq('user_id', user.id)
+    const userSessionIds = (userSessions ?? []).map((s) => s.id as string)
+    if (userSessionIds.length > 0) {
+      const { count: dailyCount } = await supabase
+        .from('documents')
+        .select('id', { count: 'exact', head: true })
+        .in('session_id', userSessionIds)
+        .in('parse_status', ['processing', 'done'])
+        .neq('id', document_id)
+        .gte('created_at', since24hIso)
+
+      if ((dailyCount ?? 0) >= PROMO_INFO.dailyAiScanLimit) {
+        return NextResponse.json(
+          {
+            error: `무료 프로모션 기간 중 AI 서류 스캔은 계정당 하루 최대 ${PROMO_INFO.dailyAiScanLimit}회까지 지원됩니다. 내일 다시 시도하거나 체크리스트 점검을 이용해 주세요.`,
+            quotaExceeded: true,
+            dailyLimit: PROMO_INFO.dailyAiScanLimit,
+          },
+          { status: 429 }
+        )
+      }
+    }
   }
 
   await supabase
@@ -173,6 +214,10 @@ export async function POST(req: NextRequest) {
       rawMsg.includes('지원하지 않거나 손상된 파일') ||
       rawMsg.includes('파일을 불러올 수 없습니다')
         ? rawMsg
+        : rawMsg.includes('AI_KEY_NOT_CONFIGURED')
+        ? '이미지 AI 판독 서버 키가 아직 설정되지 않았습니다. 텍스트 PDF를 올리시거나 체크리스트 점검을 이용해 주세요.'
+        : rawMsg.includes('AI_VISION_FAILED')
+        ? '이미지 AI 판독에 실패했습니다. 글자가 선명한 이미지나 텍스트 PDF로 다시 시도해 주세요.'
         : '문서 분석 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
 
     return NextResponse.json({ error: safeClientMsg }, { status: 500 })

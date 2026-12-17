@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 
 export default function LoginClient() {
@@ -14,6 +15,7 @@ export default function LoginClient() {
   const handleKakaoLogin = async () => {
     setIsLoading(true)
     setError(null)
+    trackFunnelEvent('login_click', { channel: 'kakao' })
     try {
       const params = new URLSearchParams(window.location.search)
       const rawNext = params.get('redirect_to') ?? ''

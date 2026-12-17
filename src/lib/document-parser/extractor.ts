@@ -315,6 +315,16 @@ export function extractFallbackFromText(text: string): DocumentExtractionResult[
   })
 }
 
+export function hasConfiguredOpenAiKey(): boolean {
+  const apiKey = process.env.OPENAI_API_KEY?.trim() ?? ''
+  return Boolean(
+    apiKey &&
+      !apiKey.includes('your-') &&
+      !apiKey.includes('placeholder') &&
+      !apiKey.startsWith('sk-your')
+  )
+}
+
 /**
  * 긴 텍스트 PDF도 앞·중·뒤 구간을 병렬 스캔해 조항 누락 없이 추출
  */
@@ -327,8 +337,7 @@ export async function extractFromDocument(
     return emptyExtractions()
   }
 
-  const apiKey = process.env.OPENAI_API_KEY?.trim() ?? ''
-  if (!apiKey || apiKey.includes('your-') || apiKey.includes('placeholder')) {
+  if (!hasConfiguredOpenAiKey()) {
     return extractFallbackFromText(text)
   }
 
@@ -358,6 +367,10 @@ export async function extractFromImageDocument(
   docType: DocumentType,
   openaiClient: OpenAI
 ): Promise<DocumentExtractionResult[]> {
+  if (!hasConfiguredOpenAiKey()) {
+    throw new Error('AI_KEY_NOT_CONFIGURED: 이미지 AI 판독 서버 키가 설정되지 않았습니다.')
+  }
+
   const fieldList = Object.entries(FIELD_DESCRIPTIONS)
     .map(([key, desc]) => `- ${key}: ${desc}`)
     .join('\n')
@@ -410,7 +423,7 @@ export async function extractFromImageDocument(
     )
   } catch (error) {
     console.error('[DocumentExtractor] OpenAI vision extraction failed:', error)
-    return emptyExtractions()
+    throw new Error('AI_VISION_FAILED: 이미지 AI 판독에 실패했습니다. 선명한 사진이나 텍스트 PDF로 다시 시도해 주세요.')
   }
 }
 

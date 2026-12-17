@@ -19,6 +19,7 @@ import DashboardHeader from '@/components/layout/DashboardHeader'
 import SiteFooter from '@/components/layout/SiteFooter'
 import FtcDeepInsights from '@/components/ftc/FtcDeepInsights'
 import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
+import FunnelTracker from '@/components/analytics/FunnelTracker'
 import {
   FTC_DATA_SOURCE_LABEL,
   findFtcBrandRecord,
@@ -487,6 +488,15 @@ export default async function BrandDetailSeoPage({ params }: Props) {
           sourceChannel="brand"
           brandName={brand.brandName}
           compact
+        />
+
+        <FunnelTracker
+          event="brand_view"
+          params={{
+            brand_name: brand.brandName,
+            category: categoryLabel,
+            channel: 'brand_detail',
+          }}
         />
 
         {/* 동종 업종 인기 브랜드 내부 링크 */}

@@ -283,6 +283,7 @@ export interface ConsultationLead {
   readiness_score: number
   consent_version?: string
   consent_given_at?: string
+  marketing_opt_in?: boolean
   created_at: string
 }
 

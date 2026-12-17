@@ -41,8 +41,23 @@ export default async function AdminDashboardPage() {
     premiumSessions,
     allLeads,
     topBrands,
+    funnelStats,
     recentSessions,
   } = snapshot
+
+  const funnelStages = [
+    { key: 'brand_search', label: '브랜드 검색' },
+    { key: 'brand_view', label: '상세 조회' },
+    { key: 'compare_add', label: '비교 추가' },
+    { key: 'calculator_complete', label: '계산기 완료' },
+    { key: 'login_click', label: '로그인 클릭' },
+    { key: 'login_complete', label: '로그인 완료' },
+    { key: 'condition_complete', label: '조건 입력 완료' },
+    { key: 'verification_start', label: '검증 시작' },
+    { key: 'verification_complete', label: '설문 완료' },
+    { key: 'report_generated', label: '리포트 생성' },
+    { key: 'lead_apply', label: '분야 신청' },
+  ] as const
 
   return (
     <div className="space-y-8">
@@ -130,6 +145,44 @@ export default async function AdminDashboardPage() {
             </p>
           </div>
         </div>
+      </div>
+
+      {/* 전환 퍼널 KPI · UTM 요약 */}
+      <div className="bg-[#13151C] rounded-2xl border border-white/10 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h3 className="font-bold text-[#F8FAFC] flex items-center gap-2">
+            <TrendingUp size={18} className="text-[#F59E0B]" />
+            무료 프로모션 퍼널 전환 현황 (최근 2,000건 기준)
+          </h3>
+          {!funnelStats.available && (
+            <span className="text-xs text-[#F59E0B]">
+              funnel_events SQL 적용 전 (Vercel 로그에는 실시간 기록 중)
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+          {funnelStages.map((stage) => (
+            <div key={stage.key} className="bg-[#161820] border border-white/8 rounded-xl p-3">
+              <p className="text-[11px] text-[#9CA3AF]">{stage.label}</p>
+              <p className="text-lg font-extrabold text-white tabular-nums mt-0.5">
+                {(funnelStats.counts[stage.key] ?? 0).toLocaleString()}
+              </p>
+            </div>
+          ))}
+        </div>
+        {funnelStats.utmSources.length > 0 && (
+          <div className="mt-4 pt-4 border-t border-white/8 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-[#9CA3AF] font-semibold">주요 UTM 유입:</span>
+            {funnelStats.utmSources.map((u) => (
+              <span
+                key={u.label}
+                className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[#CBD5E1] tabular-nums"
+              >
+                {u.label}: <strong className="text-[#F59E0B]">{u.count}</strong>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* 전문가 검토 & 정책자금 & 인테리어 리드 목록 */}

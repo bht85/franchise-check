@@ -2,12 +2,12 @@ import type { NextConfig } from "next";
 
 const ContentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https:",
   "worker-src 'self' blob:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://kauth.kakao.com https://tiles.openfreemap.org",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://kauth.kakao.com https://tiles.openfreemap.org https://www.google-analytics.com https://region1.google-analytics.com",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",

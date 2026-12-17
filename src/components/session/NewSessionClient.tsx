@@ -19,6 +19,7 @@ import type { FtcBrandSummary } from '@/lib/ftc-api'
 import FounderConditionForm, {
   type FounderConditionInitial,
 } from '@/components/profile/FounderConditionForm'
+import { trackFunnelEvent } from '@/lib/analytics'
 
 interface NewSessionClientProps {
   isAdmin?: boolean
@@ -188,6 +189,10 @@ export default function NewSessionClient({
       }
 
       if (!data.session?.id) throw new Error('세션 정보를 받지 못했습니다.')
+      trackFunnelEvent('verification_start', {
+        brand_name: form.brand_name.trim(),
+        session_id: data.session.id,
+      })
       router.push(`/session/${data.session.id}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : '오류가 발생했습니다.')

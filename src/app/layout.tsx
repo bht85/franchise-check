@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Script from 'next/script'
 import { Noto_Sans_KR, Plus_Jakarta_Sans } from 'next/font/google'
 import './globals.css'
 
@@ -66,6 +67,7 @@ export default function RootLayout({
 }: {
   children: React.ReactNode
 }) {
+  const gaId = process.env.NEXT_PUBLIC_GA_ID?.trim()
   return (
     <html lang="ko" className={`${plusJakarta.variable} ${notoSansKR.variable} dark`}>
       <body
@@ -73,6 +75,17 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         {children}
+        {gaId && (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`}
+              strategy="afterInteractive"
+            />
+            <Script id="fc-ga4-init" strategy="afterInteractive">
+              {`window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', '${gaId}');`}
+            </Script>
+          </>
+        )}
       </body>
     </html>
   )

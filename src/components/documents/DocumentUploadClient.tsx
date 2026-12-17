@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Upload, CheckCircle2, Loader2, Info, ShieldCheck, ArrowLeft, ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { trackFunnelEvent } from '@/lib/analytics'
 import type { DocumentType } from '@/types'
 
 interface UploadedDoc {
@@ -19,9 +20,12 @@ interface UploadedDoc {
 interface Props {
   sessionId: string
   remainingCount?: number
-  expiryDate?: string
+  dailyLimit?: number
+  isAdmin?: boolean
   initialUploads?: UploadedDoc[]
 }
+
+const DIRECT_FORMDATA_LIMIT = 4 * 1024 * 1024 // Vercel Serverless 4.5MB 제한 회피 기준
 
 const DOC_TYPES: { type: DocumentType; label: string; desc: string; important: boolean }[] = [
   { type: 'disclosure_doc', label: '정보공개서', desc: '가장 중요한 기본 실사 문서입니다.', important: true },
@@ -33,20 +37,21 @@ const DOC_TYPES: { type: DocumentType; label: string; desc: string; important: b
 
 export default function DocumentUploadClient({
   sessionId,
-  remainingCount = 5,
-  expiryDate = '결제일로부터 7일',
+  remainingCount: initialRemaining = 5,
+  dailyLimit = 5,
+  isAdmin = false,
   initialUploads = [],
 }: Props) {
   const router = useRouter()
   const [uploads, setUploads] = useState<UploadedDoc[]>(initialUploads)
+  const [remainingCount, setRemainingCount] = useState(initialRemaining)
+  const [quotaReached, setQuotaReached] = useState(!isAdmin && initialRemaining <= 0)
   const [isCalculating, setIsCalculating] = useState(false)
 
   const handleFileSelect = async (docType: DocumentType, file: File) => {
-    const formData = new FormData()
-    formData.append('file', file)
-    formData.append('session_id', sessionId)
-    formData.append('doc_type', docType)
-
+    if (quotaReached && !isAdmin) {
+      return
+    }
     const tempId = `temp-${Date.now()}`
     setUploads((prev) => [
       ...prev.filter((u) => u.docType !== docType),
@@ -54,12 +59,65 @@ export default function DocumentUploadClient({
     ])
 
     try {
-      const uploadRes = await fetch('/api/documents', {
-        method: 'POST',
-        body: formData,
-      })
-      const uploadData = await uploadRes.json()
-      if (!uploadRes.ok) throw new Error(uploadData.error)
+      let uploadData: { document: { id: string } }
+
+      if (file.size > DIRECT_FORMDATA_LIMIT) {
+        // 4MB 초과 대용량 PDF: Signed Upload URL로 Supabase Storage에 직접 업로드 후 등록
+        const signRes = await fetch('/api/documents/upload-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            session_id: sessionId,
+            doc_type: docType,
+            filename: file.name,
+            file_size: file.size,
+          }),
+        })
+        const signJson = (await signRes.json().catch(() => ({}))) as {
+          error?: string
+          signedUrl?: string
+          filePath?: string
+          safeFilename?: string
+        }
+        if (!signRes.ok || !signJson.signedUrl || !signJson.filePath) {
+          throw new Error(signJson.error || '대용량 업로드 준비에 실패했습니다.')
+        }
+        const putRes = await fetch(signJson.signedUrl, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': file.type || 'application/pdf',
+          },
+          body: file,
+        })
+        if (!putRes.ok) {
+          throw new Error('스토리지 파일 전송에 실패했습니다.')
+        }
+        const regRes = await fetch('/api/documents', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            session_id: sessionId,
+            doc_type: docType,
+            file_path: signJson.filePath,
+            original_filename: signJson.safeFilename || file.name,
+          }),
+        })
+        const regJson = await regRes.json()
+        if (!regRes.ok) throw new Error(regJson.error || '문서 등록에 실패했습니다.')
+        uploadData = regJson
+      } else {
+        const formData = new FormData()
+        formData.append('file', file)
+        formData.append('session_id', sessionId)
+        formData.append('doc_type', docType)
+        const uploadRes = await fetch('/api/documents', {
+          method: 'POST',
+          body: formData,
+        })
+        const rawUploadJson = await uploadRes.json()
+        if (!uploadRes.ok) throw new Error(rawUploadJson.error)
+        uploadData = rawUploadJson
+      }
 
       const documentId = uploadData.document.id as string
 
@@ -74,7 +132,22 @@ export default function DocumentUploadClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ document_id: documentId }),
       })
-      const analyzeData = await analyzeRes.json()
+      const analyzeData = (await analyzeRes.json()) as {
+        extraction_count?: number
+        error?: string
+        quotaExceeded?: boolean
+      }
+
+      if (analyzeData.quotaExceeded) {
+        setQuotaReached(true)
+        setRemainingCount(0)
+      } else if (analyzeRes.ok && !isAdmin) {
+        setRemainingCount((prev) => {
+          const next = Math.max(prev - 1, 0)
+          if (next <= 0) setQuotaReached(true)
+          return next
+        })
+      }
 
       setUploads((prev) =>
         prev.map((u) =>
@@ -111,10 +184,17 @@ export default function DocumentUploadClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ session_id: sessionId }),
       })
-      if (!res.ok) throw new Error('분석 실패')
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string }
+        throw new Error(errJson.error || '분석 실패')
+      }
+      trackFunnelEvent('report_generated', {
+        session_id: sessionId,
+        channel: 'document_upload',
+      })
       router.push(`/session/${sessionId}/report`)
-    } catch {
-      alert('분석 중 오류가 발생했습니다.')
+    } catch (err) {
+      alert(err instanceof Error ? err.message : '분석 중 오류가 발생했습니다.')
       setIsCalculating(false)
     }
   }
@@ -134,7 +214,7 @@ export default function DocumentUploadClient({
           </Link>
           <span className="font-bold text-sm text-[#F8FAFC]">문서 업로드</span>
           <span className="text-xs font-bold bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[#F59E0B] px-2.5 py-1 rounded-full tabular-nums">
-            갱신 {remainingCount}/5
+            {isAdmin ? '관리자 무제한' : `오늘 스캔 ${remainingCount}/${dailyLimit}`}
           </span>
         </div>
       </header>
@@ -168,22 +248,33 @@ export default function DocumentUploadClient({
           </div>
         </div>
 
-        {/* 갱신 횟수 카드 */}
+        {/* 일일 AI 스캔 잔여 횟수 카드 */}
         <div className="bg-[#13151C] text-[#F8FAFC] rounded-2xl p-5 mb-5 border border-white/10">
           <div className="flex items-center justify-between mb-2.5">
-            <p className="text-sm font-semibold text-[#D1D5DB]">리포트 갱신(재분석) 횟수</p>
+            <p className="text-sm font-semibold text-[#D1D5DB]">오늘 남은 AI 서류 스캔 횟수</p>
             <p className="text-lg font-extrabold tabular-nums text-[#F59E0B]">
-              {remainingCount} <span className="text-xs text-[#717784] font-medium">/ 5회</span>
+              {isAdmin ? '무제한' : remainingCount}{' '}
+              {!isAdmin && <span className="text-xs text-[#717784] font-medium">/ 일 {dailyLimit}회</span>}
             </p>
           </div>
-          <div className="w-full bg-white/10 rounded-full h-1.5 mb-3 overflow-hidden">
-            <div
-              className="bg-[#F59E0B] h-1.5 rounded-full transition-all"
-              style={{ width: `${(remainingCount / 5) * 100}%` }}
-            />
-          </div>
+          {!isAdmin && (
+            <div className="w-full bg-white/10 rounded-full h-1.5 mb-3 overflow-hidden">
+              <div
+                className="bg-[#F59E0B] h-1.5 rounded-full transition-all"
+                style={{ width: `${Math.min(100, (remainingCount / Math.max(1, dailyLimit)) * 100)}%` }}
+              />
+            </div>
+          )}
           <p className="text-xs text-[#9CA3AF] leading-relaxed break-keep">
-            사용 기한: <strong className="text-[#F8FAFC]">{expiryDate}</strong> · 협상 후 수정된 계약서를 다시 올려 재점검할 수 있습니다.
+            {quotaReached && !isAdmin ? (
+              <span className="text-rose-300 font-semibold">
+                오늘 무료 AI 스캔 상한({dailyLimit}회)에 도달했습니다. 내일 다시 스캔하거나 이미 분석된 서류·설문 기준으로 최종 리포트를 생성하실 수 있습니다.
+              </span>
+            ) : (
+              <>
+                무료 프로모션 남용 방지를 위해 계정당 1일 최대 <strong className="text-[#F8FAFC]">{dailyLimit}회</strong>까지 AI 스캔을 지원합니다. (최대 20MB PDF·JPG·PNG 지원)
+              </>
+            )}
           </p>
         </div>
 
@@ -251,7 +342,7 @@ export default function DocumentUploadClient({
                   </div>
 
                   <div className="shrink-0">
-                    {(!uploaded || uploaded.status === 'error') && (
+                    {(!uploaded || uploaded.status === 'error') && !quotaReached && (
                       <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC] bg-[#161820] border border-white/15 hover:border-[#F59E0B]/50 hover:text-[#F59E0B] px-3.5 py-2.5 rounded-xl cursor-pointer transition-colors min-h-[40px]">
                         <Upload size={14} />
                         {uploaded?.status === 'error' ? '다시 선택' : '업로드'}
@@ -265,6 +356,11 @@ export default function DocumentUploadClient({
                           }}
                         />
                       </label>
+                    )}
+                    {(!uploaded || uploaded.status === 'error') && quotaReached && (
+                      <span className="text-[11px] font-semibold text-[#717784] px-2.5 py-1.5 rounded-lg border border-white/10">
+                        일일 한도 도달
+                      </span>
                     )}
                     {(uploaded?.status === 'analyzing' || uploaded?.status === 'uploaded') && (
                       <Loader2 className="animate-spin text-[#F59E0B]" size={20} />

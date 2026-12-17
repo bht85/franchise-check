@@ -25,6 +25,7 @@ import type { SavedCompareEntry } from '@/lib/user-matching'
 import { useClientPersonalization } from '@/lib/use-client-personalization'
 import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
 import { useLoginHref } from '@/lib/use-login-href'
+import { trackFunnelEvent } from '@/lib/analytics'
 
 interface BrandCompareClientProps {
   isLoggedIn?: boolean
@@ -312,6 +313,11 @@ export default function BrandCompareClient({
     const baseNext = [...brands.slice(0, 3), candidate]
     setBrands(baseNext)
     syncUrl(baseNext)
+    trackFunnelEvent('compare_add', {
+      brand_name: candidate.brandName,
+      category: candidate.categoryMedium || candidate.categoryLarge,
+      count: baseNext.length,
+    })
 
     // 상세 시·도 분포 보강 (캐시 히트 시 재요청 생략)
     const detailKey = `${candidate.brandName}::${candidate.hqName}`

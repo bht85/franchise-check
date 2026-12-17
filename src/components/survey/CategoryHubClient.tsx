@@ -21,6 +21,7 @@ import {
 import { formatKRW, type Question, type QuestionAnswer } from '@/types'
 import { QuestionEngine } from '@/lib/question-engine'
 import QuickResultTeaser from '@/components/survey/QuickResultTeaser'
+import { trackFunnelEvent } from '@/lib/analytics'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
 
 const CATEGORIES = [
@@ -126,12 +127,21 @@ export default function CategoryHubClient({
   const handleReportClick = async () => {
     setIsReportLoading(true)
     try {
+      trackFunnelEvent('verification_complete', {
+        session_id: sessionId,
+        brand_name: brandName,
+        channel: 'category_hub',
+      })
       const res = await fetch('/api/risk/calculate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ session_id: sessionId }),
       })
       if (!res.ok) throw new Error('분석 실패')
+      trackFunnelEvent('report_generated', {
+        session_id: sessionId,
+        brand_name: brandName,
+      })
       router.push(`/session/${sessionId}/report`)
     } catch {
       alert('분석 중 오류가 발생했습니다. 다시 시도해주세요.')

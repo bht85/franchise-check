@@ -22,6 +22,7 @@ import type { ToolCalculatorPrefs } from '@/lib/user-matching'
 import { useClientPersonalization } from '@/lib/use-client-personalization'
 import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
 import { useLoginHref } from '@/lib/use-login-href'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { formatKRW } from '@/types'
 
 interface FreeToolsClientProps {
@@ -406,6 +407,11 @@ export default function FreeToolsClient({
     navigator.clipboard.writeText(text)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
+    trackFunnelEvent('calculator_complete', {
+      tool_tab: activeTab,
+      brand_name: appliedFtcBrand?.brandName,
+      channel: 'copy_summary',
+    })
   }
 
   const toggleExtra = (key: string) => {
@@ -419,6 +425,11 @@ export default function FreeToolsClient({
     setAppliedFtcBrand(item)
     setFtcQuery(item.brandName)
     setShowFtcDropdown(false)
+    trackFunnelEvent('calculator_complete', {
+      tool_tab: activeTab,
+      brand_name: item.brandName,
+      channel: 'apply_brand',
+    })
 
     if (item.monthlyAvgSalesWon > 0) {
       setMonthlySales(Math.round(item.monthlyAvgSalesWon / 10000))
@@ -543,6 +554,11 @@ export default function FreeToolsClient({
       if (!res.ok) throw new Error('저장 실패')
       setSaveStatus('saved')
       setIsRestoredNotice(true)
+      trackFunnelEvent('calculator_complete', {
+        tool_tab: activeTab,
+        brand_name: appliedFtcBrand?.brandName,
+        channel: 'save_profile',
+      })
       setTimeout(() => setSaveStatus(null), 2500)
     } catch {
       setSaveStatus('error')

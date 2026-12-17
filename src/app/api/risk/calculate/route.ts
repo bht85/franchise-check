@@ -72,30 +72,11 @@ export async function POST(req: NextRequest) {
   const existingReport = existingReportResult.data
   const prevReportData = (existingReport?.report_data ?? null) as Partial<ReportData> | null
 
-  // 프리미엄 세션의 7일 기한 / 최대 5회 서류 재분석 제한 확인
   const doneDocs = docsResult.data ?? []
   const nowIso = new Date().toISOString()
   const premiumStartedAt =
     prevReportData?.premium_started_at ?? (session.is_premium ? nowIso : undefined)
   const prevReanalysisCount = prevReportData?.reanalysis_count ?? 0
-
-  if (session.is_premium && doneDocs.length > 0) {
-    if (premiumStartedAt) {
-      const expiresAt = new Date(premiumStartedAt).getTime() + 7 * 24 * 60 * 60 * 1000
-      if (Date.now() > expiresAt) {
-        return NextResponse.json(
-          { error: '프리미엄 서류 재분석 이용 기한(7일)이 만료되었습니다.' },
-          { status: 403 }
-        )
-      }
-    }
-    if (prevReanalysisCount >= 5) {
-      return NextResponse.json(
-        { error: '프리미엄 서류 재분석 횟수(최대 5회)를 모두 사용하셨습니다.' },
-        { status: 403 }
-      )
-    }
-  }
 
   // doc_type별 최신 업로드 문서 1건씩 우선 반영
   const latestDocByType = new Map<string, (typeof doneDocs)[number]>()

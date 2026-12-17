@@ -44,6 +44,99 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  const contentType = req.headers.get('content-type') ?? ''
+
+  // 대용량(4MB 초과 ~ 20MB) Signed Upload 완료 후 메타데이터 등록 경로
+  if (contentType.includes('application/json')) {
+    let body: {
+      session_id?: unknown
+      doc_type?: unknown
+      file_path?: unknown
+      original_filename?: unknown
+    }
+    try {
+      body = (await req.json()) as typeof body
+    } catch {
+      return NextResponse.json({ error: '잘못된 요청 형식입니다.' }, { status: 400 })
+    }
+
+    const sessionId = String(body.session_id ?? '').trim()
+    const docType = String(body.doc_type ?? '').trim() as DocumentType
+    const filePath = String(body.file_path ?? '').trim()
+    const safeOriginalName = sanitizeFilename(String(body.original_filename ?? 'document.pdf'))
+
+    if (
+      !isValidUuid(sessionId) ||
+      !ALLOWED_DOC_TYPES.has(docType) ||
+      !filePath.startsWith(`${userId}/${sessionId}/`) ||
+      filePath.includes('..')
+    ) {
+      return NextResponse.json({ error: '유효하지 않은 문서 등록 요청입니다.' }, { status: 400 })
+    }
+
+    const [{ data: session }, { count: docCount }] = await Promise.all([
+      supabase
+        .from('brand_sessions')
+        .select('id, is_premium')
+        .eq('id', sessionId)
+        .eq('user_id', userId)
+        .single(),
+      supabase
+        .from('documents')
+        .select('id', { count: 'exact', head: true })
+        .eq('session_id', sessionId),
+    ])
+
+    if (!session) return NextResponse.json({ error: '세션을 찾을 수 없습니다.' }, { status: 404 })
+    if (!session.is_premium) {
+      return NextResponse.json(
+        { error: '창업 조건 입력 후 AI 서류 스캔 기능을 이용하실 수 있습니다.' },
+        { status: 403 }
+      )
+    }
+    if ((docCount ?? 0) >= MAX_DOCS_PER_SESSION) {
+      return NextResponse.json(
+        { error: `세션당 최대 ${MAX_DOCS_PER_SESSION}개의 문서까지만 업로드할 수 있습니다.` },
+        { status: 400 }
+      )
+    }
+
+    // Storage에 올라간 실제 바이너리 매직바이트 검증 (위변조 파일 즉시 삭제)
+    const { data: storedBlob, error: dlErr } = await supabase.storage
+      .from('documents')
+      .download(filePath)
+    if (dlErr || !storedBlob) {
+      return NextResponse.json({ error: '업로드된 파일을 확인할 수 없습니다.' }, { status: 400 })
+    }
+    const buffer = Buffer.from(await storedBlob.arrayBuffer())
+    if (buffer.length < 100 || buffer.length > MAX_FILE_SIZE_BYTES || !detectVerifiedFileType(buffer)) {
+      await supabase.storage.from('documents').remove([filePath]).catch(() => null)
+      return NextResponse.json(
+        { error: '정상적인 PDF, JPG 또는 PNG 파일(20MB 이하)만 업로드할 수 있습니다.' },
+        { status: 400 }
+      )
+    }
+
+    const { data: document, error: dbError } = await supabase
+      .from('documents')
+      .insert({
+        session_id: sessionId,
+        doc_type: docType,
+        file_path: filePath,
+        original_filename: safeOriginalName,
+        parse_status: 'pending',
+      })
+      .select()
+      .single()
+
+    if (dbError) {
+      await supabase.storage.from('documents').remove([filePath]).catch(() => null)
+      return NextResponse.json({ error: '문서 기록 저장 중 오류가 발생했습니다.' }, { status: 500 })
+    }
+
+    return NextResponse.json({ document }, { status: 201 })
+  }
+
   const formData = await req.formData()
   const file = formData.get('file') as File | null
   const sessionId = String(formData.get('session_id') ?? '').trim()

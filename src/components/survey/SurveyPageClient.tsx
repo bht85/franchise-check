@@ -6,6 +6,7 @@ import { ArrowLeft } from 'lucide-react'
 import { QuestionEngine } from '@/lib/question-engine'
 import { useSurveyStore, saveAnswer, flushPendingAnswerSaves } from '@/store/surveyStore'
 import QuestionCard, { type SurveyDocExtractionSummary } from '@/components/survey/QuestionCard'
+import { trackFunnelEvent } from '@/lib/analytics'
 import type { Question, QuestionAnswer, AnswerState, SourceType } from '@/types'
 
 const CATEGORY_MAP: Record<number, { label: string }> = {
@@ -149,18 +150,32 @@ export default function SurveyPageClient({
     } else {
       if (stepNumber != null) {
         await flushPendingAnswerSaves()
+        trackFunnelEvent('verification_complete', {
+          session_id: sessionId,
+          brand_name: brandName,
+          channel: `step_${stepNumber}`,
+        })
         router.push(`/session/${sessionId}?completed=${stepNumber}`)
         return
       }
       setIsReportLoading(true)
       try {
         await flushPendingAnswerSaves()
+        trackFunnelEvent('verification_complete', {
+          session_id: sessionId,
+          brand_name: brandName,
+          channel: 'full_survey',
+        })
         const res = await fetch('/api/risk/calculate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ session_id: sessionId }),
         })
         if (!res.ok) throw new Error('분석 실패')
+        trackFunnelEvent('report_generated', {
+          session_id: sessionId,
+          brand_name: brandName,
+        })
         router.refresh()
         router.push(`/session/${sessionId}/report`)
       } catch {
@@ -168,7 +183,7 @@ export default function SurveyPageClient({
         setIsReportLoading(false)
       }
     }
-  }, [currentQuestion, engine, sessionId, stepNumber, router, setCurrentQuestion])
+  }, [currentQuestion, engine, sessionId, brandName, stepNumber, router, setCurrentQuestion])
 
   const handlePrevious = useCallback(() => {
     if (!currentQuestion) return

@@ -6,6 +6,7 @@ import { Sparkles, X } from 'lucide-react'
 import FounderConditionForm, {
   type FounderConditionInitial,
 } from '@/components/profile/FounderConditionForm'
+import { trackFunnelEvent } from '@/lib/analytics'
 
 const SESSION_DONE_KEY = 'fc_onboarding_checked_v2'
 
@@ -18,6 +19,10 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
 
   useEffect(() => {
     if (!isLoggedIn) return
+    if (typeof document !== 'undefined' && document.cookie.includes('fc_just_logged_in=1')) {
+      document.cookie = 'fc_just_logged_in=; path=/; max-age=0'
+      trackFunnelEvent('login_complete', { channel: 'kakao' })
+    }
     if (pathname === '/profile' || pathname.startsWith('/admin')) return
     if (typeof window !== 'undefined' && window.sessionStorage.getItem(SESSION_DONE_KEY) === '1') {
       return

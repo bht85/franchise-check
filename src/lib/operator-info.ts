@@ -19,3 +19,16 @@ export const OPERATOR_INFO = {
   cpoEmail: '[privacy@fc-check.shop]',
   cpoPhone: '[02-0000-0000]',
 } as const
+
+/**
+ * 한시적 무료 프로모션 운영 설정
+ * 종료일 확정 시 promoEndDate 및 postPromoPolicy 문구를 한 곳에서 수정하면
+ * 이용 안내(/pricing), 약관(/terms), 온보딩/검증 화면에 일괄 반영됩니다.
+ */
+export const PROMO_INFO = {
+  promoEndDate: '[프로모션 종료일 입력: 예) 2026년 O월 O일 24:00까지]',
+  maxFreeBrands: 30,
+  dailyAiScanLimit: 5,
+  postPromoPolicy:
+    '무료 기간 중 저장·생성한 계약 검증 세션과 리포트는 프로모션 종료 후에도 계속 무료 열람할 수 있으며, 유료 전환 시 적용 최소 7일 전 공지하고 이용자 동의 없이 자동 결제하지 않습니다.',
+} as const

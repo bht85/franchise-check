@@ -129,6 +129,7 @@ export async function POST(req: NextRequest) {
       : rawNote || (contactMethod ? `[${contactMethod}]` : '')
   const inputBrandName = sanitizeText(body.brand_name, 80)
   const consentAgreed = body.consent_agreed === true
+  const marketingOptIn = body.marketing_opt_in === true
 
   if (!contactName || !contactPhone) {
     return NextResponse.json({ error: '성함과 정확한 연락처(휴대폰 번호)를 입력해 주세요.' }, { status: 400 })
@@ -235,6 +236,7 @@ export async function POST(req: NextRequest) {
       readiness_score: readinessScore,
       consent_version: CONSENT_VERSION,
       consent_given_at: nowIso,
+      marketing_opt_in: marketingOptIn,
       created_at: nowIso,
     }
 

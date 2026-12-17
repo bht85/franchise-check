@@ -19,6 +19,7 @@ import {
 import { formatKRW } from '@/types'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
 import { buildBrandDetailHref, getBrandCanonicalSlug } from '@/lib/brand-slug'
+import { trackFunnelEvent } from '@/lib/analytics'
 import FtcDeepInsights from '@/components/ftc/FtcDeepInsights'
 
 const POPULAR_BRANDS = [
@@ -244,6 +245,7 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
           searchCacheRef.current.set(q.toLowerCase(), items)
           setResults(items)
           setShowDropdown(true)
+          trackFunnelEvent('brand_search', { query: q, count: items.length, channel: 'home' })
         }
       } catch {
         setResults([])
@@ -269,10 +271,12 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
     skipNextSearchRef.current = true
     setQuery(keyword)
     setShowDropdown(false)
+    trackFunnelEvent('brand_search', { query: keyword, channel: 'home_chip' })
 
     const cached = detailCacheRef.current.get(keyword)
     if (cached) {
       setSelected(cached)
+      trackFunnelEvent('brand_view', { brand_name: cached.brandName, channel: 'home_chip' })
       return
     }
 
@@ -286,6 +290,7 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
           detailCacheRef.current.set(data.brand.brandName, data.brand)
           detailCacheRef.current.set(`${data.brand.brandName}::${data.brand.hqName}`, data.brand)
           setSelected(data.brand)
+          trackFunnelEvent('brand_view', { brand_name: data.brand.brandName, channel: 'home_chip' })
         }
       }
     } catch {
@@ -301,12 +306,14 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
     setQuery(item.brandName)
     setActiveChip('')
     setShowDropdown(false)
+    trackFunnelEvent('brand_view', { brand_name: item.brandName, channel: 'home_search' })
   }
 
   const bench = selected?.industryBenchmark
 
   return (
     <div
+      id="brand-lookup"
       ref={boxRef}
       className="mt-4 sm:mt-6 rounded-2xl sm:rounded-3xl bg-[#13151C] border border-[#F59E0B]/30 p-4 sm:p-8 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.85)]"
     >
@@ -453,20 +460,40 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
                 가맹본부: {selected.hqName} · 출처: 공정거래위원회 정보공개서 ({selected.year}년 공시 기준 · 직영 별도)
               </p>
             </div>
-            {selected.closureRatePct >= 10 && (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-300 bg-rose-500/15 border border-rose-500/30 px-3 py-1 rounded-full">
-                <AlertTriangle size={13} />
-                연간 해지·종료율 {selected.closureRatePct}% 주의
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {selected.closureRatePct >= 10 && (
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-300 bg-rose-500/15 border border-rose-500/30 px-3 py-1 rounded-full">
+                  <AlertTriangle size={13} />
+                  연간 해지·종료율 {selected.closureRatePct}% 주의
+                </span>
+              )}
+              <Link
+                href={buildBrandDetailHref(selected.brandName)}
+                className="text-xs font-bold text-[#F59E0B] hover:text-[#FBBF24] bg-[#F59E0B]/10 border border-[#F59E0B]/30 px-2.5 py-1 rounded-lg transition-colors"
+              >
+                상세 보기 →
+              </Link>
+              <Link
+                href={`/compare?brands=${encodeURIComponent(selected.brandName)}&peers=1`}
+                className="text-xs font-bold text-[#CBD5E1] hover:text-white bg-white/6 border border-white/12 px-2.5 py-1 rounded-lg transition-colors"
+              >
+                비교표 →
+              </Link>
+            </div>
           </div>
 
-          {/* 4대 공식 지표 요약 */}
+          {/* 4대 공식 지표 요약 (클릭 시 상세·비교표 즉시 이동) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-            <div className="bg-[#0B0C10] border border-white/12 rounded-xl sm:rounded-2xl p-3 sm:p-4">
-              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#9CA3AF] mb-1">
-                <Store size={13} className="text-[#F59E0B] shrink-0" />
-                전국 가맹점 수
+            <Link
+              href={buildBrandDetailHref(selected.brandName)}
+              className="group bg-[#0B0C10] border border-white/12 hover:border-[#F59E0B]/50 rounded-xl sm:rounded-2xl p-3 sm:p-4 transition-colors block"
+            >
+              <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-[#9CA3AF] mb-1">
+                <span className="flex items-center gap-1.5">
+                  <Store size={13} className="text-[#F59E0B] shrink-0" />
+                  전국 가맹점 수
+                </span>
+                <span className="text-[10px] text-[#717784] group-hover:text-[#F59E0B]">상세 →</span>
               </div>
               <p className="text-base sm:text-xl font-extrabold text-white tabular-nums">
                 {selected.storeCount.toLocaleString()}개
@@ -474,12 +501,18 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
               <p className="hidden sm:block text-xs text-[#9CA3AF] mt-1 tabular-nums leading-snug break-keep">
                 신규 +{selected.newCount.toLocaleString()} · 명의변경 {selected.transferCount.toLocaleString()}
               </p>
-            </div>
+            </Link>
 
-            <div className="bg-[#0B0C10] border border-white/12 rounded-xl sm:rounded-2xl p-3 sm:p-4">
-              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#9CA3AF] mb-1">
-                <AlertTriangle size={13} className="text-[#F59E0B] shrink-0" />
-                연간 해지·종료율
+            <Link
+              href={buildBrandDetailHref(selected.brandName)}
+              className="group bg-[#0B0C10] border border-white/12 hover:border-[#F59E0B]/50 rounded-xl sm:rounded-2xl p-3 sm:p-4 transition-colors block"
+            >
+              <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-[#9CA3AF] mb-1">
+                <span className="flex items-center gap-1.5">
+                  <AlertTriangle size={13} className="text-[#F59E0B] shrink-0" />
+                  연간 해지·종료율
+                </span>
+                <span className="text-[10px] text-[#717784] group-hover:text-[#F59E0B]">상세 →</span>
               </div>
               <p
                 className={`text-base sm:text-xl font-extrabold tabular-nums ${
@@ -495,12 +528,18 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
               <p className="hidden sm:block text-xs text-[#9CA3AF] mt-1 tabular-nums leading-snug">
                 해지 {selected.cancelCount} · 종료 {selected.endCount}개
               </p>
-            </div>
+            </Link>
 
-            <div className="bg-[#0B0C10] border border-white/12 rounded-xl sm:rounded-2xl p-3 sm:p-4">
-              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#9CA3AF] mb-1">
-                <TrendingUp size={13} className="text-[#F59E0B] shrink-0" />
-                공식 월평균 매출
+            <Link
+              href={buildBrandDetailHref(selected.brandName)}
+              className="group bg-[#0B0C10] border border-white/12 hover:border-[#F59E0B]/50 rounded-xl sm:rounded-2xl p-3 sm:p-4 transition-colors block"
+            >
+              <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-[#9CA3AF] mb-1">
+                <span className="flex items-center gap-1.5">
+                  <TrendingUp size={13} className="text-[#F59E0B] shrink-0" />
+                  공식 월평균 매출
+                </span>
+                <span className="text-[10px] text-[#717784] group-hover:text-[#F59E0B]">상세 →</span>
               </div>
               <p className="text-base sm:text-xl font-extrabold text-[#F59E0B] tabular-nums">
                 {selected.monthlyAvgSalesWon > 0 ? formatKRW(selected.monthlyAvgSalesWon) : '미공시'}
@@ -510,20 +549,26 @@ export default function PublicBrandLookup({ initialBrand = null }: PublicBrandLo
                   ? `연평균 ${formatKRW(selected.annualAvgSalesWon)}`
                   : '직영 또는 5개점 미만'}
               </p>
-            </div>
+            </Link>
 
-            <div className="bg-[#0B0C10] border border-white/12 rounded-xl sm:rounded-2xl p-3 sm:p-4">
-              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#9CA3AF] mb-1">
-                <ShieldCheck size={13} className="text-[#F59E0B] shrink-0" />
-                공식 초기 창업비
+            <Link
+              href={`/compare?brands=${encodeURIComponent(selected.brandName)}&peers=1`}
+              className="group bg-[#0B0C10] border border-white/12 hover:border-[#F59E0B]/50 rounded-xl sm:rounded-2xl p-3 sm:p-4 transition-colors block"
+            >
+              <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-[#9CA3AF] mb-1">
+                <span className="flex items-center gap-1.5">
+                  <ShieldCheck size={13} className="text-[#F59E0B] shrink-0" />
+                  공식 초기 창업비
+                </span>
+                <span className="text-[10px] text-[#717784] group-hover:text-[#F59E0B]">비교 →</span>
               </div>
               <p className="text-base sm:text-xl font-extrabold text-white tabular-nums">
                 {selected.totalStartupCostWon > 0 ? formatKRW(selected.totalStartupCostWon) : '미공시'}
               </p>
               <p className="hidden sm:block text-xs text-[#9CA3AF] mt-1 leading-snug break-keep">
-                점포 보증금·별도공사 제외
+                업종 브랜드 나란히 비교하기
               </p>
-            </div>
+            </Link>
           </div>
 
           {/* 모바일 전용: 상세 비교 그래프·재무·지역 분포 접기/펼치기 (PC에서는 항상 노출) */}

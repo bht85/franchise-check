@@ -62,6 +62,11 @@ export interface AdminDashboardSnapshot {
   topBrands: Array<{ name: string; count: number }>
   capitalBuckets: Array<{ label: string; count: number }>
   anonStats: AdminAnonStats
+  funnelStats: {
+    available: boolean
+    counts: Record<string, number>
+    utmSources: Array<{ label: string; count: number }>
+  }
   recentSessions: Array<{
     id: string
     created_at: string
@@ -461,6 +466,33 @@ export async function loadAdminSnapshot(): Promise<AdminDashboardSnapshot> {
     (m) => m.storeStatusRaw === 'spot_secured' || m.openTimelineRaw === 'within_2m'
   ).length
 
+  const funnelCounts: Record<string, number> = {}
+  const utmMap = new Map<string, number>()
+  let funnelAvailable = false
+  try {
+    const { data: funnelRows, error: funnelErr } = await adminDb
+      .from('funnel_events')
+      .select('event_name, utm_source')
+      .order('created_at', { ascending: false })
+      .limit(2000)
+
+    if (!funnelErr && Array.isArray(funnelRows)) {
+      funnelAvailable = true
+      for (const row of funnelRows) {
+        const ev = String(row.event_name ?? '')
+        if (ev) funnelCounts[ev] = (funnelCounts[ev] ?? 0) + 1
+        const utm = String(row.utm_source ?? '').trim()
+        if (utm) utmMap.set(utm, (utmMap.get(utm) ?? 0) + 1)
+      }
+    }
+  } catch {
+    funnelAvailable = false
+  }
+  const utmSources = Array.from(utmMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([label, count]) => ({ label, count }))
+
   const anonStats: AdminAnonStats = {
     totalMembers,
     totalSessions: totalCountRes.count ?? sessions.length,
@@ -487,6 +519,11 @@ export async function loadAdminSnapshot(): Promise<AdminDashboardSnapshot> {
     topBrands,
     capitalBuckets,
     anonStats,
+    funnelStats: {
+      available: funnelAvailable,
+      counts: funnelCounts,
+      utmSources,
+    },
     recentSessions,
   }
 }

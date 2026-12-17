@@ -262,19 +262,19 @@ export default async function LandingPage() {
 
             <HeroEntrance delay={0.18}>
               <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
-                <Link
-                  href="/session/new"
+                <a
+                  href="#brand-lookup"
                   className="inline-flex items-center justify-center gap-2 whitespace-nowrap bg-[#F59E0B] text-[#0B0C10] px-5 py-3 sm:px-6 sm:py-3.5 rounded-xl font-bold text-sm sm:text-base hover:bg-[#FBBF24] transition-all active:scale-[0.98]"
                 >
-                  가맹계약 검증 시작하기
+                  내 브랜드 정보공개서 무료 조회
                   <ArrowRight size={17} />
-                </Link>
+                </a>
                 <Link
-                  href="/tools"
+                  href="/compare"
                   className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap sm:bg-[#161820]/90 sm:border sm:border-[#F59E0B]/40 text-[#CBD5E1] sm:text-[#F8FAFC] py-2 sm:px-6 sm:py-3.5 rounded-xl font-semibold text-xs sm:text-base hover:text-[#F59E0B] transition-all active:scale-[0.98]"
                 >
-                  <Calculator size={15} className="text-[#F59E0B]" />
-                  로그인 없이 실수익 10초 계산
+                  <Scale size={15} className="text-[#F59E0B]" />
+                  로그인 없이 브랜드 4곳 비교표 체험
                 </Link>
               </div>
             </HeroEntrance>
@@ -520,7 +520,7 @@ export default async function LandingPage() {
                 />
                 <div>
                   <p className="font-bold text-white text-sm sm:text-base">
-                    한시적 전 기능 무료 · 창업 조건 10초 입력 시 브랜드 검증·AI 스캔 무제한 무료
+                    조회·비교·계산기는 로그인 없이 상시 무료 · 59항목 계약 검증·AI 스캔은 조건 입력 시 기간 한정 무료
                   </p>
                   <p className="text-xs text-[#9CA3AF]">fc-check.shop · 카카오톡으로 3초 시작 · 본사 영업 전화 없음</p>
                 </div>
@@ -529,7 +529,7 @@ export default async function LandingPage() {
                 href="/session/new"
                 className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-2 bg-[#F59E0B] text-[#0B0C10] px-6 py-3 rounded-xl sm:rounded-full font-bold text-sm hover:bg-[#FBBF24] transition-all active:scale-[0.98]"
               >
-                지금 시작하기
+                계약 검증 시작하기
                 <ArrowRight size={16} />
               </Link>
             </div>

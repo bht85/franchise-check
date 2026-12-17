@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Check, ArrowRight, ShieldCheck, Layers, FileSearch, Handshake } from 'lucide-react'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import SiteFooter from '@/components/layout/SiteFooter'
+import { PROMO_INFO } from '@/lib/operator-info'
 
 export const metadata: Metadata = {
   title: '이용 안내 · 기간 한정 전 기능 무료 | 가맹검증',
@@ -41,8 +42,18 @@ export default function PricingGuidePage() {
             창업 조건 입력만으로 무제한 검증하세요
           </h1>
           <p className="text-sm sm:text-base text-[#9CA3AF] mt-3 leading-relaxed break-keep">
-            로그인 없이 쓰는 브랜드 상세 정보공개서(/brand)·비교표·상권 밀집도·지원금 공고·손익계산기는 물론, 카카오 로그인 후 희망 지역·업종·자본·시기만 입력하면 맞춤형 59항목 계약 검증과 AI 서류 스캔까지 추가 결제 없이 무료로 이용할 수 있습니다. (향후 유료 전환 시 최소 7일 전 사전 안내)
+            로그인 없이 쓰는 브랜드 상세 정보공개서(/brand)·비교표·상권 밀집도·지원금 공고·손익계산기는 <strong className="text-white">상시 무료</strong>입니다. 카카오 로그인 후 희망 지역·업종·자본·시기를 입력하면 맞춤형 59항목 계약 검증과 AI 서류 스캔까지 추가 결제 없이 이용하실 수 있습니다.
           </p>
+          <div className="mt-4 bg-[#13151C] border border-white/10 rounded-xl p-4 text-xs text-[#CBD5E1] space-y-1.5 break-keep">
+            <p>
+              • <strong className="text-[#F59E0B]">프로모션 기간:</strong>{' '}
+              <span className="text-white font-semibold">{PROMO_INFO.promoEndDate}</span>
+            </p>
+            <p className="text-[#9CA3AF] leading-relaxed">
+              • <strong className="text-[#CBD5E1]">종료 후 기존 이용자 안내:</strong>{' '}
+              {PROMO_INFO.postPromoPolicy}
+            </p>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
@@ -66,10 +77,13 @@ export default function PricingGuidePage() {
               <span className="text-xs font-normal text-[#9CA3AF] ml-1.5">/ 한시적 전 기능 무료</span>
             </div>
             <div className="flex-1 space-y-3.5 mb-8">
-              <FeatureItem text="창업 조건 10초 입력 시 브랜드 심층 검증 무제한 무료" highlight />
+              <FeatureItem text="창업 조건 10초 입력 시 브랜드 심층 검증 무료" highlight />
               <FeatureItem text="공정위 공식 매출·폐점률·본사 재무·법 위반 자동 대조" highlight />
               <FeatureItem text="59개 실전 계약 체크리스트 & 본사 맞춤 질문지 생성" highlight />
-              <FeatureItem text="프로모션 기간 중 결제 부담 없이 최대 30개 브랜드 비교 지원" highlight />
+              <FeatureItem
+                text={`프로모션 기간 중 결제 부담 없이 최대 ${PROMO_INFO.maxFreeBrands}개 브랜드 검증 지원`}
+                highlight
+              />
             </div>
             <Link
               href="/session/new"
@@ -103,7 +117,9 @@ export default function PricingGuidePage() {
               <FeatureItem text="정보공개서·계약서 PDF 및 스마트폰 촬영본 AI 스캔" />
               <FeatureItem text="20개 핵심 비용·위약금·리뉴얼 주의 조항 자동 발췌" />
               <FeatureItem text="본사 담당자 전송용 카톡·문자 협상 초안 생성" />
-              <FeatureItem text="프로모션 기간 중 남용 방지를 위해 최대 30개 브랜드(각 5회) 지원" />
+              <FeatureItem
+                text={`남용 방지를 위해 1일 최대 ${PROMO_INFO.dailyAiScanLimit}회 · 최대 ${PROMO_INFO.maxFreeBrands}개 브랜드 지원`}
+              />
             </div>
             <Link
               href="/dashboard"

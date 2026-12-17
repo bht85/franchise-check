@@ -1048,6 +1048,11 @@ export async function fetchFtcInteriorCost(brandMnno?: string): Promise<FtcInter
 function formatSignedLargeWon(won: number): string {
   const sign = won < 0 ? '-' : ''
   const abs = Math.abs(won)
+  if (abs >= 1_000_000_000_000) {
+    const jo = abs / 1_000_000_000_000
+    const formatted = jo >= 10 ? Math.round(jo).toLocaleString() : jo.toFixed(1).replace(/\.0$/, '')
+    return `${sign}${formatted}조`
+  }
   if (abs >= 100_000_000) {
     const eok = abs / 100_000_000
     const formatted = eok >= 10 ? Math.round(eok).toLocaleString() : eok.toFixed(1).replace(/\.0$/, '')

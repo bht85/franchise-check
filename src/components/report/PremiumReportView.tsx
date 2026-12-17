@@ -56,8 +56,6 @@ export default function PremiumReportView({
       (f.related_doc_fields && f.related_doc_fields.length > 0)
   )
 
-  const reanalysisUsed = reportData.reanalysis_count ?? 0
-  const reanalysisLeft = Math.max(5 - reanalysisUsed, 0)
   const negotiationMessage =
     reportData.negotiation_message ??
     `담당자님, ${brandName} 계약 서류를 검토하다가 초기 비용 세부 내역과 로열티·중도해지 위약금 산정 기준을 서면(특약)으로 한 번 더 확인받고 싶어 연락드립니다.`
@@ -130,7 +128,7 @@ export default function PremiumReportView({
             <CheckCircle size={16} className="text-[#F59E0B]" /> {allExtractions.length}개 조항·수치 추출
           </div>
           <div className="bg-[#161820] rounded-lg px-3 py-2 flex items-center gap-2 border border-white/10 tabular-nums print:hidden">
-            잔여 재분석 <strong className="text-[#F59E0B]">{reanalysisLeft}/5회</strong>
+            기간 한정 무료 <strong className="text-[#F59E0B]">AI 대조 활성</strong>
           </div>
         </div>
       </div>
@@ -362,7 +360,7 @@ export default function PremiumReportView({
             className="flex-1 bg-[#161820] text-[#F8FAFC] border border-white/15 font-bold py-4 rounded-xl flex items-center justify-center gap-2 hover:border-[#F59E0B]/50 hover:text-[#F59E0B] transition-colors"
           >
             <Upload size={18} />
-            수정 계약서·추가 서류 업로드 ({reanalysisLeft}회 남음)
+            수정 계약서·추가 서류 업로드 · AI 스캔
           </Link>
         </div>
       </div>

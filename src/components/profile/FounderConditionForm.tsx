@@ -5,15 +5,16 @@ import Link from 'next/link'
 import {
   MapPin,
   Store,
-  Wallet,
   Clock,
   Coins,
   Ruler,
   Loader2,
   ArrowRight,
   AlertCircle,
+  ShieldCheck,
 } from 'lucide-react'
-import { STORE_PYEONG_OPTIONS, STORE_STATUS_OPTIONS } from '@/lib/user-matching'
+import { STORE_PYEONG_OPTIONS } from '@/lib/user-matching'
+import { trackFunnelEvent } from '@/lib/analytics'
 
 export const REGION_OPTIONS = [
   '서울',
@@ -49,12 +50,6 @@ export const CAPITAL_OPTIONS = [
   { value: 75_000_000, label: '5천~1억' },
   { value: 150_000_000, label: '1~2억' },
   { value: 250_000_000, label: '2억 이상' },
-] as const
-
-export const LOAN_OPTIONS = [
-  { value: 'no', label: '자기자본 위주' },
-  { value: 'partial', label: '일부 대출 활용' },
-  { value: 'major', label: '대출 비중 높음' },
 ] as const
 
 export const TIMELINE_OPTIONS = [
@@ -120,12 +115,10 @@ export default function FounderConditionForm({
     const cap = Number(initialValues?.own_capital ?? 0)
     return cap > 0 ? cap : 0
   })
-  const [useLoan, setUseLoan] = useState(() => String(initialValues?.use_loan ?? ''))
   const [timeline, setTimeline] = useState(() => String(initialValues?.open_timeline ?? ''))
   const [storePyeongBand, setStorePyeongBand] = useState(() =>
     String(initialValues?.store_pyeong_band ?? '')
   )
-  const [storeStatus, setStoreStatus] = useState(() => String(initialValues?.store_status ?? ''))
   const [marketingOptIn, setMarketingOptIn] = useState(Boolean(initialValues?.marketing_opt_in))
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -177,10 +170,8 @@ export default function FounderConditionForm({
             target_industry: industriesJoined,
             target_industries: selectedIndustries,
             own_capital: ownCapital,
-            ...(useLoan ? { use_loan: useLoan } : {}),
             open_timeline: timeline,
             ...(storePyeongBand ? { store_pyeong_band: storePyeongBand } : {}),
-            ...(storeStatus ? { store_status: storeStatus } : {}),
             marketing_opt_in: marketingOptIn,
             onboarding_done: true,
           },
@@ -195,6 +186,10 @@ export default function FounderConditionForm({
         )
         return
       }
+      trackFunnelEvent('condition_complete', {
+        category: industriesJoined,
+        channel: combinedRegion,
+      })
       onSaved()
     } catch {
       setErrorMsg('네트워크 연결을 확인한 뒤 다시 시도해 주세요.')
@@ -205,6 +200,13 @@ export default function FounderConditionForm({
 
   return (
     <div>
+      <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/8 px-3.5 py-2.5 text-[11px] sm:text-xs text-emerald-200/90 leading-relaxed break-keep">
+        <ShieldCheck size={15} className="text-emerald-400 shrink-0 mt-0.5" />
+        <span>
+          <strong className="text-white">왜 입력하나요?</strong> 맞춤 계약 검증·정책자금 매칭에만 활용되며{' '}
+          <strong className="text-white">프랜차이즈 가맹본부에는 절대 제공되지 않습니다.</strong> (연락처 입력 불필요)
+        </span>
+      </div>
       <div className="space-y-4">
         {/* 1. 창업 희망 지역 */}
         <div>
@@ -297,35 +299,12 @@ export default function FounderConditionForm({
           </div>
         </div>
 
-        {/* 4. 대출 계획 & 오픈 시기 */}
+        {/* 4. 예상 오픈 시기 & 매장 규모(평수) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-1.5">
-              <Wallet size={13} className="text-[#F59E0B]" />
-              4. 자금·대출 계획
-            </label>
-            <div className="flex flex-col gap-1">
-              {LOAN_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setUseLoan(opt.value)}
-                  className={`py-1.5 px-3 rounded-lg text-left text-xs font-semibold border transition-colors cursor-pointer ${
-                    useLoan === opt.value
-                      ? 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/60'
-                      : 'bg-[#0B0C10] text-[#9CA3AF] border-white/10 hover:text-white'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-1.5">
               <Clock size={13} className="text-[#F59E0B]" />
-              5. 예상 오픈 시기 <span className="text-[#F59E0B]">*</span>
+              4. 예상 오픈 시기 <span className="text-[#F59E0B]">*</span>
             </label>
             <div className="grid grid-cols-2 gap-1">
               {TIMELINE_OPTIONS.map((opt) => (
@@ -344,14 +323,11 @@ export default function FounderConditionForm({
               ))}
             </div>
           </div>
-        </div>
 
-        {/* 6. 예상 매장 규모 & 점포 확보 여부 */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-1.5">
               <Ruler size={13} className="text-[#F59E0B]" />
-              6. 예상 매장 규모 (평수)
+              5. 예상 매장 규모 (평수)
             </label>
             <div className="grid grid-cols-2 gap-1">
               {STORE_PYEONG_OPTIONS.map((opt) => (
@@ -366,29 +342,6 @@ export default function FounderConditionForm({
                   }`}
                 >
                   {opt.label.split(' ')[0]}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-1.5">
-              <Store size={13} className="text-[#F59E0B]" />
-              7. 점포 준비 상태
-            </label>
-            <div className="grid grid-cols-2 gap-1">
-              {STORE_STATUS_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setStoreStatus(opt.value)}
-                  className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
-                    storeStatus === opt.value
-                      ? 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/60'
-                      : 'bg-[#0B0C10] text-[#9CA3AF] border-white/10 hover:text-white'
-                  }`}
-                >
-                  {opt.label}
                 </button>
               ))}
             </div>

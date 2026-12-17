@@ -1,9 +1,15 @@
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { isAdminUser } from '@/lib/security'
+import { PROMO_INFO } from '@/lib/operator-info'
 import DocumentUploadClient from '@/components/documents/DocumentUploadClient'
-import type { DocumentType, ReportData, DocumentExtraction } from '@/types'
+import type { DocumentType, DocumentExtraction } from '@/types'
 
 export const dynamic = 'force-dynamic'
+
+function compute24hAgoIso(): string {
+  return new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+}
 
 interface Props {
   params: Promise<{ sessionId: string }>
@@ -19,7 +25,7 @@ export default async function UploadPage({ params }: Props) {
 
   const { sessionId } = await params
 
-  const [{ data: session }, { data: report }, { data: existingDocs }] = await Promise.all([
+  const [{ data: session }, { data: existingDocs }, { data: userSessions }] = await Promise.all([
     supabase
       .from('brand_sessions')
       .select('id, user_id, status, is_premium, created_at, updated_at, brand:brands(brand_name)')
@@ -27,15 +33,11 @@ export default async function UploadPage({ params }: Props) {
       .eq('user_id', userId)
       .single(),
     supabase
-      .from('reports')
-      .select('report_data')
-      .eq('session_id', sessionId)
-      .maybeSingle(),
-    supabase
       .from('documents')
       .select('id, doc_type, original_filename, parse_status, created_at, document_extractions(confidence)')
       .eq('session_id', sessionId)
       .order('created_at', { ascending: false }),
+    supabase.from('brand_sessions').select('id').eq('user_id', userId),
   ])
 
   if (!session) redirect('/dashboard')
@@ -44,15 +46,23 @@ export default async function UploadPage({ params }: Props) {
     redirect(`/session/${sessionId}/report`)
   }
 
-  const reportData = (report?.report_data ?? null) as Partial<ReportData> | null
-  const usedCount = reportData?.reanalysis_count ?? 0
-  const remainingCount = Math.max(5 - usedCount, 0)
-
-  const baseDateStr =
-    reportData?.premium_started_at ?? session.updated_at ?? session.created_at
-  const expiryDateObj = new Date(baseDateStr)
-  expiryDateObj.setDate(expiryDateObj.getDate() + 7)
-  const formattedExpiryDate = `${expiryDateObj.getFullYear()}년 ${expiryDateObj.getMonth() + 1}월 ${expiryDateObj.getDate()}일`
+  const isAdmin = isAdminUser(user.email)
+  const dailyLimit = PROMO_INFO.dailyAiScanLimit
+  let dailyUsed = 0
+  if (!isAdmin && userSessions && userSessions.length > 0) {
+    const since24hIso = compute24hAgoIso()
+    const { count } = await supabase
+      .from('documents')
+      .select('id', { count: 'exact', head: true })
+      .in(
+        'session_id',
+        userSessions.map((s) => s.id as string)
+      )
+      .in('parse_status', ['processing', 'done'])
+      .gte('created_at', since24hIso)
+    dailyUsed = count ?? 0
+  }
+  const remainingCount = isAdmin ? dailyLimit : Math.max(dailyLimit - dailyUsed, 0)
 
   // doc_type별 가장 최근 업로드 문서 복원
   const latestMap = new Map<
@@ -90,7 +100,8 @@ export default async function UploadPage({ params }: Props) {
     <DocumentUploadClient
       sessionId={sessionId}
       remainingCount={remainingCount}
-      expiryDate={formattedExpiryDate}
+      dailyLimit={dailyLimit}
+      isAdmin={isAdmin}
       initialUploads={Array.from(latestMap.values())}
     />
   )

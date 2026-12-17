@@ -23,5 +23,13 @@ export async function GET(request: Request) {
   if (savedTarget) {
     response.cookies.delete('fc_post_login_redirect')
   }
+  if (code) {
+    response.cookies.set('fc_just_logged_in', '1', {
+      path: '/',
+      maxAge: 120,
+      sameSite: 'lax',
+      httpOnly: false,
+    })
+  }
   return response
 }
