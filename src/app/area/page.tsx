@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import AreaCheckerClient from '@/components/area/AreaCheckerClient'
+import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
 import { safeJsonLd } from '@/lib/security'
 
 export const revalidate = 3600
@@ -56,6 +57,14 @@ export default function AreaCheckerPage() {
         <Suspense fallback={<div className="h-64 bg-[#13151C] rounded-2xl border border-white/10 animate-pulse" />}>
           <AreaCheckerClient />
         </Suspense>
+
+        <div className="mt-10">
+          <ConsultationLeadCard
+            sourceChannel="area"
+            brandName="상권 밀집도 분석"
+            compact
+          />
+        </div>
       </main>
     </div>
   )

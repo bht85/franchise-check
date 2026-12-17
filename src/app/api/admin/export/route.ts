@@ -27,6 +27,10 @@ const LEAD_TYPE_LABEL: Record<string, string> = {
 
 const CHANNEL_LABEL: Record<string, string> = {
   landing: '메인 조회',
+  brand: '브랜드 상세',
+  compare: '비교표',
+  area: '상권 밀집도',
+  grants: '지원금 공고',
   tools: '무료 계산기',
   report: '검증 리포트',
 }

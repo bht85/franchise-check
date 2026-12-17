@@ -78,7 +78,7 @@ export default function PrivacyPolicyPage() {
           <section className="bg-[#13151C] border border-white/10 rounded-2xl p-6 space-y-2">
             <h2 className="text-base font-bold text-white">3. 개인정보의 제3자 제공</h2>
             <p className="text-[#9CA3AF]">
-              서비스는 원칙적으로 이용자의 개인정보를 외부에 제공하지 않습니다. 다만 이용자가 브랜드 검증 리포트를 확인한 뒤, 추가로 도움이 필요하여 직접 상담·비교견적을 신청하고 <strong>사전 동의 체크박스에 직접 동의한 경우</strong>에 한하여 아래와 같이 적법하게 전달됩니다.
+              서비스는 원칙적으로 이용자의 개인정보를 외부에 제공하지 않습니다. 다만 이용자가 브랜드 상세·상권·지원금·계산기·검증 리포트 등에서 추가로 도움이 필요하여 직접 상담·비교견적을 신청하고 <strong>사전 동의 체크박스에 직접 동의한 경우</strong>에 한하여 아래와 같이 적법하게 전달됩니다.
             </p>
             <ul className="list-disc pl-5 space-y-1 text-[#9CA3AF] pt-1">
               <li>제공받는 자: 신청 분야별 제휴 파트너 (가맹거래·법무 전문가, 정책자금·창업대출 금융 파트너, 상업 인테리어 비교견적 파트너, POS·키오스크·통신(인터넷/CCTV)·개업 세무 파트너)</li>

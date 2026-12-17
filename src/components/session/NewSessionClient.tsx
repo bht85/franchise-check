@@ -16,21 +16,27 @@ import {
 import { cn } from '@/lib/utils'
 import { formatKRW } from '@/types'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
+import FounderConditionForm, {
+  type FounderConditionInitial,
+} from '@/components/profile/FounderConditionForm'
 
 interface NewSessionClientProps {
   isAdmin?: boolean
   sessionCount?: number
-  extraCredits?: number
+  profileComplete?: boolean
+  initialPrefs?: FounderConditionInitial | null
 }
 
-const FREE_SESSION_LIMIT = 3
+const FREE_BETA_SESSION_CAP = 30
 
 export default function NewSessionClient({
   isAdmin = false,
   sessionCount = 0,
-  extraCredits = 0,
+  profileComplete = true,
+  initialPrefs = null,
 }: NewSessionClientProps) {
-  const isQuotaBlocked = !isAdmin && sessionCount >= FREE_SESSION_LIMIT && extraCredits <= 0
+  const [profileUnlocked, setProfileUnlocked] = useState(profileComplete)
+  const isQuotaBlocked = !isAdmin && sessionCount >= FREE_BETA_SESSION_CAP
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -166,12 +172,22 @@ export default function NewSessionClient({
         body: JSON.stringify(form),
       })
 
-      const data = await res.json()
+      const data = (await res.json()) as {
+        error?: string
+        needsProfile?: boolean
+        session?: { id: string }
+      }
 
       if (!res.ok) {
+        if (data.needsProfile) {
+          setProfileUnlocked(false)
+          setIsLoading(false)
+          return
+        }
         throw new Error(data.error ?? '세션 생성 실패')
       }
 
+      if (!data.session?.id) throw new Error('세션 정보를 받지 못했습니다.')
       router.push(`/session/${data.session.id}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : '오류가 발생했습니다.')
@@ -218,9 +234,8 @@ export default function NewSessionClient({
                   관리자 테스트 · 무제한 무료
                 </span>
               ) : (
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F59E0B]/15 text-[#FBBF24] border border-[#F59E0B]/30 tabular-nums">
-                  기본 무료 {Math.min(sessionCount, FREE_SESSION_LIMIT)}/{FREE_SESSION_LIMIT}개 사용
-                  {extraCredits > 0 ? ` · 추가권 ${extraCredits}개` : ''}
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 tabular-nums">
+                  한시적 전 기능 무료 · {sessionCount}개 검증 중
                 </span>
               )}
             </div>
@@ -237,49 +252,51 @@ export default function NewSessionClient({
             <div className="bg-[#13151C] border border-[#F59E0B]/40 rounded-2xl p-6 sm:p-8 space-y-5">
               <div>
                 <span className="inline-block text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#F59E0B]/15 text-[#FBBF24] border border-[#F59E0B]/30 mb-3">
-                  무료 검증 3개 한도 도달
+                  시스템 안정화 상한 도달 ({FREE_BETA_SESSION_CAP}개)
                 </span>
                 <h2 className="text-xl font-extrabold text-white break-keep">
-                  기본 무료 브랜드 검증 3개를 모두 사용하셨습니다
+                  계정당 무료 검증 최대 보관 개수({FREE_BETA_SESSION_CAP}개)에 도달했습니다
                 </h2>
                 <p className="text-sm text-[#9CA3AF] mt-2 leading-relaxed break-keep">
-                  이미 등록한 3개 브랜드 점검과 리포트 수정·열람은 계속 무료로 이용하실 수 있습니다. 4번째 브랜드부터는 추가 검증권(건당 10,000원)이 필요합니다.
+                  이미 등록한 브랜드 점검과 리포트 수정·열람은 계속 무료로 이용하실 수 있습니다. 추가 비교는 무료 비교표(/compare)를 활용해 주세요.
                 </p>
               </div>
-
-              <div className="bg-[#0B0C10] border border-white/10 rounded-xl p-4 flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-sm font-bold text-white">추가 브랜드 계약 검증 1건</p>
-                  <p className="text-xs text-[#9CA3AF] mt-0.5">
-                    공정위 교차 대조 + 59개 실사 체크리스트 + 맞춤 질문지 리포트
-                  </p>
-                </div>
-                <div className="text-right shrink-0 tabular-nums">
-                  <span className="text-xl font-extrabold text-[#F59E0B]">10,000</span>
-                  <span className="text-xs text-[#9CA3AF] ml-0.5">원</span>
-                </div>
-              </div>
-
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <Link
-                  href="/pricing"
-                  className="flex-1 py-3.5 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold text-sm text-center transition-colors"
-                >
-                  이용 요금 · 안내 보기
-                </Link>
-                <Link
                   href="/compare"
-                  className="flex-1 py-3.5 px-4 rounded-xl bg-white/8 hover:bg-white/14 border border-white/12 text-white font-semibold text-sm text-center transition-colors"
+                  className="flex-1 py-3.5 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold text-sm text-center transition-colors"
                 >
                   무료 브랜드 비교표로 비교하기
                 </Link>
+                <Link
+                  href="/dashboard"
+                  className="flex-1 py-3.5 px-4 rounded-xl bg-white/8 hover:bg-white/14 border border-white/12 text-white font-semibold text-sm text-center transition-colors"
+                >
+                  내 가맹검증 목록으로 돌아가기
+                </Link>
               </div>
-              <Link
-                href="/dashboard"
-                className="block text-center text-xs font-semibold text-[#9CA3AF] hover:text-white pt-1"
-              >
-                내 가맹검증 목록(기존 3개)으로 돌아가기 →
-              </Link>
+            </div>
+          ) : !profileUnlocked ? (
+            <div className="bg-[#13151C] border border-[#F59E0B]/40 rounded-2xl p-5 sm:p-7 space-y-4">
+              <div>
+                <span className="inline-block text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#F59E0B]/15 text-[#FBBF24] border border-[#F59E0B]/30 mb-2">
+                  기간 한정 전 기능 무료 · 10초 조건 입력
+                </span>
+                <h2 className="text-lg sm:text-xl font-extrabold text-white break-keep">
+                  창업 기본 조건을 입력하면 브랜드 검증과 AI 스캔이 무제한 무료로 열립니다
+                </h2>
+                <p className="text-xs sm:text-sm text-[#9CA3AF] mt-1 leading-relaxed break-keep">
+                  입력하신 지역·업종·자본금은 내 리포트의 재무 위험 계산과 맞춤 지원금·상권 매칭에만 사용되며 가맹본부에는 절대 제공되지 않습니다.
+                </p>
+              </div>
+              <FounderConditionForm
+                initialValues={initialPrefs}
+                submitLabel="입력 완료하고 무료 브랜드 검증 시작"
+                onSaved={() => {
+                  setProfileUnlocked(true)
+                  router.refresh()
+                }}
+              />
             </div>
           ) : (
           <>

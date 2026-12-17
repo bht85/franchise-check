@@ -8,7 +8,7 @@ import { OPERATOR_INFO } from '@/lib/operator-info'
 export const metadata: Metadata = {
   title: '이용약관 | 가맹검증',
   description:
-    '가맹검증(fc-check.shop) 서비스 이용 조건, 유료 건별 검증 결제·환불 규정 및 면책 사항 안내입니다.',
+    '가맹검증(fc-check.shop) 서비스 이용 조건, 한시적 전 기능 무료 프로모션 운영 기준 및 면책 사항 안내입니다.',
   alternates: { canonical: '/terms' },
 }
 
@@ -40,11 +40,11 @@ export default function TermsPage() {
           </section>
 
           <section className="bg-[#13151C] border border-white/10 rounded-2xl p-6 space-y-2">
-            <h2 className="text-base font-bold text-white">제2조 (무료 및 유료 이용 기준)</h2>
+            <h2 className="text-base font-bold text-white">제2조 (한시적 무료 이용 및 유료 전환 기준)</h2>
             <ul className="list-disc pl-5 space-y-1.5 text-[#9CA3AF]">
               <li>브랜드 정보공개서 상세(/brand), 브랜드 비교표(/compare), 상권 밀집도(/area), 지원금 공고(/grants), 손익계산기(/tools)는 로그인 없이 무료로 이용할 수 있습니다.</li>
-              <li>개인별 계약 체크리스트 저장은 계정당 기본 3개 브랜드까지 무료이며, 4번째 브랜드 검증 추가 시 건당 10,000원(VAT 포함)의 이용료가 적용됩니다.</li>
-              <li>결제 완료 후 해당 브랜드 검증 세션이나 AI 문서 스캔을 아직 개시하지 않은 경우 7일 이내 청약철회(전액 환불)를 요청할 수 있습니다.</li>
+              <li>현재 한시적 무료 프로모션 기간으로, 로그인 후 창업 조건(희망 지역·업종·자기자본·오픈 시기)을 입력한 회원은 개인별 계약 체크리스트 검증 및 AI 문서 스캔을 추가 결제 없이 무료로 이용할 수 있습니다(서비스 안정화 목적의 계정당 최대 30개 상한 적용).</li>
+              <li>향후 프로모션이 종료되고 유료 요금제로 전환되는 경우, 적용일 최소 7일 전 서비스 내 공지사항을 통해 사전 안내하며 유료 전환 전 이용자의 동의 없이 자동 결제되지 않습니다.</li>
             </ul>
           </section>
 

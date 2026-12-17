@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import { getRequestBaseUrl } from '@/lib/utils'
 import { checkRateLimit, isAdminUser, isValidUuid, verifySameOrigin } from '@/lib/security'
+import { isFounderProfileComplete } from '@/lib/user-matching'
 
 export const dynamic = 'force-dynamic'
 
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
     )
   }
 
-  // 오픈 베타 무료 AI 스캔 안전 쿼터: 계정당 기본 3개 브랜드까지 무료 활성화 (API 비용 폭주 방지)
+  // 한시적 무료 프로모션 AI 스캔 안전 쿼터: 창업 조건 입력 시 최대 30개 브랜드까지 무료 활성화 (API 비용 폭주 방지)
   const admin = createSupabaseAdminClient()
   const [{ data: targetSession }, { count: activePremiumCount }, { data: profile }] =
     await Promise.all([
@@ -98,26 +99,19 @@ export async function POST(request: Request) {
 
   const isAdmin = isAdminUser(user.email)
   const prefs = (profile?.preferences as Record<string, unknown> | null) ?? {}
-  const bonusCredits = Math.max(0, Number(prefs.premium_credits ?? 0))
-  const FREE_AI_SCAN_BRAND_LIMIT = 3
+  const FREE_BETA_AI_SCAN_CAP = 30
 
-  if (!isAdmin && (activePremiumCount ?? 0) >= FREE_AI_SCAN_BRAND_LIMIT && bonusCredits <= 0) {
+  if (!isAdmin && !isFounderProfileComplete(prefs)) {
     return NextResponse.redirect(
-      new URL(`/session/${sessionId}/report?ai_quota=reached`, baseUrl),
+      new URL(`/session/${sessionId}/report?profile_required=1`, baseUrl),
       303
     )
   }
 
-  if (!isAdmin && (activePremiumCount ?? 0) >= FREE_AI_SCAN_BRAND_LIMIT && bonusCredits > 0) {
-    await admin.from('user_profiles').upsert(
-      {
-        user_id: user.id,
-        preferences: {
-          ...prefs,
-          premium_credits: Math.max(bonusCredits - 1, 0),
-        },
-      },
-      { onConflict: 'user_id' }
+  if (!isAdmin && (activePremiumCount ?? 0) >= FREE_BETA_AI_SCAN_CAP) {
+    return NextResponse.redirect(
+      new URL(`/session/${sessionId}/report?ai_quota=reached`, baseUrl),
+      303
     )
   }
 

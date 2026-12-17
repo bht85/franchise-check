@@ -3,6 +3,7 @@ import { nanoid } from 'nanoid'
 import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase/server'
 import {
   checkRateLimit,
+  getClientIp,
   isValidUuid,
   sanitizeText,
   verifySameOrigin,
@@ -36,7 +37,15 @@ const ALLOWED_LEAD_TYPES = new Set<LeadType>([
   'interior_quote',
   'store_setup',
 ])
-const ALLOWED_CHANNELS = new Set<LeadSourceChannel>(['landing', 'tools', 'report'])
+const ALLOWED_CHANNELS = new Set<LeadSourceChannel>([
+  'landing',
+  'brand',
+  'compare',
+  'area',
+  'grants',
+  'tools',
+  'report',
+])
 
 function normalizeKoreanPhone(raw: string): string | null {
   const digits = raw.replace(/[^0-9]/g, '')
@@ -67,11 +76,8 @@ export async function POST(req: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (!user) {
-    return NextResponse.json({ error: '로그인 후 브랜드 검증 리포트에서 신청할 수 있습니다.' }, { status: 401 })
-  }
-
-  const rl = checkRateLimit(`leads-user:${user.id}`, 8, 5 * 60_000)
+  const rlKey = user ? `leads-user:${user.id}` : `leads-ip:${getClientIp(req)}`
+  const rl = checkRateLimit(rlKey, user ? 8 : 5, 5 * 60_000)
   if (!rl.allowed) {
     return NextResponse.json(
       { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
@@ -93,8 +99,11 @@ export async function POST(req: NextRequest) {
 
   const rawSessionId = body.session_id
   const hasSessionId = typeof rawSessionId === 'string' && rawSessionId.trim().length > 0
-  if (!hasSessionId || !isValidUuid(rawSessionId)) {
-    return NextResponse.json({ error: '유효한 검증 리포트 세션에서만 신청할 수 있습니다.' }, { status: 400 })
+  if (hasSessionId && !isValidUuid(rawSessionId)) {
+    return NextResponse.json({ error: '유효하지 않은 세션 ID입니다.' }, { status: 400 })
+  }
+  if (hasSessionId && !user) {
+    return NextResponse.json({ error: '로그인 후 리포트 세션에서 신청할 수 있습니다.' }, { status: 401 })
   }
 
   const leadType = body.lead_type as LeadType
@@ -125,6 +134,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: '성함과 정확한 연락처(휴대폰 번호)를 입력해 주세요.' }, { status: 400 })
   }
 
+  if (!targetRegion) {
+    return NextResponse.json({ error: '창업 희망 지역을 선택하거나 입력해 주세요.' }, { status: 400 })
+  }
+
   if (!consentAgreed) {
     return NextResponse.json(
       { error: '개인정보 수집 및 제3자 상담 연결 동의가 필요합니다.' },
@@ -143,37 +156,39 @@ export async function POST(req: NextRequest) {
   let verifiedReportId: string | null = null
   let verifiedReportData: ReportData | null = null
 
-  // 세션 기반(리포트 페이지) 소유권 확인 및 리포트 데이터 연동
-  const sessionId = String(rawSessionId).trim()
-  const [{ data: session }, { data: report }] = await Promise.all([
-    supabase
-      .from('brand_sessions')
-      .select('id, user_id, brand:brands(brand_name)')
-      .eq('id', sessionId)
-      .eq('user_id', user.id)
-      .single(),
-    supabase
-      .from('reports')
-      .select('id, report_data')
-      .eq('session_id', sessionId)
-      .single(),
-  ])
+  // 세션 기반(리포트 페이지)일 때만 소유권 확인 및 리포트 데이터 연동
+  if (hasSessionId && user) {
+    const sessionId = String(rawSessionId).trim()
+    const [{ data: session }, { data: report }] = await Promise.all([
+      supabase
+        .from('brand_sessions')
+        .select('id, user_id, brand:brands(brand_name)')
+        .eq('id', sessionId)
+        .eq('user_id', user.id)
+        .single(),
+      supabase
+        .from('reports')
+        .select('id, report_data')
+        .eq('session_id', sessionId)
+        .single(),
+    ])
 
-  if (!session || !report) {
-    return NextResponse.json({ error: '리포트를 찾을 수 없습니다.' }, { status: 404 })
-  }
+    if (!session || !report) {
+      return NextResponse.json({ error: '리포트를 찾을 수 없습니다.' }, { status: 404 })
+    }
 
-  verifiedReportId = report.id
-  verifiedReportData = report.report_data as ReportData
-  const brandObj = Array.isArray(session.brand) ? session.brand[0] : session.brand
-  brandName =
-    (brandObj as { brand_name?: string } | null)?.brand_name ??
-    verifiedReportData.brand?.brand_name ??
-    brandName
-  readinessScore = verifiedReportData.risk_result?.readiness_score ?? 0
-  const ownCapWon = Number(verifiedReportData.user_situation?.own_capital ?? 0)
-  if (!ownCapitalMan && ownCapWon > 0) {
-    ownCapitalMan = Math.round(ownCapWon / 10000)
+    verifiedReportId = report.id
+    verifiedReportData = report.report_data as ReportData
+    const brandObj = Array.isArray(session.brand) ? session.brand[0] : session.brand
+    brandName =
+      (brandObj as { brand_name?: string } | null)?.brand_name ??
+      verifiedReportData.brand?.brand_name ??
+      brandName
+    readinessScore = verifiedReportData.risk_result?.readiness_score ?? 0
+    const ownCapWon = Number(verifiedReportData.user_situation?.own_capital ?? 0)
+    if (!ownCapitalMan && ownCapWon > 0) {
+      ownCapitalMan = Math.round(ownCapWon / 10000)
+    }
   }
 
   // 비공개 Storage 내 리드 파일 Read-Modify-Write 직렬화 (동시 요청 시 덮어쓰기 경합 차단)

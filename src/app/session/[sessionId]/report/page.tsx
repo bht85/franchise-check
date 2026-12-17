@@ -16,9 +16,12 @@ import FtcBenchmarkSection from '@/components/report/FtcBenchmarkSection'
 import ScoreBreakdownSection from '@/components/report/ScoreBreakdownSection'
 import { CopyButton } from '@/components/report/CopyButton'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
+import { isAdminUser } from '@/lib/security'
+import { isFounderProfileComplete } from '@/lib/user-matching'
 
 interface Props {
   params: Promise<{ sessionId: string }>
+  searchParams: Promise<{ profile_required?: string; ai_quota?: string }>
 }
 
 function ScoreBar({ label, score }: { label: string; score: number }) {
@@ -59,16 +62,16 @@ const SEVERITY_ICON: Record<string, React.ReactNode> = {
   info: <HelpCircle className="text-[#F59E0B] print:text-amber-700 shrink-0" size={16} />,
 }
 
-export default async function ReportPage({ params }: Props) {
+export default async function ReportPage({ params, searchParams }: Props) {
   const supabase = await createSupabaseServerClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const { sessionId } = await params
+  const [{ sessionId }, sp] = await Promise.all([params, searchParams])
 
-  const [{ data: session }, { data: report }] = await Promise.all([
+  const [{ data: session }, { data: report }, { data: profile }] = await Promise.all([
     supabase
       .from('brand_sessions')
       .select('status, is_premium')
@@ -79,7 +82,17 @@ export default async function ReportPage({ params }: Props) {
       .select('*')
       .eq('session_id', sessionId)
       .single(),
+    supabase
+      .from('user_profiles')
+      .select('preferences')
+      .eq('user_id', user.id)
+      .maybeSingle(),
   ])
+
+  const userPrefs = (profile?.preferences as Record<string, unknown> | null) ?? {}
+  const profileComplete = isAdminUser(user.email) || isFounderProfileComplete(userPrefs)
+  const profileRequired = sp.profile_required === '1'
+  const aiQuotaReached = sp.ai_quota === 'reached'
 
   if (!session) notFound()
 
@@ -475,6 +488,10 @@ export default async function ReportPage({ params }: Props) {
             brandName={reportData.brand?.brand_name || '이 브랜드'}
             criticalCount={criticalFlags.length}
             warningCount={warningFlags.length}
+            profileComplete={profileComplete}
+            profileRequired={profileRequired}
+            aiQuotaReached={aiQuotaReached}
+            initialPrefs={userPrefs}
           />
         )}
 

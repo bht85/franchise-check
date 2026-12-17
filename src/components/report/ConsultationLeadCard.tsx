@@ -212,10 +212,12 @@ export default function ConsultationLeadCard({
     >
       <div className="mb-4">
         <p className="text-[11px] font-black tracking-wider text-[#9CA3AF] uppercase mb-1">
-          OPTIONAL POST-CHECK SUPPORT
+          OPTIONAL FOUNDER SUPPORT
         </p>
         <h2 className="text-base sm:text-lg font-extrabold text-[#F8FAFC] break-keep">
-          리포트 점검 후, 추가로 도움이 필요한 분야가 있으신가요?
+          {sourceChannel === 'report'
+            ? '리포트 점검 후, 추가로 도움이 필요한 분야가 있으신가요?'
+            : '검토하신 브랜드·조건에 맞춰 무료로 확인해 드릴까요?'}
         </h2>
         <p className="text-xs text-[#9CA3AF] mt-1 break-keep">
           필수 절차가 아닙니다. <strong className="text-[#CBD5E1]">가맹검증의 모든 기능은 연락처를 남기지 않아도 무료</strong>이며, 원하는 분만 선택한 1개 분야 조건을 먼저 고른 뒤 신청하실 수 있습니다. (가맹본부 전달 금지)

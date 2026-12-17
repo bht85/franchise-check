@@ -4,6 +4,7 @@ import { getCachedActiveQuestions } from '@/lib/supabase/queries'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
 import { buildFtcOfficialAnswerRows } from '@/lib/ftc-auto-answers'
 import { checkRateLimit, isAdminUser, sanitizeText, verifySameOrigin } from '@/lib/security'
+import { isFounderProfileComplete } from '@/lib/user-matching'
 import type { SourceType } from '@/types'
 
 // GET /api/sessions - 사용자의 세션 목록
@@ -94,21 +95,29 @@ export async function POST(req: NextRequest) {
   const isAdmin = isAdminUser(user.email)
   const prefs = (profile?.preferences as Record<string, unknown> | null) ?? {}
   const premiumCredits = Math.max(0, Number(prefs.premium_credits ?? 0))
-  const extraSessionCredits = Math.max(0, Number(prefs.extra_session_credits ?? 0))
   const savedRegion = sanitizeText(prefs.target_region, 140)
-  const FREE_SESSION_LIMIT = 3
+  // 일시적 전 기능 무료 버전: 10초 창업 조건 입력 완료 시 브랜드 검증·AI 스캔 무제한 무료 (어뷰징 방지 상한 30개)
+  const FREE_BETA_SESSION_CAP = 30
   const currentCount = count ?? 0
 
-  const needsExtraSessionCredit = !isAdmin && currentCount >= FREE_SESSION_LIMIT
-  if (needsExtraSessionCredit && extraSessionCredits <= 0) {
+  if (!isAdmin && !isFounderProfileComplete(prefs)) {
     return NextResponse.json(
       {
         error:
-          '기본 무료 브랜드 검증 3개 한도를 모두 사용했습니다. 추가 브랜드 검증은 건당 10,000원입니다.',
-        quotaReached: true,
-        priceWon: 10_000,
+          '한시적 무료 무제한 검증을 시작하려면 먼저 10초 창업 기본 조건(지역·업종·자본·시기)을 입력해 주세요.',
+        needsProfile: true,
       },
-      { status: 402 }
+      { status: 403 }
+    )
+  }
+
+  if (!isAdmin && currentCount >= FREE_BETA_SESSION_CAP) {
+    return NextResponse.json(
+      {
+        error: `시스템 악용 방지를 위해 계정당 최대 ${FREE_BETA_SESSION_CAP}개 브랜드까지 무료 생성할 수 있습니다.`,
+        quotaReached: true,
+      },
+      { status: 429 }
     )
   }
 
@@ -143,18 +152,15 @@ export async function POST(req: NextRequest) {
     brandId = newBrand.id
   }
 
-  const grantPremium = premiumCredits > 0
+  const grantPremium = true
 
-  if (grantPremium || needsExtraSessionCredit) {
+  if (premiumCredits > 0) {
     await admin.from('user_profiles').upsert(
       {
         user_id: userId,
         preferences: {
           ...prefs,
-          ...(grantPremium ? { premium_credits: Math.max(premiumCredits - 1, 0) } : {}),
-          ...(needsExtraSessionCredit
-            ? { extra_session_credits: Math.max(extraSessionCredits - 1, 0) }
-            : {}),
+          premium_credits: Math.max(premiumCredits - 1, 0),
         },
       },
       { onConflict: 'user_id' }

@@ -7,6 +7,7 @@ export const metadata: Metadata = {
 }
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase/server'
 import { isAdminUser } from '@/lib/security'
+import { isFounderProfileComplete } from '@/lib/user-matching'
 import NewSessionClient from '@/components/session/NewSessionClient'
 
 export default async function NewSessionPage() {
@@ -34,13 +35,14 @@ export default async function NewSessionPage() {
   ])
 
   const prefs = (profile?.preferences as Record<string, unknown> | null) ?? {}
-  const extraCredits = Math.max(0, Number(prefs.extra_session_credits ?? 0))
+  const profileComplete = isAdmin || isFounderProfileComplete(prefs)
 
   return (
     <NewSessionClient
       isAdmin={isAdmin}
       sessionCount={count ?? 0}
-      extraCredits={extraCredits}
+      profileComplete={profileComplete}
+      initialPrefs={prefs}
     />
   )
 }

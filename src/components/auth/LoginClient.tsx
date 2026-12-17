@@ -79,7 +79,7 @@ export default function LoginClient() {
 
         <div className="relative z-10 divide-y divide-white/10 border-t border-white/10 pt-4">
           {[
-            { title: '기본 3개 브랜드 무료 검증', desc: '최대 3개 브랜드 실사 체크업 무료 제공 (추가 건당 1만원)' },
+            { title: '한시적 전 기능 무료 검증', desc: '창업 조건(지역·업종·자본·시기) 10초 입력 시 무제한 무료' },
             { title: 'PDF · 사진 AI 서류 대조', desc: '정보공개서와 가맹계약서 주의 조항 원문 스캔' },
             { title: '안전한 비공개 저장', desc: '검토 내역은 본인 계정에만 격리되며 본사에 제공되지 않음' },
           ].map((item) => (

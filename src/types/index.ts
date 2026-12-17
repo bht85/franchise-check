@@ -260,7 +260,14 @@ export interface UploadedDocumentSummary {
 }
 
 export type LeadType = 'legal_review' | 'policy_loan' | 'interior_quote' | 'store_setup'
-export type LeadSourceChannel = 'landing' | 'tools' | 'report'
+export type LeadSourceChannel =
+  | 'landing'
+  | 'brand'
+  | 'compare'
+  | 'area'
+  | 'grants'
+  | 'tools'
+  | 'report'
 
 export interface ConsultationLead {
   id: string

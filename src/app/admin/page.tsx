@@ -177,12 +177,16 @@ export default async function AdminDashboardPage() {
                       : lead.lead_type === 'store_setup'
                       ? '오픈패키지(POS·세무)'
                       : '정책자금 진단'
-                  const channelLabel =
-                    lead.source_channel === 'landing'
-                      ? '메인 조회'
-                      : lead.source_channel === 'tools'
-                      ? '무료 계산기'
-                      : '리포트'
+                  const channelLabelMap: Record<string, string> = {
+                    landing: '메인 조회',
+                    brand: '브랜드 상세',
+                    compare: '비교표',
+                    area: '상권 밀집도',
+                    grants: '지원금 공고',
+                    tools: '무료 계산기',
+                    report: '리포트',
+                  }
+                  const channelLabel = channelLabelMap[lead.source_channel ?? 'report'] ?? '리포트'
                   return (
                     <tr key={lead.id} className="border-b border-white/8 last:border-0">
                       <td className="px-4 py-3.5">

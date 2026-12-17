@@ -7,6 +7,7 @@ import {
 } from '@/lib/security'
 import { fetchUserPersonalizationByUserId } from '@/lib/server-personalization'
 import {
+  isFounderProfileComplete,
   STORE_PYEONG_OPTIONS,
   STORE_STATUS_OPTIONS,
   type SavedCompareEntry,
@@ -128,21 +129,22 @@ export async function GET(req: NextRequest) {
     .maybeSingle()
 
   const prefs = (existing?.preferences as Record<string, unknown> | null) ?? {}
-  const hasRegion = Boolean(String(prefs.target_region ?? '').trim())
-  const hasIndustry = Boolean(String(prefs.target_industry ?? '').trim())
-  const onboardingDone = prefs.onboarding_done === true
+  const profileComplete = isFounderProfileComplete(prefs)
 
   return NextResponse.json(
     {
       authenticated: true,
-      needsOnboarding: !onboardingDone && !hasRegion && !hasIndustry,
+      needsOnboarding: !profileComplete,
+      profileComplete,
       preferences: {
         target_region: String(prefs.target_region ?? ''),
         target_industry: String(prefs.target_industry ?? ''),
+        own_capital: Number(prefs.own_capital ?? 0) || 0,
         use_loan: String(prefs.use_loan ?? ''),
         open_timeline: String(prefs.open_timeline ?? ''),
         store_pyeong_band: String(prefs.store_pyeong_band ?? ''),
         store_status: String(prefs.store_status ?? ''),
+        marketing_opt_in: prefs.marketing_opt_in === true,
       },
     },
     { headers: { 'Cache-Control': 'private, no-store' } }

@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import GrantsExplorerClient from '@/components/grants/GrantsExplorerClient'
+import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
 import { safeJsonLd } from '@/lib/security'
 
 export const revalidate = 3600
@@ -56,6 +57,15 @@ export default function GrantsPage() {
         <Suspense fallback={<div className="h-64 bg-[#13151C] rounded-2xl border border-white/10 animate-pulse" />}>
           <GrantsExplorerClient />
         </Suspense>
+
+        <div className="mt-10">
+          <ConsultationLeadCard
+            sourceChannel="grants"
+            brandName="소상공인·정책자금 조회"
+            hasFinancialGap
+            compact
+          />
+        </div>
       </main>
     </div>
   )

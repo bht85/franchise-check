@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import FreeToolsClient from '@/components/tools/FreeToolsClient'
+import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
 import { safeJsonLd } from '@/lib/security'
 
 export const revalidate = 3600
@@ -57,6 +58,14 @@ export default function FreeToolsPage() {
         </div>
 
         <FreeToolsClient />
+
+        <div className="mt-10">
+          <ConsultationLeadCard
+            sourceChannel="tools"
+            brandName="실전 손익·창업비 계산기"
+            compact
+          />
+        </div>
       </main>
     </div>
   )

@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { Sparkles, ArrowRight } from 'lucide-react'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { isAdminUser } from '@/lib/security'
+import { isFounderProfileComplete } from '@/lib/user-matching'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import ProfileClient from '@/components/profile/ProfileClient'
 
@@ -30,16 +31,13 @@ export default async function ProfilePage() {
     .select('id, is_premium')
     .eq('user_id', user.id)
 
-  const prefs = (profile?.preferences as Record<string, string | number> | null) ?? {}
-  const extraCredits = Number(prefs.extra_session_credits ?? 0)
-  const premiumCredits = Number(prefs.premium_credits ?? 0)
+  const prefs = (profile?.preferences as Record<string, unknown> | null) ?? {}
   const isAdmin = isAdminUser(user.email)
+  const profileComplete = isFounderProfileComplete(prefs)
 
   const sessionCount = sessions?.length || 0
   const usedAiScanBrands = sessions?.filter((s) => s.is_premium).length || 0
-  const freeAiScanRemaining = Math.max(3 - usedAiScanBrands, 0) + premiumCredits
-  const freeSessionRemaining = Math.max(3 - sessionCount, 0) + extraCredits
-  const isPremium = usedAiScanBrands > 0 || premiumCredits > 0
+  const isPremium = isAdmin || profileComplete || usedAiScanBrands > 0
 
   const isKakao =
     user.app_metadata?.provider === 'kakao' ||
@@ -129,9 +127,13 @@ export default async function ProfilePage() {
                 </div>
                 {isAdmin ? (
                   <span className="text-sm font-bold text-emerald-400">관리자 · 무제한 무료</span>
+                ) : profileComplete ? (
+                  <span className="text-sm font-bold text-emerald-400 tabular-nums">
+                    한시적 무료 이용 중 (최대 30개)
+                  </span>
                 ) : (
-                  <span className="text-sm font-bold text-[#F59E0B] tabular-nums">
-                    잔여 {freeSessionRemaining}개 (기본 3개 무료 · 추가 1만원)
+                  <span className="text-sm font-bold text-[#F59E0B]">
+                    아래 창업 조건 입력 시 무료 해금
                   </span>
                 )}
               </div>
@@ -144,7 +146,7 @@ export default async function ProfilePage() {
                   AI 계약서 · 정보공개서 스캔
                 </div>
                 <div className="text-xs text-[#D1D5DB]">
-                  오픈 베타 기간 계정당 3개 브랜드 무료
+                  기간 한정 프로모션 · 창업 조건 입력 시 무료
                 </div>
               </div>
               <div className="mt-4 flex items-end justify-between">
@@ -152,7 +154,7 @@ export default async function ProfilePage() {
                   사용 {usedAiScanBrands}개 브랜드
                 </div>
                 <span className="text-sm font-bold text-[#F59E0B] tabular-nums">
-                  무료 잔여 {freeAiScanRemaining}개
+                  {isAdmin || profileComplete ? '전 기능 무료 활성' : '조건 입력 필요'}
                 </span>
               </div>
             </div>

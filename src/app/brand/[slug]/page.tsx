@@ -18,6 +18,7 @@ import {
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import SiteFooter from '@/components/layout/SiteFooter'
 import FtcDeepInsights from '@/components/ftc/FtcDeepInsights'
+import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
 import {
   FTC_DATA_SOURCE_LABEL,
   findFtcBrandRecord,
@@ -480,6 +481,13 @@ export default async function BrandDetailSeoPage({ params }: Props) {
             lawViolation={brand.lawViolation}
           />
         </section>
+
+        {/* 브랜드별 무료 창업 조건 · 정책자금 · 계약 검토 신청 */}
+        <ConsultationLeadCard
+          sourceChannel="brand"
+          brandName={brand.brandName}
+          compact
+        />
 
         {/* 동종 업종 인기 브랜드 내부 링크 */}
         {peers.length > 0 && (

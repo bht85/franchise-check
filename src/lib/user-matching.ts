@@ -225,3 +225,14 @@ export function buildPersonalizedMatchContext(
     hasLoanPreference,
   }
 }
+
+export function isFounderProfileComplete(
+  prefs?: UserPreferencesShape | Record<string, unknown> | null
+): boolean {
+  if (!prefs || typeof prefs !== 'object') return false
+  const hasRegion = Boolean(String(prefs.target_region ?? '').trim())
+  const hasIndustry = Boolean(String(prefs.target_industry ?? '').trim())
+  const hasCapital = Number(prefs.own_capital ?? 0) > 0
+  const hasTimeline = Boolean(String(prefs.open_timeline ?? '').trim())
+  return hasRegion && hasIndustry && hasCapital && hasTimeline
+}

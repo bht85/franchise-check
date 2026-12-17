@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import BrandCompareClient from '@/components/compare/BrandCompareClient'
+import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
 import { compareFtcBrands } from '@/lib/ftc-api'
 import { safeJsonLd } from '@/lib/security'
 
@@ -65,6 +66,14 @@ export default async function BrandComparePage() {
         </div>
 
         <BrandCompareClient initialDefaultBrands={initialDefaultBrands} />
+
+        <div className="mt-10">
+          <ConsultationLeadCard
+            sourceChannel="compare"
+            brandName="브랜드 비교표 검토"
+            compact
+          />
+        </div>
       </main>
     </div>
   )

@@ -1,12 +1,21 @@
 'use client'
 
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { FileSearch, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react'
+import FounderConditionForm, {
+  type FounderConditionInitial,
+} from '@/components/profile/FounderConditionForm'
 
 interface Props {
   sessionId: string
   brandName?: string
   criticalCount?: number
   warningCount?: number
+  profileComplete?: boolean
+  profileRequired?: boolean
+  aiQuotaReached?: boolean
+  initialPrefs?: FounderConditionInitial | null
 }
 
 export default function PremiumUpsell({
@@ -14,7 +23,14 @@ export default function PremiumUpsell({
   brandName = '이 브랜드',
   criticalCount = 0,
   warningCount = 0,
+  profileComplete = true,
+  profileRequired = false,
+  aiQuotaReached = false,
+  initialPrefs = null,
 }: Props) {
+  const router = useRouter()
+  const [unlocked, setUnlocked] = useState(profileComplete)
+  const [showConditionForm, setShowConditionForm] = useState(profileRequired && !profileComplete)
   const totalAlerts = criticalCount + warningCount
 
   return (
@@ -26,10 +42,22 @@ export default function PremiumUpsell({
             정보공개서 · 가맹계약서 AI 원문 대조
           </h2>
         </div>
-        <span className="text-[11px] font-bold bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30 px-2.5 py-0.5 rounded-full">
-          오픈 베타 무료 · 계정당 3개 브랜드
+        <span className="text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+          기간 한정 전 기능 무료 · AI 서류 스캔 무료
         </span>
       </div>
+
+      {aiQuotaReached && (
+        <div className="bg-amber-500/12 border border-amber-500/30 rounded-xl p-3.5 mb-4 text-xs sm:text-sm text-amber-200 break-keep">
+          시스템 악용 방지를 위한 계정당 최대 30개 무료 AI 스캔 상한에 도달했습니다.
+        </div>
+      )}
+
+      {profileRequired && !unlocked && (
+        <div className="bg-[#F59E0B]/12 border border-[#F59E0B]/35 rounded-xl p-3.5 mb-4 text-xs sm:text-sm text-[#FBBF24] break-keep">
+          무료 AI 서류 스캔을 열기 전, 아래에서 10초 창업 조건(지역·업종·자본·시기)을 먼저 저장해 주세요.
+        </div>
+      )}
 
       {totalAlerts > 0 ? (
         <div className="bg-[#0B0C10] border border-white/10 rounded-xl p-3.5 mb-4 flex items-start gap-2.5">
@@ -64,16 +92,46 @@ export default function PremiumUpsell({
         </li>
       </ul>
 
-      <form method="POST" action="/api/checkout">
-        <input type="hidden" name="sessionId" value={sessionId} />
-        <button
-          type="submit"
-          className="w-full bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer text-sm"
-        >
-          무료로 서류 업로드 · AI 조항 대조하기
-          <ArrowRight size={16} />
-        </button>
-      </form>
+      {!unlocked ? (
+        showConditionForm ? (
+          <div className="bg-[#0B0C10] border border-[#F59E0B]/35 rounded-xl p-4 sm:p-5">
+            <p className="text-sm font-bold text-white mb-3 break-keep">
+              10초 창업 조건 입력 후 무료 AI 스캔 바로 열기
+            </p>
+            <FounderConditionForm
+              initialValues={initialPrefs}
+              submitLabel="조건 저장하고 AI 서류 스캔 열기"
+              onSaved={() => {
+                setUnlocked(true)
+                setShowConditionForm(false)
+                router.refresh()
+              }}
+              onDismiss={() => setShowConditionForm(false)}
+              dismissLabel="접기"
+            />
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowConditionForm(true)}
+            className="w-full bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer text-sm"
+          >
+            10초 창업 조건 입력하고 무료로 서류 스캔 열기
+            <ArrowRight size={16} />
+          </button>
+        )
+      ) : (
+        <form method="POST" action="/api/checkout">
+          <input type="hidden" name="sessionId" value={sessionId} />
+          <button
+            type="submit"
+            className="w-full bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer text-sm"
+          >
+            무료로 서류 업로드 · AI 조항 대조하기
+            <ArrowRight size={16} />
+          </button>
+        </form>
+      )}
     </section>
   )
 }
