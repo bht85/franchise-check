@@ -7,6 +7,9 @@ import { OPERATOR_INFO } from '@/lib/operator-info'
 export const metadata: Metadata = {
   title: '개인정보처리방침 | 가맹검증',
   description: '가맹검증(fc-check.shop) 개인정보 수집·이용·보관 및 보호 원칙 안내',
+  alternates: {
+    canonical: '/privacy',
+  },
 }
 
 export default function PrivacyPolicyPage() {
