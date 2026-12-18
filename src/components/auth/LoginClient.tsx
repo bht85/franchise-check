@@ -3,24 +3,32 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { useRouter } from 'next/navigation'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { trackFunnelEvent } from '@/lib/analytics'
-import { ArrowLeft, Loader2 } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Loader2, Mail } from 'lucide-react'
 
 export default function LoginClient() {
   const supabase = createSupabaseBrowserClient()
+  const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
+  const [showEmailLogin, setShowEmailLogin] = useState(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+
+  const getSafeRedirect = () => {
+    const params = new URLSearchParams(window.location.search)
+    const rawNext = params.get('redirect_to') ?? ''
+    return rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : ''
+  }
 
   const handleKakaoLogin = async () => {
     setIsLoading(true)
     setError(null)
     trackFunnelEvent('login_click', { channel: 'kakao' })
     try {
-      const params = new URLSearchParams(window.location.search)
-      const rawNext = params.get('redirect_to') ?? ''
-      const safeNext =
-        rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : ''
+      const safeNext = getSafeRedirect()
       const callbackUrl = safeNext
         ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`
         : `${window.location.origin}/auth/callback`
@@ -33,6 +41,37 @@ export default function LoginClient() {
       if (error) throw error
     } catch (err) {
       setError(err instanceof Error ? err.message : '카카오 로그인에 실패했습니다.')
+      setIsLoading(false)
+    }
+  }
+
+  const handleEmailLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!email.trim() || !password) {
+      setError('이메일과 비밀번호를 모두 입력해 주세요.')
+      return
+    }
+    setIsLoading(true)
+    setError(null)
+    trackFunnelEvent('login_click', { channel: 'email' })
+    try {
+      const { error: signInErr } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      })
+      if (signInErr) throw signInErr
+      trackFunnelEvent('login_complete', { channel: 'email' })
+      const safeNext = getSafeRedirect()
+      router.push(safeNext || '/dashboard')
+      router.refresh()
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message.includes('Invalid login credentials')
+          ? '이메일 또는 비밀번호가 올바르지 않습니다.'
+          : err instanceof Error
+          ? err.message
+          : '이메일 로그인에 실패했습니다.'
+      )
       setIsLoading(false)
     }
   }
@@ -149,7 +188,55 @@ export default function LoginClient() {
               )}
             </button>
 
-            <p className="text-xs text-[#717784] text-center mt-6 leading-relaxed break-keep">
+            <div className="mt-4 pt-4 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowEmailLogin((prev) => !prev)
+                  setError(null)
+                }}
+                className="w-full flex items-center justify-center gap-1.5 text-xs font-medium text-[#9CA3AF] hover:text-white py-1.5 cursor-pointer transition-colors"
+              >
+                <Mail size={13} />
+                이메일 계정으로 로그인
+                <ChevronDown
+                  size={13}
+                  className={`transition-transform ${showEmailLogin ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {showEmailLogin && (
+                <form onSubmit={handleEmailLogin} className="mt-3 space-y-2.5">
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    placeholder="이메일 주소"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    disabled={isLoading}
+                    className="w-full bg-[#0B0C10] border border-white/15 focus:border-[#F59E0B] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-[#6B7280]"
+                  />
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="비밀번호"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={isLoading}
+                    className="w-full bg-[#0B0C10] border border-white/15 focus:border-[#F59E0B] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-[#6B7280]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-sm font-bold text-white transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {isLoading ? '로그인 중...' : '이메일로 로그인'}
+                  </button>
+                </form>
+              )}
+            </div>
+
+            <p className="text-xs text-[#717784] text-center mt-5 leading-relaxed break-keep">
               검토 내역은 본인 계정에만 비공개 저장되며 가맹본부에 제공되지 않습니다.{' '}
               <Link href="/privacy" className="underline text-[#9CA3AF] hover:text-white">
                 개인정보처리방침
