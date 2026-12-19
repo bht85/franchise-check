@@ -301,6 +301,7 @@ export interface ScoreExplanation {
   unknownCount: number
   uncheckedCount: number
   totalQuestions: number
+  conditionalCount?: number
   potentialMaxScore: number
   brandBenchmarkGrade?: {
     grade: 'excellent' | 'average' | 'caution'

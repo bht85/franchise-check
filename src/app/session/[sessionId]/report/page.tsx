@@ -253,6 +253,7 @@ export default async function ReportPage({ params, searchParams }: Props) {
     answeredCount,
     confirmedCount,
     totalQuestions,
+    conditionalCount,
     completedCategoriesCount,
     totalCategoriesCount,
     recommendedNextCategory,
@@ -260,6 +261,7 @@ export default async function ReportPage({ params, searchParams }: Props) {
     missingItemsSorted,
     nextThreeActions,
   } = unifiedSummary
+  const remainingUnverifiedCount = missingItemsSorted.length
   const verdictBadgeCls =
     readinessLevel === 'good'
       ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 print:bg-emerald-50 print:text-emerald-800 print:border-emerald-200'
@@ -318,14 +320,16 @@ export default async function ReportPage({ params, searchParams }: Props) {
               </span>
             </div>
           )}
-          <div className="inline-flex items-center gap-2 mb-3 px-3.5 py-1.5 bg-[#0B0C10] border border-white/12 text-xs font-semibold text-[#CBD5E1] rounded-full print:bg-slate-100 print:text-slate-700 tabular-nums">
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 mb-3 px-3.5 py-1.5 bg-[#0B0C10] border border-white/12 text-xs font-semibold text-[#CBD5E1] rounded-full print:bg-slate-100 print:text-slate-700 tabular-nums">
             <span>
-              전체 진행률 <strong className="text-[#F59E0B]">{overallProgressPct}%</strong> ({answeredCount}/
-              {totalQuestions}문항)
+              기본 {totalQuestions}개 중 <strong className="text-[#F59E0B]">{confirmedCount}개 확인</strong> · 미확인{' '}
+              <strong className="text-white print:text-slate-900">{remainingUnverifiedCount}개</strong>
+              {conditionalCount > 0 ? ` (조건부 ${conditionalCount}개 별도)` : ''}
             </span>
             <span className="text-white/25">·</span>
             <span>
-              완료 영역 <strong className="text-white print:text-slate-900">{completedCategoriesCount}/{totalCategoriesCount}</strong>
+              전체 <strong className="text-[#F59E0B]">{overallProgressPct}%</strong> · 완료 영역{' '}
+              <strong className="text-white print:text-slate-900">{completedCategoriesCount}/{totalCategoriesCount}</strong>
             </span>
           </div>
           {sessionBrand?.brand_name && (
@@ -404,6 +408,12 @@ export default async function ReportPage({ params, searchParams }: Props) {
                 <span className="text-xs font-extrabold text-[#F59E0B] inline-flex items-center gap-1.5 mb-1">
                   <Target size={14} />
                   STEP 3 · 우선 확인 추천
+                  {recommendedNextCategory && (
+                    <span className="text-[#FBBF24]">
+                      · 다음 1순위: {recommendedNextCategory.label} ({recommendedNextCategory.answeredCount}/
+                      {recommendedNextCategory.totalCount})
+                    </span>
+                  )}
                 </span>
                 <h2 className="font-extrabold text-white print:text-slate-900 text-base sm:text-lg">
                   다음에 확인할 3개
@@ -524,8 +534,12 @@ export default async function ReportPage({ params, searchParams }: Props) {
                   STEP 2 · 미확인 항목 (위험도 순)
                 </span>
                 <h2 className="font-bold text-[#F8FAFC] print:text-slate-900 text-base sm:text-lg">
-                  아직 모르는 것 ({missingItemsSorted.length}건)
+                  아직 모르는 것 ({remainingUnverifiedCount}건)
                 </h2>
+                <p className="text-xs text-[#A8B0BE] mt-0.5 tabular-nums">
+                  기본 {totalQuestions}개 중 {confirmedCount}개 확인 · 미확인 {remainingUnverifiedCount}개
+                  {conditionalCount > 0 ? ` (조건부 ${conditionalCount}개 별도)` : ''}
+                </p>
               </div>
             </div>
 

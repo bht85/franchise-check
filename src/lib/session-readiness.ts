@@ -81,6 +81,7 @@ export interface UnifiedSessionSummary {
   answeredCount: number
   confirmedCount: number
   totalQuestions: number
+  conditionalCount: number
   unknownCount: number
   uncheckedCount: number
   completedCategoriesCount: number
@@ -291,11 +292,28 @@ export function computeUnifiedSessionSummary(params: {
   })
 
   const completedCategoriesCount = categories.filter((c) => c.completionPct === 100).length
-  // 다음 추천 영역은 항상 1개: 계약조건/투자금 등 미완료 영역 중 진행 중이거나 첫 미완료 영역
-  const recommendedNextCategory =
-    categories.find((c) => c.completionPct > 0 && c.completionPct < 100) ??
-    categories.find((c) => c.completionPct < 100) ??
-    null
+  // 다음 추천 영역 우선순위 통일: 진행 중인 영역(1~99%) 우선 → 미시작 영역(0%) 순 → 단계 번호 오름차순
+  const recommendedCategoryOrder = [
+    ...categories.filter((c) => c.completionPct > 0 && c.completionPct < 100),
+    ...categories.filter((c) => c.completionPct === 0),
+  ]
+  const recommendedNextCategory = recommendedCategoryOrder[0] ?? null
+  const categoryPriorityRank = new Map(
+    recommendedCategoryOrder.map((cat, idx) => [cat.step, idx])
+  )
+
+  const nextThreeActions = [...missingItemsSorted]
+    .sort((a, b) => {
+      const rankA = categoryPriorityRank.get(a.stepNumber) ?? 999
+      const rankB = categoryPriorityRank.get(b.stepNumber) ?? 999
+      if (rankA !== rankB) return rankA - rankB
+      if (b.riskWeight !== a.riskWeight) return b.riskWeight - a.riskWeight
+      if (a.answerState !== b.answerState) return a.answerState === 'unknown' ? -1 : 1
+      return a.stepNumber - b.stepNumber
+    })
+    .slice(0, 3)
+
+  const conditionalCount = Math.max(0, hubQuestions.length - totalQuestions)
 
   const overallProgressPct =
     totalQuestions > 0 ? Math.min(100, Math.round((answeredCount / totalQuestions) * 100)) : 0
@@ -318,6 +336,7 @@ export function computeUnifiedSessionSummary(params: {
     answeredCount,
     confirmedCount,
     totalQuestions,
+    conditionalCount,
     unknownCount,
     uncheckedCount,
     completedCategoriesCount,
@@ -326,7 +345,7 @@ export function computeUnifiedSessionSummary(params: {
     recommendedNextCategory,
     confirmedItems,
     missingItemsSorted,
-    nextThreeActions: missingItemsSorted.slice(0, 3),
+    nextThreeActions,
     riskOutput,
   }
 }

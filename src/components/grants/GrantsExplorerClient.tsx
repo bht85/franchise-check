@@ -113,7 +113,7 @@ export default function GrantsExplorerClient({
   const [isMobile, setIsMobile] = useState<boolean>(false)
 
   const [apiItems, setApiItems] = useState<BizGrantItem[]>([])
-  const [totalMatched, setTotalMatched] = useState<number>(0)
+  const [totalMatched, setTotalMatched] = useState<number | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const cacheRef = useRef<
@@ -131,7 +131,8 @@ export default function GrantsExplorerClient({
   }, [])
 
   const displayPageSize = isMobile ? MOBILE_PAGE_SIZE : API_PAGE_SIZE
-  const displayTotalPages = Math.max(1, Math.ceil(totalMatched / displayPageSize))
+  const safeTotalMatched = totalMatched ?? 0
+  const displayTotalPages = Math.max(1, Math.ceil(safeTotalMatched / displayPageSize))
   const safePage = Math.min(page, displayTotalPages)
   const globalStart = (safePage - 1) * displayPageSize
   const apiPage = Math.floor(globalStart / API_PAGE_SIZE) + 1
@@ -209,6 +210,7 @@ export default function GrantsExplorerClient({
 
     ;(async () => {
       try {
+        setIsLoading(true)
         const res = await fetch(`/api/grants/search?${cacheKey}`)
         const data = (await res.json()) as {
           items?: BizGrantItem[]
@@ -405,7 +407,7 @@ export default function GrantsExplorerClient({
         ref={listTopRef}
         className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#A8B0BE] scroll-mt-20"
       >
-        {isLoading ? (
+        {isLoading || totalMatched === null ? (
           <p className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]">
             <span className="inline-block w-3 h-3 rounded-full bg-[#F59E0B]/60 animate-pulse" />
             지원금 공고 건수를 조회하고 있습니다...
@@ -413,11 +415,11 @@ export default function GrantsExplorerClient({
         ) : (
           <p>
             현재 접수 가능 공고{' '}
-            <strong className="text-white tabular-nums">{totalMatched.toLocaleString()}건</strong>
-            {totalMatched > 0
+            <strong className="text-white tabular-nums">{safeTotalMatched.toLocaleString()}건</strong>
+            {safeTotalMatched > 0
               ? ` (${(globalStart + 1).toLocaleString()}~${Math.min(
                   safePage * displayPageSize,
-                  totalMatched
+                  safeTotalMatched
                 ).toLocaleString()}번째 · ${safePage}/${displayTotalPages}페이지)`
               : ''}
           </p>

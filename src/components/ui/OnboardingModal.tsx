@@ -7,6 +7,7 @@ import FounderConditionForm, {
   type FounderConditionInitial,
 } from '@/components/profile/FounderConditionForm'
 import { trackFunnelEvent } from '@/lib/analytics'
+import { getPublishedPromoEndDate, PROMO_INFO } from '@/lib/operator-info'
 
 const SESSION_DONE_KEY = 'fc_onboarding_checked_v2'
 
@@ -94,13 +95,13 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
           <div>
             <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#F59E0B] bg-[#F59E0B]/15 border border-[#F59E0B]/30 px-2.5 py-0.5 rounded-full mb-2">
               <Sparkles size={11} />
-              기간 한정 무료 오픈 · 10초 창업 조건 설정
+              기간 한정 무료 오픈{getPublishedPromoEndDate() ? ` (${getPublishedPromoEndDate()})` : ''} · 10초 창업 조건 설정
             </span>
             <h2 id="onboarding-title" className="text-lg sm:text-xl font-extrabold text-white break-keep">
               창업 조건 입력 시 기간 한정 계약 검증·AI 스캔 무료
             </h2>
             <p className="text-xs text-[#9CA3AF] mt-1 break-keep">
-              희망 지역·업종·자본금·시기를 선택하시면 맞춤 상권·지원금 연결은 물론 59항목(기본 50 + 조건부 9) 계약 검증과 AI 스캔(최대 30개 브랜드 · 일 5회)이 무료로 열립니다.
+              희망 지역·업종·자본금·시기를 선택하시면 맞춤 상권·지원금 연결은 물론 59항목(기본 50 + 조건부 9) 계약 검증과 AI 스캔(최대 {PROMO_INFO.maxFreeBrands}개 브랜드 · 일 {PROMO_INFO.dailyAiScanLimit}회)이 무료로 열립니다.
             </p>
           </div>
           <button

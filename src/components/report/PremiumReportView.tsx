@@ -18,6 +18,7 @@ import Link from 'next/link'
 import type { ReportData, DocumentExtraction, DocumentType, RiskFlag } from '@/types'
 import { DOCUMENT_TYPE_LABELS } from '@/types'
 import { FIELD_LABELS_KO, type ExtractionField } from '@/lib/document-parser/extractor'
+import { getPublishedPromoEndDate } from '@/lib/operator-info'
 
 interface PremiumReportViewProps {
   brandName: string
@@ -129,6 +130,7 @@ export default function PremiumReportView({
           </div>
           <div className="bg-[#161820] rounded-lg px-3 py-2 flex items-center gap-2 border border-white/10 tabular-nums print:hidden">
             기간 한정 무료 <strong className="text-[#F59E0B]">AI 대조 활성</strong>
+            {getPublishedPromoEndDate() ? ` (${getPublishedPromoEndDate()})` : ''}
           </div>
         </div>
       </div>

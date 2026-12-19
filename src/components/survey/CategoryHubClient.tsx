@@ -35,6 +35,7 @@ import {
 import QuickResultTeaser from '@/components/survey/QuickResultTeaser'
 import SessionProgressHeader from '@/components/session/SessionProgressHeader'
 import { trackFunnelEvent } from '@/lib/analytics'
+import { getPublishedPromoEndDate } from '@/lib/operator-info'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
 
 const CATEGORY_ICON_MAP = {
@@ -133,11 +134,15 @@ export default function CategoryHubClient({
     answeredCount,
     confirmedCount,
     totalQuestions,
+    conditionalCount,
     completedCategoriesCount,
     totalCategoriesCount,
     categories,
     recommendedNextCategory,
+    missingItemsSorted,
   } = summary
+  const remainingUnverifiedCount = missingItemsSorted.length
+  const promoEndDate = getPublishedPromoEndDate()
 
   const startedCount = categories.filter((c) => c.completionPct > 0).length
   const justCompletedCategory = justCompletedStep
@@ -181,9 +186,8 @@ export default function CategoryHubClient({
     }
   }
 
-  const totalMasterCount = initialQuestions.length
-  const conditionalCount = Math.max(0, totalMasterCount - totalQuestions)
   const scoreDelta = prevScore !== null ? readinessScore - prevScore : null
+  const [showToast, setShowToast] = useState(Boolean(justCompletedCategory))
 
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-white flex flex-col">
@@ -271,12 +275,13 @@ export default function CategoryHubClient({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#CBD5E1] tabular-nums">
               <span>
-                전체 <strong className="text-white">{totalQuestions}개 항목</strong> 중{' '}
-                <strong className="text-[#F59E0B]">{answeredCount}개 응답</strong> (확인 완료{' '}
-                {confirmedCount}개)
+                기본 <strong className="text-white">{totalQuestions}개</strong> 중{' '}
+                <strong className="text-[#F59E0B]">{confirmedCount}개 확인</strong> · 미확인{' '}
+                <strong className="text-white">{remainingUnverifiedCount}개</strong>
+                {conditionalCount > 0 ? ` (조건부 ${conditionalCount}개 별도)` : ''}
               </span>
-              {conditionalCount > 0 && (
-                <span className="text-[#A8B0BE]">조건 충족 시 세부 +{conditionalCount}문항 활성화</span>
+              {answeredCount !== confirmedCount && (
+                <span className="text-[#A8B0BE]">모름 표시 포함 총 {answeredCount}개 응답</span>
               )}
             </div>
             <div className="w-full bg-white/10 rounded-full h-2 overflow-hidden">
@@ -418,7 +423,7 @@ export default function CategoryHubClient({
               <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
                 <span className="text-xs font-extrabold text-[#F59E0B] inline-flex items-center gap-1">
                   <Sparkles size={11} />
-                  기간 한정 무료 AI 서류 스캔
+                  기간 한정 무료 AI 서류 스캔{promoEndDate ? ` (${promoEndDate})` : ''}
                 </span>
               </div>
               <h2 className="text-sm sm:text-base font-bold text-white break-keep">
@@ -587,6 +592,46 @@ export default function CategoryHubClient({
 
         {newsSlot}
       </main>
+
+      {/* 영역 완료 변화 피드백 플로팅 토스트 */}
+      {justCompletedCategory && showToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 bg-[#161820]/95 backdrop-blur-md border border-emerald-500/45 rounded-2xl p-4 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.85)] flex items-start justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <CheckCircle2 size={18} className="text-emerald-400 shrink-0 mt-0.5" />
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-xs sm:text-sm font-extrabold text-emerald-200 break-keep">
+                {justCompletedCategory.label}{' '}
+                {justCompletedSummary?.completionPct === 100 ? '완료' : '점검 반영'}
+                {prevPct !== null && prevPct !== overallProgressPct
+                  ? ` · 진행률 ${prevPct}% → ${overallProgressPct}%`
+                  : ` · 진행률 ${overallProgressPct}%`}
+                {prevScore !== null && scoreDelta !== null
+                  ? ` · 준비도 ${prevScore}점 → ${readinessScore}점`
+                  : ` · 준비도 ${readinessScore}점`}
+              </p>
+              <p className="text-[11px] sm:text-xs text-[#CBD5E1] break-keep">
+                {justCompletedSummary
+                  ? `${justCompletedCategory.label} ${justCompletedSummary.confirmedCount}개 확인 완료`
+                  : `${justCompletedCategory.label} 반영`}
+                {scoreDelta !== null ? ` (${scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta}점)` : ''}
+                {recommendedNextCategory ? ` · 다음: ${recommendedNextCategory.label}` : ''}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowToast(false)}
+            className="text-[#9CA3AF] hover:text-white p-1 rounded-lg cursor-pointer shrink-0"
+            aria-label="알림 닫기"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
     </div>
   )
 }

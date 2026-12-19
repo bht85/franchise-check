@@ -6,6 +6,7 @@ import { FileSearch, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-reac
 import FounderConditionForm, {
   type FounderConditionInitial,
 } from '@/components/profile/FounderConditionForm'
+import { getPublishedPromoEndDate } from '@/lib/operator-info'
 
 interface Props {
   sessionId: string
@@ -32,6 +33,7 @@ export default function PremiumUpsell({
   const [unlocked, setUnlocked] = useState(profileComplete)
   const [showConditionForm, setShowConditionForm] = useState(profileRequired && !profileComplete)
   const totalAlerts = criticalCount + warningCount
+  const promoEndDate = getPublishedPromoEndDate()
 
   return (
     <section className="bg-[#13151C] rounded-2xl p-5 sm:p-6 border border-[#F59E0B]/30 print:hidden">
@@ -43,7 +45,7 @@ export default function PremiumUpsell({
           </h2>
         </div>
         <span className="text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
-          기간 한정 전 기능 무료 · AI 서류 스캔 무료
+          기간 한정 전 기능 무료 · AI 서류 스캔 무료{promoEndDate ? ` (${promoEndDate})` : ''}
         </span>
       </div>
 

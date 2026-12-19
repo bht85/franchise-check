@@ -13,6 +13,7 @@ import { isFounderProfileComplete } from '@/lib/user-matching'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import { extractAccountDisplayName } from '@/lib/server-personalization'
 import ProfileClient from '@/components/profile/ProfileClient'
+import { getPublishedPromoEndDate, PROMO_INFO } from '@/lib/operator-info'
 
 export default async function ProfilePage() {
   const supabase = await createSupabaseServerClient()
@@ -131,7 +132,7 @@ export default async function ProfilePage() {
                   <span className="text-sm font-bold text-emerald-400">관리자 · 무제한 무료</span>
                 ) : profileComplete ? (
                   <span className="text-sm font-bold text-emerald-400 tabular-nums">
-                    한시적 무료 이용 중 (최대 30개)
+                    한시적 무료 이용 중 (최대 {PROMO_INFO.maxFreeBrands}개{getPublishedPromoEndDate() ? ` · ${getPublishedPromoEndDate()}` : ''})
                   </span>
                 ) : (
                   <span className="text-sm font-bold text-[#F59E0B]">

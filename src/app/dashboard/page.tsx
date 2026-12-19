@@ -443,7 +443,7 @@ export default async function DashboardPage() {
           <aside className="w-full lg:w-[320px] shrink-0">
             <Suspense
               fallback={
-                <div className="bg-[#13151C] rounded-2xl p-6 border border-white/10 space-y-4 animate-pulse">
+                <div className="bg-[#13151C] rounded-2xl p-6 border border-white/10 space-y-4 animate-pulse skeleton-delayed">
                   <div className="h-5 w-36 bg-white/10 rounded" />
                   <div className="h-3 w-52 bg-white/5 rounded" />
                   <div className="space-y-3 pt-2">

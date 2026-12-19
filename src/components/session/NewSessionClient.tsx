@@ -20,6 +20,7 @@ import FounderConditionForm, {
   type FounderConditionInitial,
 } from '@/components/profile/FounderConditionForm'
 import { trackFunnelEvent } from '@/lib/analytics'
+import { getPublishedPromoEndDate } from '@/lib/operator-info'
 
 interface NewSessionClientProps {
   isAdmin?: boolean
@@ -285,7 +286,7 @@ export default function NewSessionClient({
             <div className="bg-[#13151C] border border-[#F59E0B]/40 rounded-2xl p-5 sm:p-7 space-y-4">
               <div>
                 <span className="inline-block text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#F59E0B]/15 text-[#FBBF24] border border-[#F59E0B]/30 mb-2">
-                  기간 한정 무료 · 10초 조건 입력
+                  기간 한정 무료{getPublishedPromoEndDate() ? ` (${getPublishedPromoEndDate()})` : ''} · 10초 조건 입력
                 </span>
                 <h2 className="text-lg sm:text-xl font-extrabold text-white break-keep">
                   창업 기본 조건을 입력하면 브랜드 검증과 AI 스캔이 기간 한정 무료로 열립니다

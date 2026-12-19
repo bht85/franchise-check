@@ -109,7 +109,13 @@ export default function ScoreBreakdownSection({
         <div className="flex items-start gap-2 text-xs text-[#CBD5E1] print:text-slate-700 bg-[#F59E0B]/10 print:bg-amber-50 border border-[#F59E0B]/25 print:border-amber-200 rounded-xl px-3.5 py-2.5 break-keep">
           <ArrowUpRight size={15} className="text-[#F59E0B] print:text-amber-600 shrink-0 mt-0.5" />
           <span>
-            아직 확인하지 않은 <strong className="text-white print:text-slate-900">{remainingCount}개 항목</strong>(필수 서류 수령·현직 점주 대화 포함)을 마저 점검하면 최대{' '}
+            기본 <strong className="text-white print:text-slate-900">{explanation.totalQuestions}개</strong> 중{' '}
+            {explanation.confirmedCount}개 확인 · 미확인{' '}
+            <strong className="text-white print:text-slate-900">{remainingCount}개</strong>
+            {explanation.conditionalCount && explanation.conditionalCount > 0
+              ? ` (조건부 ${explanation.conditionalCount}개 별도)`
+              : ''}
+            를 마저 점검하면 최대{' '}
             <strong className="text-[#F59E0B] print:text-amber-700 tabular-nums">
               {explanation.potentialMaxScore}점
             </strong>

@@ -125,7 +125,7 @@ export default async function SessionHubPage({ params, searchParams }: Props) {
         brandName ? (
           <Suspense
             fallback={
-              <div className="bg-[#13151C] rounded-2xl border border-white/10 p-6 mb-8 space-y-3 animate-pulse">
+              <div className="bg-[#13151C] rounded-2xl border border-white/10 p-6 mb-8 space-y-3 animate-pulse skeleton-delayed">
                 <div className="h-4 w-32 bg-white/10 rounded" />
                 <div className="h-10 bg-white/5 rounded-xl" />
                 <div className="h-10 bg-white/5 rounded-xl" />

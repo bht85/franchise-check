@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { trackFunnelEvent } from '@/lib/analytics'
+import { getPublishedPromoEndDate } from '@/lib/operator-info'
 import type { ConsultationLead, LeadSourceChannel, LeadType } from '@/types'
 
 interface Props {
@@ -353,7 +354,7 @@ export default function ConsultationLeadCard({
           {getContextualHeading(sourceChannel, brandName)}
         </h2>
         <p className="text-xs text-[#9CA3AF] mt-1 break-keep">
-          선택 사항입니다. <strong className="text-[#CBD5E1]">조회는 연락처 없이 상시 무료이며, 59항목 계약 검증·AI 스캔도 로그인 후 창업 조건 입력만으로 기간 한정 무료</strong>입니다. (가맹본부 전달 금지)
+          선택 사항입니다. <strong className="text-[#CBD5E1]">조회는 연락처 없이 상시 무료이며, 59항목(기본 50 + 조건부 9) 계약 검증·AI 스캔도 로그인 후 창업 조건 입력만으로 기간 한정 무료{getPublishedPromoEndDate() ? `(${getPublishedPromoEndDate()})` : ''}</strong>입니다. (가맹본부 전달 금지)
         </p>
       </div>
 

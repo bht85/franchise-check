@@ -81,8 +81,8 @@ export default function QuickResultTeaser({
             </span>
           </h2>
           <p className="text-xs text-[#A8B0BE] mt-1 tabular-nums">
-            전체 {totalQuestions}개 항목 중 {confirmedCount}개 확인 완료 ({overallProgressPct}% 진행)
-            {ftcAutoCount > 0 ? ` · 공정위 공식 데이터 ${ftcAutoCount}건 자동 반영` : ''}
+            기본 {totalQuestions}개 중 {confirmedCount}개 확인 · 미확인 {Math.max(0, totalQuestions - confirmedCount)}개 ({overallProgressPct}% 진행)
+            {ftcAutoCount > 0 ? ` · 공정위 공식 ${ftcAutoCount}건 자동 반영` : ''}
           </p>
         </div>
 

@@ -54,6 +54,8 @@ export default function SurveyPageClient({
 
   const [isReportLoading, setIsReportLoading] = useState(false)
   const [slideDirection, setSlideDirection] = useState<'next' | 'prev'>('next')
+  const [scoreNotice, setScoreNotice] = useState<string | null>(null)
+  const lastObservedScoreRef = useRef<number | null>(null)
 
   const activeAnswers = useMemo(() => {
     if (storeSessionId === sessionId && Object.keys(storeAnswers).length > 0) {
@@ -144,6 +146,35 @@ export default function SurveyPageClient({
       ftcSummary,
     })
   }, [sessionId, brand, brandName, allQuestions, initialQuestions, allSessionAnswers, initialAnswers, activeAnswers, extractions, ftcSummary])
+
+  const currentStepConfirmedCount = useMemo(() => {
+    if (stepNumber == null) return liveSummary.confirmedCount
+    const cat = liveSummary.categories.find((c) => c.step === stepNumber)
+    return cat?.confirmedCount ?? liveSummary.confirmedCount
+  }, [liveSummary, stepNumber])
+
+  useEffect(() => {
+    if (lastObservedScoreRef.current === null) {
+      lastObservedScoreRef.current = liveSummary.readinessScore
+      return
+    }
+    const prev = lastObservedScoreRef.current
+    const next = liveSummary.readinessScore
+    if (prev !== next) {
+      lastObservedScoreRef.current = next
+      const diff = next - prev
+      const stepLabelText = stepNumber != null && CATEGORY_MAP[stepNumber] ? CATEGORY_MAP[stepNumber].label : '점검'
+      const diffLabel = diff > 0 ? `+${diff}점` : `${diff}점`
+      const t = setTimeout(() => {
+        setScoreNotice(`${stepLabelText} ${currentStepConfirmedCount}개 확인 반영 (${diffLabel})`)
+      }, 0)
+      const hide = setTimeout(() => setScoreNotice(null), 4000)
+      return () => {
+        clearTimeout(t)
+        clearTimeout(hide)
+      }
+    }
+  }, [liveSummary.readinessScore, currentStepConfirmedCount, stepNumber])
 
   useEffect(() => {
     if (engine.buildQueue().length === 0) {
@@ -282,7 +313,7 @@ export default function SurveyPageClient({
   }
 
   return (
-    <div className="flex flex-col h-[100dvh] overflow-hidden bg-[#0B0C10]">
+    <div className="flex flex-col h-[100dvh] overflow-x-clip bg-[#0B0C10]">
       <SessionProgressHeader
         backLabel="허브로"
         onBackClick={async () => {
@@ -306,6 +337,15 @@ export default function SurveyPageClient({
           total: progress.total,
         }}
       />
+
+      {scoreNotice && (
+        <div className="max-w-2xl w-full mx-auto px-4 pt-2 shrink-0">
+          <div className="px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-xs font-bold text-emerald-200 flex items-center justify-between gap-2">
+            <span>{scoreNotice}</span>
+            <span className="text-[#F59E0B] tabular-nums">준비도 {liveSummary.readinessScore}점</span>
+          </div>
+        </div>
+      )}
 
       <div className="flex-1 min-h-0 flex flex-col">
         {stepNumber === 6 && (

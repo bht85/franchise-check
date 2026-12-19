@@ -11,8 +11,11 @@ import type {
   ScoreExplanation,
 } from '@/types'
 import { formatKRW } from '@/types'
+import { QuestionEngine } from '@/lib/question-engine'
 import { parseKoreanAmountToWon } from '@/lib/document-parser/extractor'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
+
+const RISK_HUB_STEPS = new Set([1, 3, 4, 5, 6, 7])
 
 // ============================================================
 // 리스크 계산 엔진 (설문 + AI 문서 추출 20개 필드 통합 교차 검증)
@@ -231,7 +234,14 @@ export class RiskEngine {
     input: RiskEngineInput,
     flags: Omit<RiskFlag, 'id' | 'created_at'>[]
   ): ScoreExplanation {
-    const activeQs = input.questions.filter((q) => q.is_active)
+    const masterHubQs = input.questions.filter(
+      (q) => q.is_active && RISK_HUB_STEPS.has(q.step_number)
+    )
+    const activeQs = new QuestionEngine({
+      questions: masterHubQs,
+      answers: input.answers,
+    }).buildQueue()
+    const conditionalCount = Math.max(0, masterHubQs.length - activeQs.length)
     let confirmedCount = 0
     let ftcAutoCount = 0
     let unknownCount = 0
@@ -252,12 +262,13 @@ export class RiskEngine {
     }
 
     const baseScore = this.calcInfoCheck(input)
+    const remainingCount = unknownCount + uncheckedCount
     const items: ScoreBreakdownItem[] = [
       {
         label: '기본 항목 확인 점수',
-        detail: `전체 ${activeQs.length}개 점검 항목 중 ${confirmedCount}개 확인 완료${
-          ftcAutoCount > 0 ? ` (공정위 공식 데이터 ${ftcAutoCount}개 자동 반영)` : ''
-        }${unknownCount > 0 ? ` · 미확인 답변 ${unknownCount}개 부분 반영` : ''}`,
+        detail: `기본 ${activeQs.length}개 중 ${confirmedCount}개 확인 · 미확인 ${remainingCount}개${
+          conditionalCount > 0 ? ` (조건부 ${conditionalCount}개 별도)` : ''
+        }${ftcAutoCount > 0 ? ` · 공정위 공식 ${ftcAutoCount}개 자동 반영` : ''}`,
         delta: baseScore,
         kind: 'base',
       },
@@ -362,6 +373,7 @@ export class RiskEngine {
       unknownCount,
       uncheckedCount,
       totalQuestions: activeQs.length,
+      conditionalCount,
       potentialMaxScore,
       brandBenchmarkGrade: this.buildBrandBenchmarkGrade(input.ftcSummary),
       items,
@@ -369,12 +381,18 @@ export class RiskEngine {
   }
 
   private calcInfoCheck(input: RiskEngineInput): number {
-    const { questions, answersByKey } = input
+    const { questions, answers, answersByKey } = input
     if (questions.length === 0) return 0
+    const masterHubQs = questions.filter(
+      (q) => q.is_active && RISK_HUB_STEPS.has(q.step_number)
+    )
+    const activeQueue =
+      masterHubQs.length > 0
+        ? new QuestionEngine({ questions: masterHubQs, answers }).buildQueue()
+        : questions.filter((q) => q.is_active)
     let totalWeight = 0
     let confirmedWeight = 0
-    for (const q of questions) {
-      if (!q.is_active) continue
+    for (const q of activeQueue) {
       totalWeight += q.risk_weight
       const state = getAnswerState(answersByKey, q.question_key)
       const val = getAnswerValue(answersByKey, q.question_key)
