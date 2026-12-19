@@ -32,3 +32,22 @@ export const PROMO_INFO = {
   postPromoPolicy:
     '무료 기간 중 저장·생성한 계약 검증 세션과 리포트는 프로모션 종료 후에도 계속 무료 열람할 수 있으며, 유료 전환 시 적용 최소 7일 전 공지하고 이용자 동의 없이 자동 결제하지 않습니다.',
 } as const
+
+export function isRealOperatorField(value: string): boolean {
+  const trimmed = value.trim()
+  return Boolean(trimmed) && !(trimmed.startsWith('[') && trimmed.endsWith(']'))
+}
+
+export function getPublishedOperatorInfo() {
+  return {
+    serviceName: OPERATOR_INFO.serviceName,
+    domain: OPERATOR_INFO.domain,
+    companyName: isRealOperatorField(OPERATOR_INFO.companyName) ? OPERATOR_INFO.companyName : null,
+    representative: isRealOperatorField(OPERATOR_INFO.representative) ? OPERATOR_INFO.representative : null,
+    businessRegNo: isRealOperatorField(OPERATOR_INFO.businessRegNo) ? OPERATOR_INFO.businessRegNo : null,
+    ecommerceRegNo: isRealOperatorField(OPERATOR_INFO.ecommerceRegNo) ? OPERATOR_INFO.ecommerceRegNo : null,
+    address: isRealOperatorField(OPERATOR_INFO.address) ? OPERATOR_INFO.address : null,
+    contactEmail: isRealOperatorField(OPERATOR_INFO.contactEmail) ? OPERATOR_INFO.contactEmail : null,
+    contactPhone: isRealOperatorField(OPERATOR_INFO.contactPhone) ? OPERATOR_INFO.contactPhone : null,
+  }
+}

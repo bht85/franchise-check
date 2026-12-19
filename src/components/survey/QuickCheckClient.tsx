@@ -36,8 +36,20 @@ export default function QuickCheckClient({
 
   const [slideDirection, setSlideDirection] = useState<'next' | 'prev'>('next')
 
+  const initialMap = useMemo(
+    () => Object.fromEntries(initialAnswers.map((a) => [a.question_id, a])),
+    [initialAnswers]
+  )
+
+  const prefilledCount = useMemo(() => {
+    const baseQueue = new QuestionEngine({ questions: initialQuestions, answers: initialMap }).buildQueue()
+    return baseQueue.filter((q) => {
+      const a = initialMap[q.id]
+      return a && a.answer_state !== 'not_checked'
+    }).length
+  }, [initialQuestions, initialMap])
+
   const [currentQ, setCurrentQ] = useState<Question | null>(() => {
-    const initialMap = Object.fromEntries(initialAnswers.map((a) => [a.question_id, a]))
     const queue = new QuestionEngine({ questions: initialQuestions, answers: initialMap }).buildQueue()
     const firstUnanswered = queue.find(
       (q) => !initialMap[q.id] || initialMap[q.id].answer_state === 'not_checked'
@@ -146,6 +158,8 @@ export default function QuickCheckClient({
   }
 
   const progress = engine.getProgress(currentQ.id)
+  const remainingTotal = Math.max(1, progress.total - prefilledCount)
+  const remainingCurrent = Math.max(1, Math.min(remainingTotal, progress.current - prefilledCount))
 
   return (
     <div className="h-[100dvh] overflow-hidden bg-[#0B0C10] flex flex-col">
@@ -162,9 +176,16 @@ export default function QuickCheckClient({
             <ArrowLeft size={15} />
             나가기
           </button>
-          <span className="font-bold text-sm text-white truncate max-w-[160px] sm:max-w-[240px]">
-            {brandName} 빠른 진단
-          </span>
+          <div className="flex flex-col items-center min-w-0">
+            <span className="font-bold text-sm text-white truncate max-w-[160px] sm:max-w-[240px]">
+              {brandName} 빠른 진단
+            </span>
+            {prefilledCount > 0 && (
+              <span className="text-[10px] font-semibold text-emerald-400 truncate max-w-[220px]">
+                사전 조건·공정위 {prefilledCount}개 자동 반영됨
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-2.5 shrink-0">
             <Link
               href={`/session/${sessionId}?hub=1`}
@@ -173,7 +194,7 @@ export default function QuickCheckClient({
               전체 항목 보기
             </Link>
             <span className="text-xs font-bold text-[#F59E0B] tabular-nums">
-              {String(progress.current).padStart(2, '0')} / {String(progress.total).padStart(2, '0')}
+              {String(remainingCurrent).padStart(2, '0')} / {String(remainingTotal).padStart(2, '0')}
             </span>
           </div>
         </div>

@@ -6,9 +6,9 @@ import SiteFooter from '@/components/layout/SiteFooter'
 import { PROMO_INFO } from '@/lib/operator-info'
 
 export const metadata: Metadata = {
-  title: '이용 안내 · 기간 한정 전 기능 무료 | 가맹검증',
+  title: '이용 안내 · 상시 무료 · 기간 한정 계약 검증 | 가맹검증',
   description:
-    '브랜드 상세·비교표·상권·지원금·계산기는 로그인 없이 무제한 무료, 59항목 맞춤형 계약 검증 및 AI 서류 스캔도 한시적 무료 기간 동안 창업 조건 10초 입력 시 무제한 무료로 제공됩니다.',
+    '브랜드 상세·비교표·상권·지원금·계산기는 로그인 없이 상시 무료, 59항목(기본 50 + 조건부 9) 맞춤형 계약 검증 및 AI 서류 스캔은 기간 한정 무료(최대 30개 브랜드 · 일 5회)로 제공됩니다.',
   alternates: { canonical: '/pricing' },
 }
 
@@ -34,15 +34,15 @@ export default function PricingGuidePage() {
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
         <div className="max-w-2xl mb-10 sm:mb-12">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-300 mb-3">
-            기간 한정 전 기능 무료 프로모션 · 창업 조건 10초 입력 시 해금
+            조회·비교·계산기 상시 무료 · 계약 검증·AI 스캔 기간 한정 무료
           </div>
           <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight break-keep">
-            지금은 기간 한정 <span className="text-[#F59E0B]">전 기능 0원</span>,
+            조회는 로그인 없이 <span className="text-[#F59E0B]">상시 무료</span>,
             <br />
-            창업 조건 입력만으로 무제한 검증하세요
+            계약 검증·AI 스캔은 <span className="text-[#F59E0B]">기간 한정 무료</span>
           </h1>
           <p className="text-sm sm:text-base text-[#9CA3AF] mt-3 leading-relaxed break-keep">
-            로그인 없이 쓰는 브랜드 상세 정보공개서(/brand)·비교표·상권 밀집도·지원금 공고·손익계산기는 <strong className="text-white">상시 무료</strong>입니다. 카카오 로그인 후 희망 지역·업종·자본·시기를 입력하면 맞춤형 59항목 계약 검증과 AI 서류 스캔까지 추가 결제 없이 이용하실 수 있습니다.
+            로그인·연락처 없이 쓰는 브랜드 상세 정보공개서(/brand)·비교표·상권 밀집도·지원금 공고·손익계산기는 <strong className="text-white">상시 무료</strong>입니다. 카카오 로그인 후 희망 지역·업종·자본·시기를 입력하면 맞춤형 59항목(기본 50 + 조건부 9) 계약 검증과 AI 서류 스캔(최대 {PROMO_INFO.maxFreeBrands}개 브랜드 · 일 {PROMO_INFO.dailyAiScanLimit}회)을 추가 결제 없이 이용하실 수 있습니다.
           </p>
           <div className="mt-4 bg-[#13151C] border border-white/10 rounded-xl p-4 text-xs text-[#CBD5E1] space-y-1.5 break-keep">
             <p>
@@ -74,14 +74,14 @@ export default function PricingGuidePage() {
             <div className="text-3xl sm:text-4xl font-extrabold text-[#F59E0B] tabular-nums mb-7">
               0
               <span className="text-base font-medium text-[#CBD5E1] ml-1">원</span>
-              <span className="text-xs font-normal text-[#9CA3AF] ml-1.5">/ 한시적 전 기능 무료</span>
+              <span className="text-xs font-normal text-[#9CA3AF] ml-1.5">/ 기간 한정 무료</span>
             </div>
             <div className="flex-1 space-y-3.5 mb-8">
-              <FeatureItem text="창업 조건 10초 입력 시 브랜드 심층 검증 무료" highlight />
+              <FeatureItem text="창업 조건 10초 입력 시 기간 한정 계약 검증 무료" highlight />
               <FeatureItem text="공정위 공식 매출·폐점률·본사 재무·법 위반 자동 대조" highlight />
-              <FeatureItem text="59개 실전 계약 체크리스트 & 본사 맞춤 질문지 생성" highlight />
+              <FeatureItem text="59항목(기본 50 + 조건부 9) 체크리스트 & 본사 맞춤 질문지 생성" highlight />
               <FeatureItem
-                text={`프로모션 기간 중 결제 부담 없이 최대 ${PROMO_INFO.maxFreeBrands}개 브랜드 검증 지원`}
+                text={`프로모션 기간 중 계정당 최대 ${PROMO_INFO.maxFreeBrands}개 브랜드 검증 지원`}
                 highlight
               />
             </div>

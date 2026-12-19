@@ -1,15 +1,16 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, Check, X, Calculator, Scale, MapPin, Landmark } from 'lucide-react'
+import { ArrowRight, Check, X, Calculator, Scale, MapPin, Landmark, CheckCircle2, AlertTriangle, ShieldAlert } from 'lucide-react'
 import { HeroEntrance, Reveal } from '@/components/ui/MotionPrimitives'
 import PublicBrandLookup from '@/components/home/PublicBrandLookup'
 import MobileNavMenu from '@/components/layout/MobileNavMenu'
 import SiteFooter from '@/components/layout/SiteFooter'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
 import { buildBrandDetailHref, getBrandCanonicalSlug } from '@/lib/brand-slug'
-import { OPERATOR_INFO } from '@/lib/operator-info'
+import { OPERATOR_INFO, PROMO_INFO } from '@/lib/operator-info'
 import { safeJsonLd } from '@/lib/security'
+import { formatKRW } from '@/types'
 
 export const revalidate = 3600
 
@@ -101,7 +102,7 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: '로그인 없이 무료로 볼 수 있는 범위는 어디까지인가요?',
-    a: '브랜드 상세 정보공개서, 브랜드 한눈에 비교표, 우리 동네 상권 밀집도, 소상공인 지원금 공고, 실수익·창업비 계산기는 로그인 없이 무제한 무료입니다. 개인별 계약 체크리스트 저장과 AI 서류 스캔도 현재 한시적 무료 프로모션 기간으로, 카카오 로그인 후 창업 조건(지역·업종·자본·시기)을 10초 입력하면 전 기능 무료로 이용할 수 있습니다.',
+    a: `브랜드 상세 정보공개서, 브랜드 한눈에 비교표, 우리 동네 상권 밀집도, 소상공인 지원금 공고, 실수익·창업비 계산기는 로그인·연락처 없이 상시 무료입니다. 개인별 59항목(기본 50 + 조건부 9) 계약 체크리스트 저장과 AI 서류 스캔은 기간 한정 무료(${PROMO_INFO.promoEndDate})로, 로그인 후 창업 조건(지역·업종·자본·시기)을 10초 입력하면 계정당 최대 ${PROMO_INFO.maxFreeBrands}개 브랜드(AI 스캔 1일 ${PROMO_INFO.dailyAiScanLimit}회)까지 무료로 이용할 수 있습니다.`,
   },
 ] as const
 
@@ -210,8 +211,8 @@ export default async function LandingPage() {
         </div>
       </header>
 
-      {/* 히어로 (모바일 컴팩트 · 데스크톱 풀블리드) */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-10 sm:pt-12 sm:pb-24">
+      {/* 히어로 (스톡 배경 비중 축소 + 실제 공정위 데이터 미리보기 카드 배치) */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-10 sm:pt-10 sm:pb-20">
         <div className="relative rounded-2xl sm:rounded-3xl border border-white/10 overflow-hidden bg-[#12141B] shadow-[0_32px_80px_-28px_rgba(0,0,0,0.85)]">
           <div className="absolute inset-0 pointer-events-none select-none">
             <Image
@@ -220,64 +221,174 @@ export default async function LandingPage() {
               fill
               priority
               sizes="(max-width: 1280px) 100vw, 1152px"
-              className="object-cover object-center opacity-55"
+              className="object-cover object-center opacity-20"
             />
             <div
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(95deg, rgba(11,12,16,0.96) 0%, rgba(11,12,16,0.86) 48%, rgba(11,12,16,0.42) 100%)',
+                  'linear-gradient(100deg, rgba(11,12,16,0.97) 0%, rgba(11,12,16,0.90) 55%, rgba(11,12,16,0.86) 100%)',
               }}
             />
           </div>
 
-          <div className="relative z-10 px-5 py-7 sm:px-12 sm:py-16 lg:px-16 lg:py-20 max-w-2xl">
-            <HeroEntrance delay={0}>
-              <div className="mb-3 sm:mb-6">
-                <div className="hidden sm:block">
-                  <span className="text-4xl font-black text-[#F59E0B] tabular-nums leading-none">
-                    01
+          <div className="relative z-10 px-5 py-7 sm:px-10 sm:py-12 lg:px-12 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-center">
+            <div className="lg:col-span-7">
+              <HeroEntrance delay={0}>
+                <div className="mb-3 sm:mb-4 flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#F59E0B] bg-[#F59E0B]/12 border border-[#F59E0B]/30 px-2.5 py-1 rounded-full">
+                    프랜차이즈 계약 전 실사 데이터 플랫폼
                   </span>
-                  <span className="text-xs font-medium text-[#717784] tabular-nums ml-1.5">/ 04</span>
+                  <span className="text-[11px] sm:text-xs text-[#9CA3AF]">
+                    조회·비교·계산기 상시 무료 (로그인 불필요)
+                  </span>
                 </div>
-                <p className="text-[11px] sm:text-xs font-semibold sm:font-medium text-[#F59E0B] sm:text-[#9CA3AF] sm:mt-1.5">
-                  프랜차이즈 계약 전 실사 체크업
+              </HeroEntrance>
+
+              <HeroEntrance delay={0.06}>
+                <h1 className="text-[26px] sm:text-4xl lg:text-[44px] font-extrabold text-white tracking-tight leading-[1.22] sm:leading-[1.18] mb-3 sm:mb-4 break-keep">
+                  계약서에 도장 찍기 전,
+                  <br />
+                  <span className="text-[#F59E0B]">본사 말과 서류</span>가 같나요?
+                </h1>
+              </HeroEntrance>
+
+              <HeroEntrance delay={0.12}>
+                <p className="text-base text-[#CBD5E1] leading-relaxed max-w-[44ch] mb-6 break-keep">
+                  공정거래위원회 정보공개서 공식 매출·창업비·폐점률을 바로 비교하고, 59항목(기본 50 + 조건부 9) 체크리스트와 AI 계약서 스캔으로 숨은 위험을 점검하세요.
                 </p>
+              </HeroEntrance>
+
+              <HeroEntrance delay={0.18}>
+                <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
+                  <a
+                    href="#brand-lookup"
+                    className="min-h-[46px] inline-flex items-center justify-center gap-2 whitespace-nowrap bg-[#F59E0B] text-[#0B0C10] px-5 py-3 sm:px-6 rounded-xl font-bold text-sm sm:text-base hover:bg-[#FBBF24] transition-all active:scale-[0.98]"
+                  >
+                    내 브랜드 정보공개서 무료 조회
+                    <ArrowRight size={17} />
+                  </a>
+                  <Link
+                    href="/compare"
+                    className="min-h-[46px] inline-flex items-center justify-center gap-2 whitespace-nowrap bg-[#161820]/90 border border-white/15 hover:border-[#F59E0B]/50 text-[#F8FAFC] px-5 py-3 sm:px-6 rounded-xl font-semibold text-sm sm:text-base hover:text-[#F59E0B] transition-all active:scale-[0.98]"
+                  >
+                    <Scale size={15} className="text-[#F59E0B]" />
+                    브랜드 4곳 비교표 체험
+                  </Link>
+                </div>
+              </HeroEntrance>
+            </div>
+
+            {/* 우측 실제 공정위 데이터 미리보기 카드 */}
+            {defaultBrand && (
+              <div className="lg:col-span-5">
+                <div className="bg-[#0B0C10]/90 border border-white/12 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-xl">
+                  <div className="flex items-start justify-between gap-2 pb-3 border-b border-white/10">
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-bold text-[#F59E0B] block">
+                        실데이터 미리보기 · 공정위 {defaultBrand.year}년 공시
+                      </span>
+                      <p className="text-base sm:text-lg font-extrabold text-white truncate mt-0.5">
+                        {defaultBrand.brandName}
+                      </p>
+                      <p className="text-xs text-[#9CA3AF] truncate">
+                        {defaultBrand.hqName} · 전국 {defaultBrand.storeCount.toLocaleString()}개점
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full border shrink-0 ${
+                        defaultBrand.closureRatePct >= 12
+                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+                          : defaultBrand.closureRatePct >= 6
+                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                          : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                      }`}
+                    >
+                      {defaultBrand.closureRatePct >= 12 ? (
+                        <ShieldAlert size={12} />
+                      ) : defaultBrand.closureRatePct >= 6 ? (
+                        <AlertTriangle size={12} />
+                      ) : (
+                        <CheckCircle2 size={12} />
+                      )}
+                      {defaultBrand.closureRatePct >= 12
+                        ? '위험'
+                        : defaultBrand.closureRatePct >= 6
+                        ? '주의'
+                        : '폐점률 안정'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 tabular-nums">
+                    <div className="bg-[#13151C] border border-white/8 rounded-xl p-2.5">
+                      <span className="block text-[11px] text-[#9CA3AF]">월평균 매출</span>
+                      <span className="text-sm sm:text-base font-extrabold text-[#F59E0B]">
+                        {defaultBrand.monthlyAvgSalesWon > 0
+                          ? formatKRW(defaultBrand.monthlyAvgSalesWon)
+                          : '미공시'}
+                      </span>
+                    </div>
+                    <div className="bg-[#13151C] border border-white/8 rounded-xl p-2.5">
+                      <span className="block text-[11px] text-[#9CA3AF]">초기 창업비</span>
+                      <span className="text-sm sm:text-base font-extrabold text-white">
+                        {defaultBrand.totalStartupCostWon > 0
+                          ? formatKRW(defaultBrand.totalStartupCostWon)
+                          : '미공시'}
+                      </span>
+                    </div>
+                    <div className="bg-[#13151C] border border-white/8 rounded-xl p-2.5">
+                      <span className="block text-[11px] text-[#9CA3AF]">연 폐점률</span>
+                      <span className="text-sm sm:text-base font-extrabold text-emerald-400">
+                        {defaultBrand.closureRatePct}%
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* 폐점률 시각 게이지 */}
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px] text-[#9CA3AF] tabular-nums">
+                      <span>업종 평균 대비 폐점 위험</span>
+                      <span>
+                        {defaultBrand.industryBenchmark
+                          ? `업종 평균 ${defaultBrand.industryBenchmark.avgClosureRatePct}% vs ${defaultBrand.closureRatePct}%`
+                          : `연간 해지·종료 ${defaultBrand.closureCount}개`}
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${
+                          defaultBrand.closureRatePct >= 12
+                            ? 'bg-rose-400'
+                            : defaultBrand.closureRatePct >= 6
+                            ? 'bg-[#F59E0B]'
+                            : 'bg-emerald-400'
+                        }`}
+                        style={{
+                          width: `${Math.min(100, Math.max(8, Math.round(defaultBrand.closureRatePct * 5)))}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <Link
+                      href={buildBrandDetailHref(defaultBrand.brandName)}
+                      className="min-h-[44px] rounded-xl bg-white/8 hover:bg-white/14 border border-white/12 text-xs font-bold text-white flex items-center justify-center gap-1 transition-colors"
+                    >
+                      상세 수치 보기
+                      <ArrowRight size={13} className="text-[#F59E0B]" />
+                    </Link>
+                    <Link
+                      href={`/compare?brands=${encodeURIComponent(defaultBrand.brandName)}&peers=1`}
+                      className="min-h-[44px] rounded-xl bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/35 text-xs font-bold text-[#FBBF24] flex items-center justify-center gap-1 transition-colors"
+                    >
+                      <Scale size={13} />
+                      경쟁사 비교표
+                    </Link>
+                  </div>
+                </div>
               </div>
-            </HeroEntrance>
-
-            <HeroEntrance delay={0.06}>
-              <h1 className="text-[26px] sm:text-5xl font-extrabold text-white tracking-tight leading-[1.22] sm:leading-[1.2] mb-3 sm:mb-5 break-keep">
-                계약서에 도장 찍기 전,
-                <br />
-                <span className="text-[#F59E0B]">본사 말과 서류</span>가 같나요?
-              </h1>
-            </HeroEntrance>
-
-            <HeroEntrance delay={0.12}>
-              <p className="text-sm sm:text-lg text-[#CBD5E1] leading-relaxed max-w-[42ch] mb-5 sm:mb-8 break-keep">
-                상담에서 들은 매출·비용 설명과 실제 정보공개서 수치를 비교하고, 빠진 확인 항목과 본사 질문지를 정리해 드립니다.
-              </p>
-            </HeroEntrance>
-
-            <HeroEntrance delay={0.18}>
-              <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
-                <a
-                  href="#brand-lookup"
-                  className="inline-flex items-center justify-center gap-2 whitespace-nowrap bg-[#F59E0B] text-[#0B0C10] px-5 py-3 sm:px-6 sm:py-3.5 rounded-xl font-bold text-sm sm:text-base hover:bg-[#FBBF24] transition-all active:scale-[0.98]"
-                >
-                  내 브랜드 정보공개서 무료 조회
-                  <ArrowRight size={17} />
-                </a>
-                <Link
-                  href="/compare"
-                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap sm:bg-[#161820]/90 sm:border sm:border-[#F59E0B]/40 text-[#CBD5E1] sm:text-[#F8FAFC] py-2 sm:px-6 sm:py-3.5 rounded-xl font-semibold text-xs sm:text-base hover:text-[#F59E0B] transition-all active:scale-[0.98]"
-                >
-                  <Scale size={15} className="text-[#F59E0B]" />
-                  로그인 없이 브랜드 4곳 비교표 체험
-                </Link>
-              </div>
-            </HeroEntrance>
+            )}
           </div>
         </div>
 
@@ -520,7 +631,7 @@ export default async function LandingPage() {
                 />
                 <div>
                   <p className="font-bold text-white text-sm sm:text-base">
-                    조회·비교·계산기는 로그인 없이 상시 무료 · 59항목 계약 검증·AI 스캔은 조건 입력 시 기간 한정 무료
+                    조회·비교·계산기는 상시 무료 · 59항목(기본 50 + 조건부 9) 계약 검증·AI 스캔은 조건 입력 시 기간 한정 무료 ({PROMO_INFO.promoEndDate})
                   </p>
                   <p className="text-xs text-[#9CA3AF]">fc-check.shop · 카카오톡으로 3초 시작 · 본사 영업 전화 없음</p>
                 </div>

@@ -17,6 +17,9 @@ import {
   X,
   Loader2,
   Building2,
+  Sparkles,
+  FileSearch,
+  AlertCircle,
 } from 'lucide-react'
 import { formatKRW, type Question, type QuestionAnswer } from '@/types'
 import { QuestionEngine } from '@/lib/question-engine'
@@ -54,6 +57,7 @@ interface Props {
   initialQuestions: Question[]
   initialAnswers: QuestionAnswer[]
   justCompletedStep: number | null
+  hasExistingReport?: boolean
   newsSlot?: ReactNode
   showTeaser?: boolean
 }
@@ -66,11 +70,13 @@ export default function CategoryHubClient({
   initialQuestions,
   initialAnswers,
   justCompletedStep,
+  hasExistingReport = false,
   newsSlot,
   showTeaser,
 }: Props) {
   const router = useRouter()
   const [isReportLoading, setIsReportLoading] = useState(false)
+  const [reportError, setReportError] = useState<string | null>(null)
   const [showBanner, setShowBanner] = useState(true)
 
   const answersMap = useMemo(() => {
@@ -125,7 +131,9 @@ export default function CategoryHubClient({
     : null
 
   const handleReportClick = async () => {
+    if (isReportLoading) return
     setIsReportLoading(true)
+    setReportError(null)
     try {
       trackFunnelEvent('verification_complete', {
         session_id: sessionId,
@@ -137,31 +145,26 @@ export default function CategoryHubClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ session_id: sessionId }),
       })
-      if (!res.ok) throw new Error('분석 실패')
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string }
+        throw new Error(errJson.error || `리포트 생성에 실패했습니다. (HTTP ${res.status})`)
+      }
       trackFunnelEvent('report_generated', {
         session_id: sessionId,
         brand_name: brandName,
       })
       router.push(`/session/${sessionId}/report`)
-    } catch {
-      alert('분석 중 오류가 발생했습니다. 다시 시도해주세요.')
+    } catch (err) {
+      setReportError(
+        err instanceof Error ? err.message : '리포트 생성 중 오류가 발생했습니다. 다시 시도해 주세요.'
+      )
       setIsReportLoading(false)
     }
   }
 
-  if (isReportLoading) {
-    return (
-      <div className="min-h-[100dvh] bg-[#0B0C10] flex items-center justify-center px-4">
-        <div className="text-center bg-[#13151C] rounded-2xl p-10 border border-white/10 max-w-sm w-full">
-          <Loader2 className="w-9 h-9 text-[#F59E0B] animate-spin mx-auto mb-5" />
-          <p className="text-lg font-bold text-white mb-1.5">리포트 생성 중</p>
-          <p className="text-sm text-[#9CA3AF] leading-relaxed">
-            입력하신 내용을 기준으로 리스크와 미확인 항목을 정리하고 있습니다.
-          </p>
-        </div>
-      </div>
-    )
-  }
+  const activeVisibleCount = categoryStats.reduce((sum, c) => sum + c.totalCount, 0)
+  const totalMasterCount = initialQuestions.length
+  const conditionalCount = Math.max(0, totalMasterCount - activeVisibleCount)
 
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-white flex flex-col">
@@ -207,13 +210,17 @@ export default function CategoryHubClient({
               />
             </div>
             <p className="text-xs text-[#9CA3AF] mt-2 tabular-nums">
-              {startedCount}개 영역 시작됨 / {completedCount}개 완료
+              {startedCount}개 영역 시작됨 / {completedCount}개 완료 ·{' '}
+              <span className="text-[#CBD5E1]">
+                기본 {activeVisibleCount}개 항목 표시
+                {conditionalCount > 0 ? ` (응답에 따라 세부 ${conditionalCount}문항 추가 · 총 ${totalMasterCount}항목)` : ''}
+              </span>
             </p>
           </div>
         </div>
 
         {/* 공정거래위원회 공식 정보공개서 지표 */}
-        {ftcSummary && (
+        {ftcSummary ? (
           <div className="bg-[#13151C] rounded-2xl border border-[#F59E0B]/30 p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2">
@@ -257,7 +264,7 @@ export default function CategoryHubClient({
                 <p className="text-base font-extrabold text-[#F59E0B]">
                   {ftcSummary.monthlyAvgSalesWon > 0
                     ? formatKRW(ftcSummary.monthlyAvgSalesWon)
-                    : '미공개'}
+                    : '미공시'}
                 </p>
                 <p className="text-[11px] text-[#717784] mt-0.5">
                   {ftcSummary.annualAvgSalesWon > 0
@@ -270,7 +277,7 @@ export default function CategoryHubClient({
                 <p className="text-base font-extrabold text-white">
                   {ftcSummary.totalStartupCostWon > 0
                     ? formatKRW(ftcSummary.totalStartupCostWon)
-                    : '미공개'}
+                    : '미공시'}
                 </p>
                 <p className="text-[11px] text-[#717784] mt-0.5">
                   가맹 {formatKRW(ftcSummary.franchiseFeeWon)} · 보증 {formatKRW(ftcSummary.depositWon)}
@@ -278,7 +285,53 @@ export default function CategoryHubClient({
               </div>
             </div>
           </div>
+        ) : (
+          <div className="bg-[#13151C] rounded-2xl border border-white/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold text-[#9CA3AF] mb-0.5">공정거래위원회 공식 정보공개서</p>
+              <p className="text-sm text-[#CBD5E1] break-keep">
+                {brandName}의 공정위 공시 수치를 찾지 못했거나 신규·미등록 브랜드입니다. 보유하신 정보공개서·계약서를 업로드해 점검할 수 있습니다.
+              </p>
+            </div>
+            <Link
+              href={`/compare?brands=${encodeURIComponent(brandName)}`}
+              className="shrink-0 min-h-[44px] px-4 rounded-xl bg-white/8 hover:bg-white/14 border border-white/12 text-xs font-bold text-white inline-flex items-center gap-1.5"
+            >
+              비교표에서 검색
+              <ArrowRight size={13} />
+            </Link>
+          </div>
         )}
+
+        {/* AI 서류 스캔 진입 카드 */}
+        <div className="bg-[#161820] rounded-2xl border border-[#F59E0B]/35 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[#F59E0B] flex items-center justify-center shrink-0">
+              <FileSearch size={18} />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                <span className="text-[11px] font-extrabold text-[#F59E0B] inline-flex items-center gap-1">
+                  <Sparkles size={11} />
+                  기간 한정 무료 AI 서류 스캔
+                </span>
+              </div>
+              <h2 className="text-sm sm:text-base font-bold text-white break-keep">
+                계약서 · 정보공개서 원문이 있다면 AI로 자동 대조하세요
+              </h2>
+              <p className="text-xs text-[#9CA3AF] mt-0.5 break-keep">
+                PDF나 촬영 사진을 올리면 가맹비·로열티·위약금·리뉴얼 20개 조항을 자동 추출해 설문과 대조합니다.
+              </p>
+            </div>
+          </div>
+          <Link
+            href={`/session/${sessionId}/upload`}
+            className="shrink-0 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors"
+          >
+            AI 서류 스캔하기
+            <ArrowRight size={15} />
+          </Link>
+        </div>
 
         {showTeaser && <QuickResultTeaser questions={initialQuestions} answers={initialAnswers} />}
 
@@ -298,8 +351,8 @@ export default function CategoryHubClient({
           </div>
         )}
 
-        {/* 카테고리 카드 그리드 (Link 프리패칭) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+        {/* 카테고리 카드 그리드 (Link 프리패칭 · 모바일 1열 스택) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {categoryStats.map((cat) => {
             const Icon = cat.icon
             const scoreBadge = cat.answeredCount > 0 ? getScoreBadge(cat.score) : null
@@ -361,16 +414,44 @@ export default function CategoryHubClient({
         </div>
 
         {/* 리포트 보기 버튼 */}
-        <div className="pt-2 pb-4">
+        <div className="pt-2 pb-4 space-y-2.5">
+          {reportError && (
+            <div className="bg-rose-500/12 border border-rose-500/35 rounded-xl px-4 py-3 text-xs sm:text-sm text-rose-200 flex items-start gap-2">
+              <AlertCircle size={16} className="text-rose-400 shrink-0 mt-0.5" />
+              <span>{reportError}</span>
+            </div>
+          )}
           {startedCount > 0 ? (
-            <button
-              onClick={handleReportClick}
-              className="w-full bg-[#F59E0B] text-[#0B0C10] font-bold py-4 rounded-xl text-base hover:bg-[#FBBF24] transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <BarChart3 size={18} />
-              {completedCount === CATEGORIES.length ? '최종 리포트 보기' : '중간 점검 리포트 보기'}
-              <ArrowRight size={17} />
-            </button>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onClick={handleReportClick}
+                disabled={isReportLoading}
+                className="flex-1 min-h-[52px] bg-[#F59E0B] text-[#0B0C10] font-bold py-3.5 px-5 rounded-xl text-base hover:bg-[#FBBF24] transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {isReportLoading ? (
+                  <>
+                    <Loader2 size={18} className="animate-spin" />
+                    리포트 생성 중...
+                  </>
+                ) : (
+                  <>
+                    <BarChart3 size={18} />
+                    {completedCount === CATEGORIES.length ? '최종 리포트 보기' : '중간 점검 리포트 보기'}
+                    <ArrowRight size={17} />
+                  </>
+                )}
+              </button>
+              {hasExistingReport && (
+                <Link
+                  href={`/session/${sessionId}/report`}
+                  className="min-h-[52px] px-5 py-3.5 rounded-xl bg-white/8 hover:bg-white/14 border border-white/15 text-sm font-bold text-white inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  저장된 리포트 열기
+                  <ArrowRight size={15} />
+                </Link>
+              )}
+            </div>
           ) : (
             <div className="space-y-2">
               <button

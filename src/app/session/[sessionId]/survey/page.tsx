@@ -41,7 +41,7 @@ export default async function SurveyPage({ params, searchParams }: Props) {
       .from('documents')
       .select('id, doc_type, original_filename, parse_status, document_extractions(*)')
       .eq('session_id', sessionId)
-      .eq('parse_status', 'parsed')
+      .eq('parse_status', 'done')
       .order('created_at', { ascending: false }),
   ])
 

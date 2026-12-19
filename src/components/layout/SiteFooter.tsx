@@ -1,7 +1,20 @@
 import Link from 'next/link'
-import { OPERATOR_INFO } from '@/lib/operator-info'
+import { getPublishedOperatorInfo } from '@/lib/operator-info'
 
 export default function SiteFooter() {
+  const operator = getPublishedOperatorInfo()
+  const primaryParts = [
+    operator.companyName ? `운영자: ${operator.companyName}` : null,
+    operator.representative ? `대표자: ${operator.representative}` : null,
+    operator.businessRegNo ? `사업자등록번호: ${operator.businessRegNo}` : null,
+  ].filter(Boolean)
+  const secondaryParts = [
+    operator.ecommerceRegNo ? `통신판매업신고: ${operator.ecommerceRegNo}` : null,
+    operator.address ? `주소: ${operator.address}` : null,
+    operator.contactEmail ? `이메일: ${operator.contactEmail}` : null,
+    operator.contactPhone ? `연락처: ${operator.contactPhone}` : null,
+  ].filter(Boolean)
+
   return (
     <footer className="border-t border-white/10 bg-[#0B0C10] py-10 px-4 sm:px-6">
       <div className="max-w-6xl mx-auto space-y-6">
@@ -12,7 +25,7 @@ export default function SiteFooter() {
               alt="가맹검증 로고"
               className="w-7 h-7 rounded-lg object-cover ring-1 ring-white/15"
             />
-            <span className="font-bold text-sm text-white">{OPERATOR_INFO.serviceName}</span>
+            <span className="font-bold text-sm text-white">{operator.serviceName}</span>
           </Link>
 
           <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-[#9CA3AF]">
@@ -37,18 +50,21 @@ export default function SiteFooter() {
           </nav>
         </div>
 
-        {/* 운영자 및 사업자 공개 정보 (플레이스홀더 포함) */}
+        {/* 운영자 및 사업자 공개 정보 (실제 값 미입력 항목은 비노출 처리) */}
         <div className="pt-5 border-t border-white/8 flex flex-col lg:flex-row lg:items-end justify-between gap-4 text-[11px] sm:text-xs text-[#717784] leading-relaxed">
           <div className="space-y-1 break-keep">
-            <p className="text-[#9CA3AF]">
-              운영자: <span className="text-[#CBD5E1]">{OPERATOR_INFO.companyName}</span> · 대표자:{' '}
-              {OPERATOR_INFO.representative} · 사업자등록번호:{' '}
-              <span className="text-[#CBD5E1]">{OPERATOR_INFO.businessRegNo}</span>
-            </p>
-            <p>
-              통신판매업신고: {OPERATOR_INFO.ecommerceRegNo} · 주소: {OPERATOR_INFO.address} · 이메일:{' '}
-              <span className="text-[#CBD5E1]">{OPERATOR_INFO.contactEmail}</span>
-            </p>
+            {primaryParts.length > 0 || secondaryParts.length > 0 ? (
+              <>
+                {primaryParts.length > 0 && (
+                  <p className="text-[#9CA3AF]">{primaryParts.join(' · ')}</p>
+                )}
+                {secondaryParts.length > 0 && <p>{secondaryParts.join(' · ')}</p>}
+              </>
+            ) : (
+              <p className="text-[#9CA3AF]">
+                {operator.serviceName} (fc-check.shop) · 공정거래위원회 정보공개서 기반 프랜차이즈 계약 실사 플랫폼
+              </p>
+            )}
           </div>
 
           <p className="lg:text-right break-keep shrink-0">

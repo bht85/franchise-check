@@ -14,8 +14,13 @@ import DashboardSessionList, { type DashboardSessionItem } from '@/components/da
 import { cn } from '@/lib/utils'
 import type { BrandSession, Brand, ReportData } from '@/types'
 import { isAdminUser } from '@/lib/security'
+import { PROMO_INFO } from '@/lib/operator-info'
 import WorkspaceSidebar from '@/components/dashboard/WorkspaceSidebar'
-import { buildPersonalizedMatchContext, type UserPreferencesShape } from '@/lib/user-matching'
+import {
+  buildPersonalizedMatchContext,
+  isFounderProfileComplete,
+  type UserPreferencesShape,
+} from '@/lib/user-matching'
 
 export default async function DashboardPage() {
   const supabase = await createSupabaseServerClient()
@@ -104,6 +109,7 @@ export default async function DashboardPage() {
   })
 
   const isAdmin = isAdminUser(user.email)
+  const profileComplete = isAdmin || isFounderProfileComplete(rawPrefs)
   const avatarUrl = (user.user_metadata?.avatar_url || user.user_metadata?.picture || null) as string | null
 
   return (
@@ -126,6 +132,21 @@ export default async function DashboardPage() {
             <p className="text-xs sm:text-sm text-[#9CA3AF] mt-1">
               검토 중인 브랜드의 진행 상태와 계약 준비도 점수를 한눈에 확인하세요.
             </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {profileComplete ? (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-emerald-300">
+                  기간 한정 무료 해금 중 · 최대 {PROMO_INFO.maxFreeBrands}개 브랜드 · AI 스캔 일{' '}
+                  {PROMO_INFO.dailyAiScanLimit}회 ({PROMO_INFO.promoEndDate})
+                </span>
+              ) : (
+                <Link
+                  href="/profile"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/35 text-[#FBBF24] hover:bg-[#F59E0B]/25 transition-colors"
+                >
+                  창업 조건 10초 입력 시 계약 검증·AI 스캔 무료 해금 →
+                </Link>
+              )}
+            </div>
           </div>
           {typedSessions.length > 0 && (
             <div className="flex items-center gap-3 text-xs font-semibold tabular-nums">
@@ -387,6 +408,7 @@ export default async function DashboardPage() {
               }
             >
               <WorkspaceSidebar
+                key={`${matchContext.grantRegion}:${matchContext.grantCategory}:${matchContext.industryLabel}`}
                 candidateBrands={candidateBrands}
                 nextSession={nextSessionInfo}
                 matchContext={matchContext}

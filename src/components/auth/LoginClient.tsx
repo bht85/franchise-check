@@ -13,9 +13,12 @@ export default function LoginClient() {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
   const [showEmailLogin, setShowEmailLogin] = useState(false)
+  const [showResetForm, setShowResetForm] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [kakaoError, setKakaoError] = useState<string | null>(null)
+  const [emailError, setEmailError] = useState<string | null>(null)
+  const [resetNotice, setResetNotice] = useState<string | null>(null)
 
   const getSafeRedirect = () => {
     const params = new URLSearchParams(window.location.search)
@@ -25,7 +28,8 @@ export default function LoginClient() {
 
   const handleKakaoLogin = async () => {
     setIsLoading(true)
-    setError(null)
+    setKakaoError(null)
+    setEmailError(null)
     trackFunnelEvent('login_click', { channel: 'kakao' })
     try {
       const safeNext = getSafeRedirect()
@@ -40,7 +44,7 @@ export default function LoginClient() {
       })
       if (error) throw error
     } catch (err) {
-      setError(err instanceof Error ? err.message : '카카오 로그인에 실패했습니다.')
+      setKakaoError(err instanceof Error ? err.message : '카카오 로그인에 실패했습니다.')
       setIsLoading(false)
     }
   }
@@ -48,11 +52,12 @@ export default function LoginClient() {
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!email.trim() || !password) {
-      setError('이메일과 비밀번호를 모두 입력해 주세요.')
+      setEmailError('이메일과 비밀번호를 모두 입력해 주세요.')
       return
     }
     setIsLoading(true)
-    setError(null)
+    setEmailError(null)
+    setResetNotice(null)
     trackFunnelEvent('login_click', { channel: 'email' })
     try {
       const { error: signInErr } = await supabase.auth.signInWithPassword({
@@ -65,7 +70,7 @@ export default function LoginClient() {
       router.push(safeNext || '/dashboard')
       router.refresh()
     } catch (err) {
-      setError(
+      setEmailError(
         err instanceof Error && err.message.includes('Invalid login credentials')
           ? '이메일 또는 비밀번호가 올바르지 않습니다.'
           : err instanceof Error
@@ -76,10 +81,34 @@ export default function LoginClient() {
     }
   }
 
+  const handlePasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!email.trim()) {
+      setEmailError('비밀번호 재설정 링크를 받을 이메일 주소를 입력해 주세요.')
+      return
+    }
+    setIsLoading(true)
+    setEmailError(null)
+    setResetNotice(null)
+    try {
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/login`,
+      })
+      if (resetErr) throw resetErr
+      setResetNotice('입력하신 이메일로 비밀번호 재설정 안내를 전송했습니다.')
+    } catch (err) {
+      setEmailError(
+        err instanceof Error ? err.message : '재설정 메일 전송에 실패했습니다. 잠시 후 다시 시도해 주세요.'
+      )
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-white flex flex-col md:flex-row">
       {/* 왼쪽 에디토리얼 다크 포토 패널 */}
-      <div className="hidden md:flex md:w-[48%] lg:w-1/2 relative overflow-hidden bg-[#12141B] flex-col justify-between p-12 lg:p-16 border-r border-white/10">
+      <div className="hidden md:flex md:w-[48%] lg:w-1/2 relative overflow-hidden bg-[#12141B] flex-col justify-center gap-10 p-12 lg:p-16 border-r border-white/10">
         <div className="absolute inset-0 pointer-events-none select-none">
           <Image
             src="/images/questions/q-entrepreneur-check.jpg"
@@ -99,10 +128,13 @@ export default function LoginClient() {
         </div>
 
         <div className="relative z-10">
-          <Link href="/" className="inline-flex items-center gap-2.5 mb-14">
-            <img
+          <Link href="/" className="inline-flex items-center gap-2.5 mb-8">
+            <Image
               src="/logo.jpg"
               alt="가맹검증 로고"
+              width={36}
+              height={36}
+              priority
               className="w-9 h-9 rounded-xl object-cover ring-1 ring-white/15"
             />
             <span className="font-bold text-lg tracking-tight text-white">가맹검증</span>
@@ -120,7 +152,7 @@ export default function LoginClient() {
 
         <div className="relative z-10 divide-y divide-white/10 border-t border-white/10 pt-4">
           {[
-            { title: '한시적 전 기능 무료 검증', desc: '창업 조건(지역·업종·자본·시기) 10초 입력 시 무제한 무료' },
+            { title: '기간 한정 계약 검증 · AI 스캔 무료', desc: '창업 조건 10초 입력 시 최대 30개 브랜드 · AI 스캔 일 5회 무료' },
             { title: 'PDF · 사진 AI 서류 대조', desc: '정보공개서와 가맹계약서 주의 조항 원문 스캔' },
             { title: '안전한 비공개 저장', desc: '검토 내역은 본인 계정에만 격리되며 본사에 제공되지 않음' },
           ].map((item) => (
@@ -147,9 +179,12 @@ export default function LoginClient() {
 
           <div className="bg-[#13151C] rounded-2xl border border-white/10 p-7 sm:p-9 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.8)]">
             <div className="flex md:hidden items-center gap-2.5 mb-7">
-              <img
+              <Image
                 src="/logo.jpg"
                 alt="가맹검증 로고"
+                width={32}
+                height={32}
+                priority
                 className="w-8 h-8 rounded-lg object-cover ring-1 ring-white/15"
               />
               <span className="font-bold text-base text-white">가맹검증</span>
@@ -162,9 +197,9 @@ export default function LoginClient() {
               별도의 회원가입이나 비밀번호 없이, 카카오톡 계정으로 로그인하고 진행 내역을 언제든 이어서 점검하세요.
             </p>
 
-            {error && (
+            {kakaoError && (
               <div className="bg-rose-500/12 border border-rose-500/30 rounded-xl p-3.5 text-sm text-rose-300 mb-6">
-                {error}
+                {kakaoError}
               </div>
             )}
 
@@ -193,9 +228,11 @@ export default function LoginClient() {
                 type="button"
                 onClick={() => {
                   setShowEmailLogin((prev) => !prev)
-                  setError(null)
+                  setShowResetForm(false)
+                  setEmailError(null)
+                  setResetNotice(null)
                 }}
-                className="w-full flex items-center justify-center gap-1.5 text-xs font-medium text-[#9CA3AF] hover:text-white py-1.5 cursor-pointer transition-colors"
+                className="w-full min-h-[44px] flex items-center justify-center gap-1.5 text-xs font-medium text-[#9CA3AF] hover:text-white py-1.5 cursor-pointer transition-colors"
               >
                 <Mail size={13} />
                 이메일 계정으로 로그인
@@ -206,33 +243,109 @@ export default function LoginClient() {
               </button>
 
               {showEmailLogin && (
-                <form onSubmit={handleEmailLogin} className="mt-3 space-y-2.5">
-                  <input
-                    type="email"
-                    autoComplete="email"
-                    placeholder="이메일 주소"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    disabled={isLoading}
-                    className="w-full bg-[#0B0C10] border border-white/15 focus:border-[#F59E0B] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-[#6B7280]"
-                  />
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    placeholder="비밀번호"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    disabled={isLoading}
-                    className="w-full bg-[#0B0C10] border border-white/15 focus:border-[#F59E0B] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-[#6B7280]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-sm font-bold text-white transition-colors cursor-pointer disabled:opacity-60"
-                  >
-                    {isLoading ? '로그인 중...' : '이메일로 로그인'}
-                  </button>
-                </form>
+                <div className="mt-3 space-y-2.5">
+                  {!showResetForm ? (
+                    <form onSubmit={handleEmailLogin} className="space-y-2.5">
+                      <input
+                        type="email"
+                        autoComplete="email"
+                        placeholder="이메일 주소"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value)
+                          setEmailError(null)
+                        }}
+                        disabled={isLoading}
+                        className="w-full min-h-[44px] bg-[#0B0C10] border border-white/15 focus:border-[#F59E0B] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-[#6B7280]"
+                      />
+                      <input
+                        type="password"
+                        autoComplete="current-password"
+                        placeholder="비밀번호"
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value)
+                          setEmailError(null)
+                        }}
+                        disabled={isLoading}
+                        className="w-full min-h-[44px] bg-[#0B0C10] border border-white/15 focus:border-[#F59E0B] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-[#6B7280]"
+                      />
+                      {emailError && (
+                        <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-lg px-3 py-2">
+                          {emailError}
+                        </p>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={isLoading}
+                        className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-sm font-bold text-white transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {isLoading ? '로그인 중...' : '이메일로 로그인'}
+                      </button>
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowResetForm(true)
+                            setEmailError(null)
+                            setResetNotice(null)
+                          }}
+                          className="text-xs text-[#9CA3AF] hover:text-[#F59E0B] underline cursor-pointer py-1"
+                        >
+                          비밀번호 찾기
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <form onSubmit={handlePasswordReset} className="space-y-2.5">
+                      <p className="text-xs text-[#9CA3AF] break-keep">
+                        가입한 이메일 주소를 입력하시면 비밀번호 재설정 링크를 보내드립니다.
+                      </p>
+                      <input
+                        type="email"
+                        autoComplete="email"
+                        placeholder="가입된 이메일 주소"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value)
+                          setEmailError(null)
+                        }}
+                        disabled={isLoading}
+                        className="w-full min-h-[44px] bg-[#0B0C10] border border-white/15 focus:border-[#F59E0B] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-[#6B7280]"
+                      />
+                      {emailError && (
+                        <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-lg px-3 py-2">
+                          {emailError}
+                        </p>
+                      )}
+                      {resetNotice && (
+                        <p className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-3 py-2">
+                          {resetNotice}
+                        </p>
+                      )}
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowResetForm(false)
+                            setEmailError(null)
+                            setResetNotice(null)
+                          }}
+                          className="px-3 min-h-[44px] rounded-xl bg-white/6 hover:bg-white/12 text-xs font-semibold text-[#9CA3AF] cursor-pointer"
+                        >
+                          돌아가기
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isLoading}
+                          className="flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-sm font-bold text-[#0B0C10] transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          {isLoading ? '전송 중...' : '재설정 메일 보내기'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
               )}
             </div>
 

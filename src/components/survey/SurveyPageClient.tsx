@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowLeft, FileSearch } from 'lucide-react'
 import { QuestionEngine } from '@/lib/question-engine'
 import { useSurveyStore, saveAnswer, flushPendingAnswerSaves } from '@/store/surveyStore'
 import QuestionCard, { type SurveyDocExtractionSummary } from '@/components/survey/QuestionCard'
@@ -263,6 +264,20 @@ export default function SurveyPageClient({
       </header>
 
       <div className="flex-1 min-h-0 flex flex-col">
+        {stepNumber === 6 && (
+          <div className="max-w-2xl w-full mx-auto px-4 pt-2.5 shrink-0">
+            <Link
+              href={`/session/${sessionId}/upload`}
+              className="w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#F59E0B]/10 hover:bg-[#F59E0B]/18 border border-[#F59E0B]/30 text-xs font-semibold text-[#FBBF24] transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <FileSearch size={14} className="shrink-0" />
+                계약서·정보공개서 원문이 있다면 AI 서류 스캔으로 조항 자동 추출하기
+              </span>
+              <span className="font-bold shrink-0">AI 스캔 →</span>
+            </Link>
+          </div>
+        )}
         <QuestionCard
           key={currentQuestion.id}
           question={currentQuestion}

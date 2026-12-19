@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase/server'
 import { getCachedActiveQuestions } from '@/lib/supabase/queries'
 import { RiskEngine } from '@/lib/risk-engine'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
@@ -225,8 +225,10 @@ export async function POST(req: NextRequest) {
       generated_at: nowIso,
     }
 
-    // session_id UNIQUE 제약 기반 원자적 upsert (동시 요청 시 duplicate key 500 방지)
-    const saveRes = await supabase
+    const admin = createSupabaseAdminClient()
+
+    // session_id UNIQUE 제약 기반 원자적 upsert (소유권 검증 완료 후 Admin 클라이언트로 RLS 경합 방지)
+    const saveRes = await admin
       .from('reports')
       .upsert(
         {
@@ -252,10 +254,11 @@ export async function POST(req: NextRequest) {
       qList.length > 0 ? Math.min(100, Math.round((answeredCount / qList.length) * 100)) : 0
     const newStatus = latestPct >= 100 ? 'completed' : 'in_progress'
     if (session.status !== newStatus || session.completion_pct !== latestPct) {
-      await supabase
+      await admin
         .from('brand_sessions')
         .update({ status: newStatus, completion_pct: latestPct })
         .eq('id', session_id)
+        .eq('user_id', user.id)
     }
 
     return NextResponse.json({ report: saveRes.data, share_token: saveRes.data.share_token })

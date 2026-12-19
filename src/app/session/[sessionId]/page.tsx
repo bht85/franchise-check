@@ -29,7 +29,7 @@ export default async function SessionHubPage({ params, searchParams }: Props) {
   if (!user) redirect('/login')
   const userId = user.id
 
-  const [sessionResult, allQuestions, answersResult] = await Promise.all([
+  const [sessionResult, allQuestions, answersResult, reportResult] = await Promise.all([
     supabase
       .from('brand_sessions')
       .select('*, brand:brands(*)')
@@ -38,6 +38,7 @@ export default async function SessionHubPage({ params, searchParams }: Props) {
       .single(),
     getCachedActiveQuestions(),
     supabase.from('question_answers').select('*').eq('session_id', sessionId),
+    supabase.from('reports').select('id').eq('session_id', sessionId).maybeSingle(),
   ])
 
   const session = sessionResult.data
@@ -90,6 +91,7 @@ export default async function SessionHubPage({ params, searchParams }: Props) {
       initialQuestions={typedQuestions}
       initialAnswers={typedAnswers}
       justCompletedStep={Number.isNaN(justCompletedStep) ? null : justCompletedStep}
+      hasExistingReport={Boolean(reportResult.data)}
       showTeaser={quick === 'done'}
       newsSlot={
         brandName ? (

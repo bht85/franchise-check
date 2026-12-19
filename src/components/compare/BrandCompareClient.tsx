@@ -14,6 +14,8 @@ import {
   ArrowRight,
   Trophy,
   AlertTriangle,
+  ShieldAlert,
+  CheckCircle2,
   TrendingUp,
   TrendingDown,
   RotateCcw,
@@ -22,7 +24,7 @@ import {
 import { formatKRW } from '@/types'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
 import type { SavedCompareEntry } from '@/lib/user-matching'
-import { useClientPersonalization } from '@/lib/use-client-personalization'
+import { useClientPersonalizationState } from '@/lib/use-client-personalization'
 import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
 import { useLoginHref } from '@/lib/use-login-href'
 import { trackFunnelEvent } from '@/lib/analytics'
@@ -155,7 +157,9 @@ export default function BrandCompareClient({
     }
   }
 
-  const clientPersonal = useClientPersonalization(initialLoggedIn !== undefined, (loaded) => {
+  const { data: clientPersonal, isAuthChecking } = useClientPersonalizationState(
+    initialLoggedIn !== undefined,
+    (loaded) => {
     if (initialSavedCompares.length > 0) return
     if (loaded.savedCompares.length > 0) {
       setSavedCompares(loaded.savedCompares)
@@ -512,6 +516,7 @@ export default function BrandCompareClient({
       <PersonalizationNotice
         mode="compare"
         isLoggedIn={isLoggedIn}
+        isAuthLoading={isAuthChecking}
         isPersonalizedActive={Boolean(personalNoticeLabel)}
         summaryLabel={personalNoticeLabel}
         loginRedirectPath="/compare"
@@ -723,7 +728,9 @@ export default function BrandCompareClient({
 
           {brands.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              {isLoggedIn ? (
+              {isAuthChecking ? (
+                <div className="w-28 h-8 rounded-lg bg-white/8 animate-pulse" aria-hidden="true" />
+              ) : isLoggedIn ? (
                 <button
                   type="button"
                   onClick={handleSaveCurrentCompare}
@@ -1138,6 +1145,10 @@ export default function BrandCompareClient({
               mobileView === 'table' ? 'block' : 'hidden md:block'
             } bg-[#13151C] border border-white/10 rounded-2xl overflow-hidden shadow-2xl`}
           >
+            <div className="md:hidden px-3.5 py-2 bg-white/[0.03] border-b border-white/8 text-[11px] text-[#9CA3AF] flex items-center justify-between">
+              <span>브랜드 비교 표</span>
+              <span className="text-[#F59E0B] font-semibold">← 좌우로 밀어 비교 →</span>
+            </div>
             <div className="overflow-x-auto">
               <table
                 className="w-full table-fixed text-left border-collapse"
@@ -1313,7 +1324,10 @@ export default function BrandCompareClient({
                   {/* 5. 최근 3개년 매출 추세 */}
                   <tr>
                     <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#9CA3AF] border-r border-white/10">
-                      3개년 매출 추세
+                      공시 매출 추세
+                      <span className="block text-[10px] font-normal text-[#717784] mt-0.5">
+                        등록된 직전 연도 비교
+                      </span>
                     </td>
                     {brands.map((b, i) => {
                       const growth = getSalesGrowthPct(b)
@@ -1534,6 +1548,9 @@ export default function BrandCompareClient({
                   <tr>
                     <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#9CA3AF] border-r border-white/10">
                       주력 출점 지역
+                      <span className="block text-[10px] font-normal text-[#717784] mt-0.5">
+                        가맹+직영 합계 기준
+                      </span>
                     </td>
                     {brands.map((b, i) => {
                       const top3 = (b.regionalStores ?? []).filter((r) => r.totalCount > 0).slice(0, 3)
@@ -1544,7 +1561,12 @@ export default function BrandCompareClient({
                               {top3.map((r, rIdx) => (
                                 <div key={r.area}>
                                   <span className="text-[#717784] mr-1">{rIdx + 1}.</span>
-                                  {r.area} <strong className="text-white">{r.totalCount}개</strong>
+                                  {r.area}{' '}
+                                  <strong className="text-white">{r.totalCount.toLocaleString()}개</strong>
+                                  <span className="text-[10px] text-[#717784] ml-1">
+                                    (가맹 {r.franchiseCount.toLocaleString()}
+                                    {r.directCount > 0 ? `·직영 ${r.directCount}` : ''})
+                                  </span>
                                 </div>
                               ))}
                             </div>
@@ -1560,6 +1582,9 @@ export default function BrandCompareClient({
                   <tr>
                     <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/10">
                       본사 재무 건전성
+                      <span className="block text-[10px] font-normal text-[#717784] mt-0.5">
+                        공시 구간값·부채&lt;200% 흑자=안정
+                      </span>
                     </td>
                     {brands.map((b, i) => {
                       const fin = b.hqFinancial
@@ -1568,7 +1593,7 @@ export default function BrandCompareClient({
                           {fin ? (
                             <>
                               <span
-                                className={`inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full border mb-1 ${
+                                className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full border mb-1 ${
                                   fin.healthGrade === 'danger'
                                     ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
                                     : fin.healthGrade === 'caution'
@@ -1576,6 +1601,13 @@ export default function BrandCompareClient({
                                     : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
                                 }`}
                               >
+                                {fin.healthGrade === 'danger' ? (
+                                  <ShieldAlert size={11} />
+                                ) : fin.healthGrade === 'caution' ? (
+                                  <AlertTriangle size={11} />
+                                ) : (
+                                  <CheckCircle2 size={11} />
+                                )}
                                 {fin.healthLabel}
                               </span>
                               <div className="space-y-0.5 text-[11px] text-[#9CA3AF]">

@@ -15,6 +15,8 @@ import {
   Hammer,
   Landmark,
   ShieldCheck,
+  ShieldAlert,
+  CheckCircle2,
   Scale,
 } from 'lucide-react'
 import { formatKRW } from '@/types'
@@ -196,8 +198,7 @@ export default function FtcDeepInsights({
                 ) : (
                   <TrendingUp size={15} className="text-[#F59E0B] shrink-0" />
                 )}
-                최근 {sortedHistory.length}개년 공식 추세 ({sortedHistory[0].year}~
-                {sortedHistory[sortedHistory.length - 1].year})
+                공시 {validSalesHistory.length > 0 ? `${validSalesHistory.length}개년` : `${sortedHistory.length}개년`} 매출 추세 ({validSalesHistory.length >= 2 ? `${validSalesHistory[0].year}→${validSalesHistory[validSalesHistory.length - 1].year}` : `${sortedHistory[0].year}~${sortedHistory[sortedHistory.length - 1].year}`})
               </p>
               <p className="text-xs text-[#9CA3AF] print:text-slate-500 mt-1 break-keep leading-relaxed">
                 영업사원이 &ldquo;요즘 계속 성장 중&rdquo;이라 말할 때, 실제 연도별 매출과 개·폐점 변화를 확인하세요.
@@ -384,9 +385,9 @@ export default function FtcDeepInsights({
                             style={{ width: r.totalCount > 0 ? `${pct}%` : '0%' }}
                           />
                         </div>
-                        <span className="w-28 text-right text-xs text-[#CBD5E1] print:text-slate-600 shrink-0">
-                          가맹 {r.franchiseCount}
-                          {r.directCount > 0 ? ` · 직영 ${r.directCount}` : ''}
+                        <span className="w-36 text-right text-xs text-[#CBD5E1] print:text-slate-600 shrink-0">
+                          총 {r.totalCount.toLocaleString()}개 (가맹 {r.franchiseCount.toLocaleString()}
+                          {r.directCount > 0 ? ` · 직영 ${r.directCount.toLocaleString()}` : ''})
                         </span>
                       </div>
                     )
@@ -505,7 +506,7 @@ export default function FtcDeepInsights({
             </p>
             <div className="flex items-center gap-2">
               <span
-                className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full border ${
+                className={`inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full border ${
                   hqFinancial.healthGrade === 'danger'
                     ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 print:bg-rose-50 print:text-rose-700'
                     : hqFinancial.healthGrade === 'caution'
@@ -513,6 +514,13 @@ export default function FtcDeepInsights({
                     : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35 print:bg-emerald-50 print:text-emerald-700'
                 }`}
               >
+                {hqFinancial.healthGrade === 'danger' ? (
+                  <ShieldAlert size={12} />
+                ) : hqFinancial.healthGrade === 'caution' ? (
+                  <AlertTriangle size={12} />
+                ) : (
+                  <CheckCircle2 size={12} />
+                )}
                 {hqFinancial.healthLabel}
               </span>
               <span className="md:hidden print:hidden text-[#9CA3AF]">
@@ -579,6 +587,9 @@ export default function FtcDeepInsights({
               </span>
             </div>
           </div>
+          <p className="text-[11px] text-[#717784] print:text-slate-500 leading-relaxed break-keep">
+            ※ 공정위 정보공개서 재무 항목은 <strong>공시 구간값(범위) 평균 추정치</strong>로 제공됩니다. 판정 기준: 영업흑자이며 부채비율 200% 미만 ‘재무 안정’ / 부채비율 200~299% 또는 영업적자 ‘주의’ / 자본잠식·부채 300% 이상·연속 적자 ‘위험’.
+          </p>
         </div>
       )}
 

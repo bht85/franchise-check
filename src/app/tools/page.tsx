@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import FreeToolsClient from '@/components/tools/FreeToolsClient'
@@ -57,7 +58,13 @@ export default function FreeToolsPage() {
           </p>
         </div>
 
-        <FreeToolsClient />
+        <Suspense
+          fallback={
+            <div className="h-72 bg-[#13151C] border border-white/10 rounded-2xl animate-pulse" />
+          }
+        >
+          <FreeToolsClient />
+        </Suspense>
 
         <div className="mt-10">
           <ConsultationLeadCard

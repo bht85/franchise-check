@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import {
   Calculator,
   Hammer,
@@ -19,7 +20,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
 import type { ToolCalculatorPrefs } from '@/lib/user-matching'
-import { useClientPersonalization } from '@/lib/use-client-personalization'
+import { useClientPersonalizationState } from '@/lib/use-client-personalization'
 import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
 import { useLoginHref } from '@/lib/use-login-href'
 import { trackFunnelEvent } from '@/lib/analytics'
@@ -195,8 +196,11 @@ export default function FreeToolsClient({
   const [activeTab, setActiveTab] = useState<ToolTab>('bep')
   const [copied, setCopied] = useState(false)
   const [isRestoredNotice, setIsRestoredNotice] = useState(Boolean(savedCalculator))
+  const searchParams = useSearchParams()
+  const urlBrandParam = searchParams.get('brand')?.trim() ?? ''
   const [isSaving, setIsSaving] = useState(false)
   const [saveStatus, setSaveStatus] = useState<'saved' | 'error' | null>(null)
+  const [isBrandHydrating, setIsBrandHydrating] = useState(() => Boolean(urlBrandParam))
   const loginHref = useLoginHref('/tools')
 
   // 공정위 공식 브랜드 수치 불러오기 상태
@@ -334,7 +338,9 @@ export default function FreeToolsClient({
     savedCalculator?.monthlyFixedForDelivery ?? 400
   ) // 만원
 
-  const clientPersonal = useClientPersonalization(initialLoggedIn !== undefined, (loaded) => {
+  const { data: clientPersonal, isAuthChecking } = useClientPersonalizationState(
+    initialLoggedIn !== undefined,
+    (loaded) => {
     if (hydratedClientCalcRef.current) return
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('brand')) {
       return
@@ -472,15 +478,13 @@ export default function FreeToolsClient({
       .catch(() => null)
   }
 
-  // URL ?brand=... 진입 시 해당 브랜드 공정위 수치(인테리어 단가 포함) 자동 반영
+  // URL ?brand=... 진입 시 해당 브랜드 공정위 수치(인테리어 단가 포함) 자동 반영 (로딩 중 잘못된 초기 수치 숨김)
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const brandParam = params.get('brand')?.trim()
-    if (!brandParam) return
+    if (!urlBrandParam) return
     let cancelled = false
     ;(async () => {
       try {
-        const res = await fetch(`/api/ftc/brands/detail?brand=${encodeURIComponent(brandParam)}`)
+        const res = await fetch(`/api/ftc/brands/detail?brand=${encodeURIComponent(urlBrandParam)}`)
         if (!res.ok || cancelled) return
         const data = (await res.json()) as { brand?: FtcBrandSummary | null }
         const top = data.brand
@@ -512,12 +516,14 @@ export default function FreeToolsClient({
         }
       } catch {
         // 무시
+      } finally {
+        if (!cancelled) setIsBrandHydrating(false)
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [urlBrandParam])
 
   const handleSaveCalculator = async () => {
     if (!isLoggedIn || isSaving) return
@@ -593,7 +599,9 @@ export default function FreeToolsClient({
   }
 
   const renderSaveButton = () =>
-    isLoggedIn ? (
+    isAuthChecking ? (
+      <div className="w-full h-10 rounded-xl bg-white/8 animate-pulse" aria-hidden="true" />
+    ) : isLoggedIn ? (
       <button
         type="button"
         onClick={handleSaveCalculator}
@@ -632,6 +640,7 @@ export default function FreeToolsClient({
       <PersonalizationNotice
         mode="tools"
         isLoggedIn={isLoggedIn}
+        isAuthLoading={isAuthChecking}
         isPersonalizedActive={isRestoredNotice}
         summaryLabel={`월세 ${rent.toLocaleString()}만 · 인건비 ${labor.toLocaleString()}만 · 보증금/권리금 ${propertyCost.toLocaleString()}만`}
         loginRedirectPath="/tools"
@@ -796,10 +805,22 @@ export default function FreeToolsClient({
         })}
       </div>
 
+      {isBrandHydrating && (
+        <div className="bg-[#13151C] border border-[#F59E0B]/35 rounded-2xl p-8 sm:p-12 flex flex-col items-center justify-center text-center gap-3">
+          <Loader2 size={24} className="animate-spin text-[#F59E0B]" />
+          <p className="text-sm sm:text-base font-bold text-white">
+            공정위 브랜드 수치를 불러와 계산 중입니다...
+          </p>
+          <p className="text-xs text-[#9CA3AF]">
+            공식 월평균 매출과 초기 창업비용을 반영한 뒤 결과를 표시합니다.
+          </p>
+        </div>
+      )}
+
       {/* ──────────────────────────────────────────────────────
           TAB 1: 프랜차이즈 실수익 · 원금회수(BEP) 계산기
       ────────────────────────────────────────────────────── */}
-      {activeTab === 'bep' && (
+      {!isBrandHydrating && activeTab === 'bep' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
@@ -1019,7 +1040,7 @@ export default function FreeToolsClient({
       {/* ──────────────────────────────────────────────────────
           TAB 2: 인테리어 · 숨은 별도공사 총창업비 계산기
       ────────────────────────────────────────────────────── */}
-      {activeTab === 'startup' && (
+      {!isBrandHydrating && activeTab === 'startup' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1176,7 +1197,7 @@ export default function FreeToolsClient({
       {/* ──────────────────────────────────────────────────────
           TAB 3: 배달앱 수수료 · 건당 실마진 계산기
       ────────────────────────────────────────────────────── */}
-      {activeTab === 'delivery' && (
+      {!isBrandHydrating && activeTab === 'delivery' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-3.5">
             <NumberSliderField

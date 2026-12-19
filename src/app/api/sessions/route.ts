@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error:
-          '한시적 무료 무제한 검증을 시작하려면 먼저 10초 창업 기본 조건(지역·업종·자본·시기)을 입력해 주세요.',
+          '기간 한정 무료 검증(최대 30개 브랜드)을 시작하려면 먼저 10초 창업 기본 조건(지역·업종·자본·시기)을 입력해 주세요.',
         needsProfile: true,
       },
       { status: 403 }

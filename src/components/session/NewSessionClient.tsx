@@ -285,10 +285,10 @@ export default function NewSessionClient({
             <div className="bg-[#13151C] border border-[#F59E0B]/40 rounded-2xl p-5 sm:p-7 space-y-4">
               <div>
                 <span className="inline-block text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#F59E0B]/15 text-[#FBBF24] border border-[#F59E0B]/30 mb-2">
-                  기간 한정 전 기능 무료 · 10초 조건 입력
+                  기간 한정 무료 · 10초 조건 입력
                 </span>
                 <h2 className="text-lg sm:text-xl font-extrabold text-white break-keep">
-                  창업 기본 조건을 입력하면 브랜드 검증과 AI 스캔이 무제한 무료로 열립니다
+                  창업 기본 조건을 입력하면 브랜드 검증과 AI 스캔이 기간 한정 무료로 열립니다
                 </h2>
                 <p className="text-xs sm:text-sm text-[#9CA3AF] mt-1 leading-relaxed break-keep">
                   입력하신 지역·업종·자본금은 내 리포트의 재무 위험 계산과 맞춤 지원금·상권 매칭에만 사용되며 가맹본부에는 절대 제공되지 않습니다.
@@ -298,6 +298,9 @@ export default function NewSessionClient({
                 initialValues={initialPrefs}
                 submitLabel="입력 완료하고 무료 브랜드 검증 시작"
                 onSaved={() => {
+                  if (typeof window !== 'undefined') {
+                    window.sessionStorage.setItem('fc_just_unlocked_toast', '1')
+                  }
                   setProfileUnlocked(true)
                   router.refresh()
                 }}

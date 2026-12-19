@@ -12,6 +12,7 @@ import {
   ArrowRight,
   AlertCircle,
   ShieldCheck,
+  Check,
 } from 'lucide-react'
 import { STORE_PYEONG_OPTIONS } from '@/lib/user-matching'
 import { trackFunnelEvent } from '@/lib/analytics'
@@ -121,7 +122,13 @@ export default function FounderConditionForm({
   )
   const [marketingOptIn, setMarketingOptIn] = useState(Boolean(initialValues?.marketing_opt_in))
   const [saving, setSaving] = useState(false)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<{
+    regions?: string
+    industries?: string
+    capital?: string
+    timeline?: string
+  }>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   const toggleMulti = (current: string[], value: string, max: number): string[] => {
     if (current.includes(value)) {
@@ -134,25 +141,34 @@ export default function FounderConditionForm({
   }
 
   const handleSave = async () => {
+    const nextErrors: {
+      regions?: string
+      industries?: string
+      capital?: string
+      timeline?: string
+    } = {}
     if (selectedRegions.length === 0) {
-      setErrorMsg('창업 희망 지역을 최소 1개 선택해 주세요.')
-      return
+      nextErrors.regions = '창업 희망 지역을 최소 1개 선택해 주세요.'
     }
     if (selectedIndustries.length === 0) {
-      setErrorMsg('관심 업종을 최소 1개 선택해 주세요.')
-      return
+      nextErrors.industries = '관심 업종을 최소 1개 선택해 주세요.'
     }
     if (ownCapital <= 0) {
-      setErrorMsg('가용 자기자본 구간을 선택해 주세요.')
-      return
+      nextErrors.capital = '가용 자기자본 구간을 선택해 주세요.'
     }
     if (!timeline) {
-      setErrorMsg('예상 오픈 시기를 선택해 주세요.')
+      nextErrors.timeline = '예상 오픈 시기를 선택해 주세요.'
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors)
+      setSubmitError('필수 입력 항목(*)을 모두 선택해 주세요.')
       return
     }
 
+    setFieldErrors({})
+    setSubmitError(null)
     setSaving(true)
-    setErrorMsg(null)
     const regionsJoined = selectedRegions.join(', ')
     const combinedRegion = sigunguText.trim()
       ? `${regionsJoined} ${sigunguText.trim()}`
@@ -179,7 +195,7 @@ export default function FounderConditionForm({
       })
       if (!res.ok) {
         const errData = (await res.json().catch(() => ({}))) as { error?: string }
-        setErrorMsg(
+        setSubmitError(
           res.status === 401
             ? '로그인 세션이 만료되었습니다. 다시 로그인해 주세요.'
             : errData.error || `저장에 실패했습니다. (HTTP ${res.status})`
@@ -192,7 +208,7 @@ export default function FounderConditionForm({
       })
       onSaved()
     } catch {
-      setErrorMsg('네트워크 연결을 확인한 뒤 다시 시도해 주세요.')
+      setSubmitError('네트워크 연결을 확인한 뒤 다시 시도해 주세요.')
     } finally {
       setSaving(false)
     }
@@ -217,20 +233,27 @@ export default function FounderConditionForm({
             </label>
             <span className="text-[11px] text-[#9CA3AF]">최대 3개 ({selectedRegions.length}/3)</span>
           </div>
-          <div className="flex flex-wrap gap-1.5 mb-2">
+          <div className="flex flex-wrap gap-2 mb-2">
             {REGION_OPTIONS.map((r) => {
               const active = selectedRegions.includes(r)
               return (
                 <button
                   key={r}
                   type="button"
-                  onClick={() => setSelectedRegions((prev) => toggleMulti(prev, r, 3))}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                  onClick={() => {
+                    const next = toggleMulti(selectedRegions, r, 3)
+                    setSelectedRegions(next)
+                    if (next.length > 0) {
+                      setFieldErrors((prev) => ({ ...prev, regions: undefined }))
+                    }
+                  }}
+                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1 ${
                     active
                       ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B] font-bold'
-                      : 'bg-[#0B0C10] text-[#CBD5E1] border-white/10 hover:border-[#F59E0B]/40'
+                      : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40'
                   }`}
                 >
+                  {active && <Check size={12} strokeWidth={3} />}
                   {r}
                 </button>
               )
@@ -241,8 +264,14 @@ export default function FounderConditionForm({
             value={sigunguText}
             onChange={(e) => setSigunguText(e.target.value)}
             placeholder="세부 시·군·구 입력 (선택 · 예: 마포구, 수원시, 해운대구)"
-            className="w-full bg-[#0B0C10] border border-white/12 focus:border-[#F59E0B] rounded-xl px-3.5 py-2 text-xs text-white outline-none placeholder:text-[#6B7280]"
+            className="w-full min-h-[44px] bg-[#0B0C10] border border-white/12 focus:border-[#F59E0B] rounded-xl px-3.5 py-2.5 text-xs text-white outline-none placeholder:text-[#6B7280]"
           />
+          {fieldErrors.regions && (
+            <p className="mt-1.5 text-xs text-rose-300 flex items-center gap-1">
+              <AlertCircle size={12} className="shrink-0" />
+              {fieldErrors.regions}
+            </p>
+          )}
         </div>
 
         {/* 2. 관심 업종 */}
@@ -254,25 +283,38 @@ export default function FounderConditionForm({
             </label>
             <span className="text-[11px] text-[#9CA3AF]">최대 3개 ({selectedIndustries.length}/3)</span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {INDUSTRY_OPTIONS.map((opt) => {
               const active = selectedIndustries.includes(opt.value)
               return (
                 <button
                   key={opt.value}
                   type="button"
-                  onClick={() => setSelectedIndustries((prev) => toggleMulti(prev, opt.value, 3))}
-                  className={`py-2 px-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                  onClick={() => {
+                    const next = toggleMulti(selectedIndustries, opt.value, 3)
+                    setSelectedIndustries(next)
+                    if (next.length > 0) {
+                      setFieldErrors((prev) => ({ ...prev, industries: undefined }))
+                    }
+                  }}
+                  className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                     active
-                      ? 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/60 font-bold'
-                      : 'bg-[#0B0C10] text-[#CBD5E1] border-white/10 hover:border-white/25'
+                      ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B] font-bold'
+                      : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40'
                   }`}
                 >
+                  {active && <Check size={12} strokeWidth={3} />}
                   {opt.label}
                 </button>
               )
             })}
           </div>
+          {fieldErrors.industries && (
+            <p className="mt-1.5 text-xs text-rose-300 flex items-center gap-1">
+              <AlertCircle size={12} className="shrink-0" />
+              {fieldErrors.industries}
+            </p>
+          )}
         </div>
 
         {/* 3. 보유 자기자본 구간 */}
@@ -281,97 +323,129 @@ export default function FounderConditionForm({
             <Coins size={13} className="text-[#F59E0B]" />
             3. 가용 자기자본 (대출 제외) <span className="text-[#F59E0B]">*</span>
           </label>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-            {CAPITAL_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setOwnCapital(opt.value)}
-                className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                  ownCapital === opt.value
-                    ? 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/60 font-bold'
-                    : 'bg-[#0B0C10] text-[#9CA3AF] border-white/10 hover:text-white'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {CAPITAL_OPTIONS.map((opt) => {
+              const active = ownCapital === opt.value
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    setOwnCapital(opt.value)
+                    setFieldErrors((prev) => ({ ...prev, capital: undefined }))
+                  }}
+                  className={`min-h-[44px] py-2 px-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center justify-center gap-1 ${
+                    active
+                      ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B] font-bold'
+                      : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40'
+                  }`}
+                >
+                  {active && <Check size={12} strokeWidth={3} />}
+                  {opt.label}
+                </button>
+              )
+            })}
           </div>
+          {fieldErrors.capital && (
+            <p className="mt-1.5 text-xs text-rose-300 flex items-center gap-1">
+              <AlertCircle size={12} className="shrink-0" />
+              {fieldErrors.capital}
+            </p>
+          )}
         </div>
 
-        {/* 4. 예상 오픈 시기 & 매장 규모(평수) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* 4. 예상 오픈 시기 & 5. 매장 규모(평수) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-1.5">
+            <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-2">
               <Clock size={13} className="text-[#F59E0B]" />
               4. 예상 오픈 시기 <span className="text-[#F59E0B]">*</span>
             </label>
-            <div className="grid grid-cols-2 gap-1">
-              {TIMELINE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setTimeline(opt.value)}
-                  className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                    timeline === opt.value
-                      ? 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/60'
-                      : 'bg-[#0B0C10] text-[#9CA3AF] border-white/10 hover:text-white'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+            <div className="grid grid-cols-2 gap-2">
+              {TIMELINE_OPTIONS.map((opt) => {
+                const active = timeline === opt.value
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      setTimeline(opt.value)
+                      setFieldErrors((prev) => ({ ...prev, timeline: undefined }))
+                    }}
+                    className={`min-h-[44px] py-2 px-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center justify-center gap-1 ${
+                      active
+                        ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B] font-bold'
+                        : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40'
+                    }`}
+                  >
+                    {active && <Check size={12} strokeWidth={3} />}
+                    {opt.label}
+                  </button>
+                )
+              })}
             </div>
+            {fieldErrors.timeline && (
+              <p className="mt-1.5 text-xs text-rose-300 flex items-center gap-1">
+                <AlertCircle size={12} className="shrink-0" />
+                {fieldErrors.timeline}
+              </p>
+            )}
           </div>
 
           <div>
-            <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-1.5">
+            <label className="text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 mb-2">
               <Ruler size={13} className="text-[#F59E0B]" />
-              5. 예상 매장 규모 (평수)
+              5. 예상 매장 규모 <span className="text-[#9CA3AF] font-normal">(선택)</span>
             </label>
-            <div className="grid grid-cols-2 gap-1">
-              {STORE_PYEONG_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setStorePyeongBand(opt.value)}
-                  className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
-                    storePyeongBand === opt.value
-                      ? 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/60'
-                      : 'bg-[#0B0C10] text-[#9CA3AF] border-white/10 hover:text-white'
-                  }`}
-                >
-                  {opt.label.split(' ')[0]}
-                </button>
-              ))}
+            <div className="grid grid-cols-2 gap-2">
+              {STORE_PYEONG_OPTIONS.map((opt) => {
+                const active = storePyeongBand === opt.value
+                const shortLabel = opt.label.split(' (')[0]
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() =>
+                      setStorePyeongBand((prev) => (prev === opt.value ? '' : opt.value))
+                    }
+                    className={`min-h-[44px] py-2 px-2 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer inline-flex items-center justify-center gap-1 ${
+                      active
+                        ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B] font-bold'
+                        : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40'
+                    }`}
+                  >
+                    {active && <Check size={11} strokeWidth={3} />}
+                    {shortLabel}
+                  </button>
+                )
+              })}
             </div>
           </div>
         </div>
 
-        {/* 선택형 혜택·정책자금 안내 수신 동의 (기본 미체크 준수) */}
-        <div className="pt-2 border-t border-white/10">
-          <label className="flex items-start gap-2 cursor-pointer select-none">
+        {/* 선택형 혜택·정책자금 안내 수신 동의 (해금 조건과 무관 · 기본 미체크) */}
+        <div className="pt-3 mt-1 border-t border-white/12 bg-white/[0.02] rounded-xl p-3">
+          <label className="flex items-start gap-2.5 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={marketingOptIn}
               onChange={(e) => setMarketingOptIn(e.target.checked)}
-              className="mt-0.5 accent-[#F59E0B]"
+              className="mt-0.5 w-4 h-4 accent-[#F59E0B] shrink-0"
             />
-            <span className="text-[11px] text-[#CBD5E1] leading-relaxed break-keep">
-              <strong className="text-[#F59E0B]">[선택]</strong> 내 조건에 맞는 정부 지원금 공고·창업 비용 절감 혜택 안내 수신에 동의합니다. (미동의 시에도 무료 이용 동일 ·{' '}
+            <span className="text-xs text-[#CBD5E1] leading-relaxed break-keep">
+              <strong className="text-[#9CA3AF]">(선택 · 해금과 무관)</strong> 내 조건에 맞는 정부 지원금 공고·창업 비용 절감 혜택 안내 수신에 동의합니다. 미동의해도 모든 무료 검증 기능은 동일하게 열립니다.{' '}
               <Link href="/privacy" className="underline text-[#9CA3AF] hover:text-white">
                 개인정보처리방침
               </Link>
-              )
             </span>
           </label>
         </div>
       </div>
 
-      {errorMsg && (
+      {submitError && (
         <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/12 px-3.5 py-2.5 text-xs text-rose-200 flex items-center gap-2">
           <AlertCircle size={14} className="text-rose-400 shrink-0" />
-          <span>{errorMsg}</span>
+          <span>{submitError}</span>
         </div>
       )}
 
@@ -380,7 +454,7 @@ export default function FounderConditionForm({
           <button
             type="button"
             onClick={onDismiss}
-            className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white/6 hover:bg-white/12 text-xs font-semibold text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl bg-white/6 hover:bg-white/12 text-xs font-semibold text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
           >
             {dismissLabel}
           </button>
@@ -389,7 +463,7 @@ export default function FounderConditionForm({
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="w-full sm:flex-1 py-2.5 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+          className="w-full sm:flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
         >
           {saving ? <Loader2 size={15} className="animate-spin" /> : null}
           {submitLabel}

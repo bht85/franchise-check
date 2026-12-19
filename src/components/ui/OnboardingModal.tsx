@@ -68,8 +68,16 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
   }
 
   const handleSaved = () => {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem('fc_just_unlocked_toast', '1')
+    }
     markDoneThisTab()
-    router.refresh()
+    if (pathname === '/dashboard') {
+      // 서버 컴포넌트(지원금 맞춤 공고 포함)를 즉시 새 조건으로 갱신
+      window.location.reload()
+    } else {
+      router.refresh()
+    }
   }
 
   if (!open) return null
@@ -89,10 +97,10 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
               기간 한정 무료 오픈 · 10초 창업 조건 설정
             </span>
             <h2 id="onboarding-title" className="text-lg sm:text-xl font-extrabold text-white break-keep">
-              창업 조건 입력 시 브랜드 검증 · AI 스캔 무제한 무료
+              창업 조건 입력 시 기간 한정 계약 검증·AI 스캔 무료
             </h2>
             <p className="text-xs text-[#9CA3AF] mt-1 break-keep">
-              희망 지역·업종·자본금을 선택하시면 맞춤 상권·지원금 연결은 물론 모든 계약 검증 기능을 제한 없이 무료로 열어드립니다.
+              희망 지역·업종·자본금·시기를 선택하시면 맞춤 상권·지원금 연결은 물론 59항목(기본 50 + 조건부 9) 계약 검증과 AI 스캔(최대 30개 브랜드 · 일 5회)이 무료로 열립니다.
             </p>
           </div>
           <button
@@ -107,7 +115,7 @@ export default function OnboardingModal({ isLoggedIn }: { isLoggedIn: boolean })
 
         <FounderConditionForm
           initialValues={initialValues}
-          submitLabel="저장하고 무료 검증 무제한 열기"
+          submitLabel="저장하고 기간 한정 무료 검증 열기"
           onSaved={handleSaved}
           onDismiss={handleDismiss}
           dismissLabel="둘러보기 (이번 세션만 닫기)"

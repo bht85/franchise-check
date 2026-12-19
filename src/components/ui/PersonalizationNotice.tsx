@@ -8,6 +8,7 @@ import { useLoginHref } from '@/lib/use-login-href'
 interface PersonalizationNoticeProps {
   mode: 'area' | 'grants' | 'tools' | 'compare'
   isLoggedIn: boolean
+  isAuthLoading?: boolean
   isPersonalizedActive: boolean
   summaryLabel: string
   loginRedirectPath: string
@@ -59,6 +60,7 @@ const RESET_LABELS: Record<PersonalizationNoticeProps['mode'], string> = {
 export default function PersonalizationNotice({
   mode,
   isLoggedIn,
+  isAuthLoading = false,
   isPersonalizedActive,
   summaryLabel,
   loginRedirectPath,
@@ -67,6 +69,15 @@ export default function PersonalizationNotice({
 }: PersonalizationNoticeProps) {
   const [dismissed, setDismissed] = useState(false)
   const loginHref = useLoginHref(loginRedirectPath)
+
+  if (isAuthLoading && !isPersonalizedActive) {
+    return (
+      <div
+        className="mb-5 rounded-2xl border border-white/10 bg-white/[0.03] h-[54px] animate-pulse"
+        aria-hidden="true"
+      />
+    )
+  }
 
   if (isPersonalizedActive) {
     return (
