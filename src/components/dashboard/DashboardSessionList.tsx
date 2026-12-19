@@ -115,7 +115,7 @@ export default function DashboardSessionList({ items }: { items: DashboardSessio
               >
                 <div>
                   <span className={cn('text-[11px] sm:text-xs font-semibold block mb-0.5 sm:mb-1', tone.label)}>
-                    {session.isCompleted ? '최종 검증 점수' : '중간 점검 점수'}
+                    {session.isCompleted ? '최종 준비도 점수' : '현재 준비도 점수'}
                   </span>
                   <span className="text-xl sm:text-2xl font-extrabold text-white leading-none tabular-nums">
                     {session.score}

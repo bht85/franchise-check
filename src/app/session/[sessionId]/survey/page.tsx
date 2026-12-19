@@ -7,16 +7,16 @@ import { findFtcBrandRecord } from '@/lib/ftc-api'
 import { syncFtcOfficialAnswersForSession } from '@/lib/ftc-auto-answers'
 import SurveyPageClient from '@/components/survey/SurveyPageClient'
 import type { SurveyDocExtractionSummary } from '@/components/survey/QuestionCard'
-import type { DocumentExtraction, DocumentType, QuestionAnswer } from '@/types'
+import type { Brand, DocumentExtraction, DocumentType, QuestionAnswer } from '@/types'
 
 interface Props {
   params: Promise<{ sessionId: string }>
-  searchParams: Promise<{ step?: string }>
+  searchParams: Promise<{ step?: string; q?: string }>
 }
 
 export default async function SurveyPage({ params, searchParams }: Props) {
   const supabase = await createSupabaseServerClient()
-  const [{ data: { user } }, { sessionId }, { step }] = await Promise.all([
+  const [{ data: { user } }, { sessionId }, { step, q: focusQuestionKey }] = await Promise.all([
     supabase.auth.getUser(),
     params,
     searchParams,
@@ -49,9 +49,9 @@ export default async function SurveyPage({ params, searchParams }: Props) {
     redirect('/dashboard')
   }
 
-  const brand = sessionResult.data.brand as { brand_name?: string; hq_name?: string } | null
-  const ftcSummary = brand?.brand_name
-    ? await findFtcBrandRecord(brand.brand_name, brand.hq_name).catch(() => null)
+  const brandRow = sessionResult.data.brand as Brand | null
+  const ftcSummary = brandRow?.brand_name
+    ? await findFtcBrandRecord(brandRow.brand_name, brandRow.hq_name).catch(() => null)
     : null
 
   const questions =
@@ -108,6 +108,7 @@ export default async function SurveyPage({ params, searchParams }: Props) {
     consultation_record: 1,
     other: 0,
   }
+  const flatExtractions: DocumentExtraction[] = []
   const docExtractionsByField: Record<string, SurveyDocExtractionSummary> = {}
   for (const doc of docsResult.data ?? []) {
     const docType = (doc.doc_type ?? 'other') as DocumentType
@@ -115,6 +116,7 @@ export default async function SurveyPage({ params, searchParams }: Props) {
     const exts = (doc.document_extractions ?? []) as DocumentExtraction[]
     for (const ext of exts) {
       if (ext.confidence === 'not_found' || !ext.extracted_value?.trim()) continue
+      flatExtractions.push(ext)
       const candidate: SurveyDocExtractionSummary = {
         fieldKey: ext.field_key,
         value: ext.extracted_value.trim(),
@@ -141,10 +143,16 @@ export default async function SurveyPage({ params, searchParams }: Props) {
     <SurveyPageClient
       sessionId={sessionId}
       initialQuestions={questions}
+      allQuestions={allQuestions}
       initialAnswers={finalAnswers}
-      stepNumber={stepNumber}
+      allSessionAnswers={syncedAnswers}
+      extractions={flatExtractions}
+      ftcSummary={ftcSummary}
+      stepNumber={stepNumber != null && !Number.isNaN(stepNumber) ? stepNumber : null}
+      focusQuestionKey={focusQuestionKey?.trim() || null}
       isPremium={Boolean(sessionResult.data.is_premium)}
-      brandName={brand?.brand_name ?? ''}
+      brand={brandRow ?? undefined}
+      brandName={brandRow?.brand_name ?? ''}
       docExtractionsByField={docExtractionsByField}
     />
   )

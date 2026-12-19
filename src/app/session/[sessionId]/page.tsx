@@ -9,27 +9,33 @@ import CategoryHubClient from '@/components/survey/CategoryHubClient'
 import BrandNewsSection from '@/components/survey/BrandNewsSection'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
 import { syncFtcOfficialAnswersForSession } from '@/lib/ftc-auto-answers'
-import type { QuestionAnswer } from '@/types'
+import type { Brand, DocumentExtraction, QuestionAnswer } from '@/types'
 
 interface Props {
   params: Promise<{ sessionId: string }>
-  searchParams: Promise<{ completed?: string; quick?: string; hub?: string }>
+  searchParams: Promise<{
+    completed?: string
+    quick?: string
+    hub?: string
+    prev_pct?: string
+    prev_score?: string
+  }>
 }
 
 const HUB_STEPS = new Set([1, 3, 4, 5, 6, 7])
 
 export default async function SessionHubPage({ params, searchParams }: Props) {
   const supabase = await createSupabaseServerClient()
-  const [{ data: { user } }, { sessionId }, { completed, quick, hub }] = await Promise.all([
-    supabase.auth.getUser(),
-    params,
-    searchParams,
-  ])
+  const [
+    { data: { user } },
+    { sessionId },
+    { completed, quick, hub, prev_pct, prev_score },
+  ] = await Promise.all([supabase.auth.getUser(), params, searchParams])
 
   if (!user) redirect('/login')
   const userId = user.id
 
-  const [sessionResult, allQuestions, answersResult, reportResult] = await Promise.all([
+  const [sessionResult, allQuestions, answersResult, reportResult, docsResult] = await Promise.all([
     supabase
       .from('brand_sessions')
       .select('*, brand:brands(*)')
@@ -39,6 +45,11 @@ export default async function SessionHubPage({ params, searchParams }: Props) {
     getCachedActiveQuestions(),
     supabase.from('question_answers').select('*').eq('session_id', sessionId),
     supabase.from('reports').select('id').eq('session_id', sessionId).maybeSingle(),
+    supabase
+      .from('documents')
+      .select('id, document_extractions(*)')
+      .eq('session_id', sessionId)
+      .eq('parse_status', 'done'),
   ])
 
   const session = sessionResult.data
@@ -46,11 +57,21 @@ export default async function SessionHubPage({ params, searchParams }: Props) {
     redirect('/dashboard')
   }
 
-  const brand = session.brand as { brand_name: string; hq_name: string } | null
+  const brand = session.brand as Brand | null
   const brandName = brand?.brand_name ?? ''
   const ftcSummary = brandName
     ? await findFtcBrandRecord(brandName, brand?.hq_name).catch(() => null)
     : null
+
+  const flatExtractions: DocumentExtraction[] = []
+  for (const doc of docsResult.data ?? []) {
+    const exts = (doc.document_extractions ?? []) as DocumentExtraction[]
+    for (const ext of exts) {
+      if (ext.confidence !== 'not_found' && ext.extracted_value?.trim()) {
+        flatExtractions.push(ext)
+      }
+    }
+  }
 
   const typedQuestions = allQuestions.filter((q) => HUB_STEPS.has(q.step_number))
   const rawAnswers = (answersResult.data ?? []) as QuestionAnswer[]
@@ -81,16 +102,23 @@ export default async function SessionHubPage({ params, searchParams }: Props) {
   }
 
   const justCompletedStep = completed ? parseInt(completed, 10) : null
+  const parsedPrevPct = prev_pct != null ? parseInt(prev_pct, 10) : null
+  const parsedPrevScore = prev_score != null ? parseInt(prev_score, 10) : null
 
   return (
     <CategoryHubClient
       sessionId={sessionId}
+      brand={brand ?? undefined}
       brandName={brandName}
       hqName={brand?.hq_name ?? ''}
       ftcSummary={ftcSummary}
       initialQuestions={typedQuestions}
+      allQuestions={allQuestions}
       initialAnswers={typedAnswers}
-      justCompletedStep={Number.isNaN(justCompletedStep) ? null : justCompletedStep}
+      extractions={flatExtractions}
+      justCompletedStep={justCompletedStep != null && !Number.isNaN(justCompletedStep) ? justCompletedStep : null}
+      prevPct={parsedPrevPct != null && !Number.isNaN(parsedPrevPct) ? parsedPrevPct : null}
+      prevScore={parsedPrevScore != null && !Number.isNaN(parsedPrevScore) ? parsedPrevScore : null}
       hasExistingReport={Boolean(reportResult.data)}
       showTeaser={quick === 'done'}
       newsSlot={

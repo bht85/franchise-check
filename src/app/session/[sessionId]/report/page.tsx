@@ -1,14 +1,30 @@
 import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase/server'
+import { getCachedActiveQuestions } from '@/lib/supabase/queries'
+import { syncFtcOfficialAnswersForSession } from '@/lib/ftc-auto-answers'
+import { computeUnifiedSessionSummary } from '@/lib/session-readiness'
 import {
   VERDICT_CONFIG,
   getScoreLevel,
   formatKRW,
 } from '@/types'
-import type { ReportData, RiskFlag } from '@/types'
-import { AlertTriangle, HelpCircle, FileText, FileCheck2, Home, ShieldAlert, ArrowLeft, ExternalLink } from 'lucide-react'
+import type { Brand, DocumentExtraction, QuestionAnswer, ReportData, RiskFlag } from '@/types'
+import {
+  AlertTriangle,
+  HelpCircle,
+  FileText,
+  FileCheck2,
+  Home,
+  ShieldAlert,
+  ArrowRight,
+  CheckCircle2,
+  ExternalLink,
+  ListChecks,
+  Target,
+} from 'lucide-react'
 import ShareButton from '@/components/report/ShareButton'
+import SessionProgressHeader from '@/components/session/SessionProgressHeader'
 import PremiumUpsell from '@/components/report/PremiumUpsell'
 import PremiumReportView from '@/components/report/PremiumReportView'
 import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
@@ -71,11 +87,19 @@ export default async function ReportPage({ params, searchParams }: Props) {
 
   const [{ sessionId }, sp] = await Promise.all([params, searchParams])
 
-  const [{ data: session }, { data: report }, { data: profile }] = await Promise.all([
+  const [
+    { data: session },
+    { data: report },
+    { data: profile },
+    allQuestions,
+    answersResult,
+    docsResult,
+  ] = await Promise.all([
     supabase
       .from('brand_sessions')
-      .select('status, is_premium')
+      .select('*, brand:brands(*)')
       .eq('id', sessionId)
+      .eq('user_id', user.id)
       .single(),
     supabase
       .from('reports')
@@ -87,6 +111,13 @@ export default async function ReportPage({ params, searchParams }: Props) {
       .select('preferences')
       .eq('user_id', user.id)
       .maybeSingle(),
+    getCachedActiveQuestions(),
+    supabase.from('question_answers').select('*').eq('session_id', sessionId),
+    supabase
+      .from('documents')
+      .select('id, document_extractions(*)')
+      .eq('session_id', sessionId)
+      .eq('parse_status', 'done'),
   ])
 
   const userPrefs = (profile?.preferences as Record<string, unknown> | null) ?? {}
@@ -127,6 +158,10 @@ export default async function ReportPage({ params, searchParams }: Props) {
   }
 
   const reportData = report.report_data as ReportData
+  const sessionBrand = (session.brand ?? reportData.brand) as Brand
+  const cachedFtc = (reportData.ftc_summary ?? null) as unknown as
+    | import('@/lib/ftc-api').FtcBrandSummary
+    | null
   const resolvedFtc =
     reportData.ftc_summary?.industryBenchmark !== undefined &&
     reportData.ftc_summary?.history !== undefined &&
@@ -134,23 +169,74 @@ export default async function ReportPage({ params, searchParams }: Props) {
     reportData.ftc_summary?.interiorCost !== undefined &&
     reportData.ftc_summary?.hqFinancial !== undefined &&
     reportData.ftc_summary?.lawViolation !== undefined
-      ? reportData.ftc_summary
-      : reportData.brand?.brand_name
-      ? await findFtcBrandRecord(reportData.brand.brand_name, reportData.brand.hq_name).catch(
-          () => reportData.ftc_summary ?? null
+      ? cachedFtc
+      : sessionBrand?.brand_name
+      ? await findFtcBrandRecord(sessionBrand.brand_name, sessionBrand.hq_name).catch(
+          () => cachedFtc
         )
-      : reportData.ftc_summary ?? null
-  const verdict = report.verdict as string
+      : cachedFtc
+
+  const flatExtractions: DocumentExtraction[] = []
+  for (const doc of docsResult.data ?? []) {
+    const exts = (doc.document_extractions ?? []) as DocumentExtraction[]
+    for (const ext of exts) {
+      if (ext.confidence !== 'not_found' && ext.extracted_value?.trim()) {
+        flatExtractions.push(ext)
+      }
+    }
+  }
+
+  const syncedAnswers = await syncFtcOfficialAnswersForSession({
+    sessionId,
+    ftc: resolvedFtc,
+    allQuestions,
+    existingAnswers: (answersResult.data ?? []) as QuestionAnswer[],
+  })
+
+  const unifiedSummary = computeUnifiedSessionSummary({
+    sessionId,
+    brand: sessionBrand,
+    questions: allQuestions,
+    answers: syncedAnswers,
+    extractions: flatExtractions,
+    ftcSummary: resolvedFtc,
+  })
+
+  // 기존 리포트 점수가 예전 기준이면 새 통일 기준으로 자동 재계산·동기화
+  const storedScore = reportData.risk_result?.readiness_score
+  const liveOutput = unifiedSummary.riskOutput
+  if (storedScore !== unifiedSummary.readinessScore) {
+    try {
+      const admin = createSupabaseAdminClient()
+      const refreshedReportData: ReportData = {
+        ...reportData,
+        risk_result: liveOutput.result,
+        score_explanation: liveOutput.scoreExplanation,
+        flags: liveOutput.flags as RiskFlag[],
+        top_issues: (liveOutput.flags as RiskFlag[]).filter((f) => f.severity === 'critical'),
+        discrepancies: (liveOutput.flags as RiskFlag[]).filter((f) => f.flag_type === 'discrepancy'),
+        missing_items: (liveOutput.flags as RiskFlag[]).filter((f) => f.flag_type === 'missing_critical'),
+        followup_questions: liveOutput.followupQuestions as import('@/types').FollowupQuestion[],
+        negotiation_message: liveOutput.negotiationMessage,
+        verdict: liveOutput.verdict,
+      }
+      await admin
+        .from('reports')
+        .update({ report_data: refreshedReportData, verdict: liveOutput.verdict })
+        .eq('id', report.id)
+    } catch {
+      // 동기화 실패 시에도 화면은 재계산된 최신 점수를 표시
+    }
+  }
+
+  const verdict = liveOutput.verdict
   const verdictCfg = VERDICT_CONFIG[verdict as keyof typeof VERDICT_CONFIG]
-  const riskResult = reportData.risk_result
-  const rawReport = reportData as ReportData & { flags?: RiskFlag[] }
-  const flags = (rawReport.flags ?? [
-    ...(reportData.top_issues ?? []),
-    ...(reportData.discrepancies ?? []),
-    ...(reportData.missing_items ?? []),
-  ]) as RiskFlag[]
-  const uniqueFlags = Array.from(new Map(flags.map((f: RiskFlag) => [f.title, f])).values()) as RiskFlag[]
-  const followups = (reportData.followup_questions ?? []) as Array<{
+  const riskResult = liveOutput.result
+  const scoreExplanation = liveOutput.scoreExplanation
+  const uniqueFlags = Array.from(
+    new Map((liveOutput.flags as RiskFlag[]).map((f: RiskFlag) => [f.title, f])).values()
+  ) as RiskFlag[]
+  const followups = liveOutput.followupQuestions as Array<{
     question_text: string
     context: string
   }>
@@ -160,8 +246,20 @@ export default async function ReportPage({ params, searchParams }: Props) {
   const infoFlags = uniqueFlags.filter((f: RiskFlag) => f.severity === 'info')
 
   const shareUrl = `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/report/${report.share_token}`
-  const readinessScore = riskResult?.readiness_score ?? 0
+  const readinessScore = unifiedSummary.readinessScore
   const readinessLevel = getScoreLevel(readinessScore)
+  const {
+    overallProgressPct,
+    answeredCount,
+    confirmedCount,
+    totalQuestions,
+    completedCategoriesCount,
+    totalCategoriesCount,
+    recommendedNextCategory,
+    confirmedItems,
+    missingItemsSorted,
+    nextThreeActions,
+  } = unifiedSummary
   const verdictBadgeCls =
     readinessLevel === 'good'
       ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 print:bg-emerald-50 print:text-emerald-800 print:border-emerald-200'
@@ -171,33 +269,35 @@ export default async function ReportPage({ params, searchParams }: Props) {
 
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC] print:bg-white print:text-slate-900 print:max-w-none">
-      {/* 상단 내비게이션 */}
-      <header className="sticky top-0 z-30 h-16 bg-[#0B0C10]/90 backdrop-blur-md border-b border-white/10 print:hidden">
-        <div className="max-w-3xl h-full mx-auto px-4 sm:px-6 flex items-center justify-between">
-          <Link
-            href={`/session/${sessionId}`}
-            className="text-sm font-medium text-[#9CA3AF] hover:text-[#F8FAFC] inline-flex items-center gap-1.5 min-h-[40px] -ml-1 transition-colors"
-          >
-            <ArrowLeft size={16} />
-            점검 허브
-          </Link>
-          <span className="font-bold text-sm text-[#F8FAFC] truncate max-w-[200px]">
-            {reportData.brand?.brand_name || '검증 리포트'}
-          </span>
+      {/* 상단 고정 진행바 (허브·설문·리포트 동일 지표) */}
+      <SessionProgressHeader
+        backHref={`/session/${sessionId}?hub=1`}
+        backLabel="점검 허브"
+        title={sessionBrand?.brand_name || '검증 리포트'}
+        subtitle={
+          completedCategoriesCount < totalCategoriesCount ? '중간 점검 리포트' : '최종 종합 리포트'
+        }
+        overallPct={overallProgressPct}
+        answeredCount={answeredCount}
+        totalQuestions={totalQuestions}
+        completedCategories={completedCategoriesCount}
+        totalCategories={totalCategoriesCount}
+        readinessScore={readinessScore}
+        rightSlot={
           <Link
             href="/dashboard"
-            className="text-xs font-semibold text-[#9CA3AF] hover:text-[#F8FAFC] transition-colors"
+            className="hidden sm:inline-block text-xs font-semibold text-[#9CA3AF] hover:text-white transition-colors"
           >
             대시보드
           </Link>
-        </div>
-      </header>
+        }
+      />
 
       {/* 프리미엄 뷰 */}
       {isPremiumCompleted && (
         <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-6 pb-2">
           <PremiumReportView
-            brandName={reportData.brand?.brand_name || '브랜드'}
+            brandName={sessionBrand?.brand_name || '브랜드'}
             sessionId={sessionId}
             readinessScore={readinessScore}
             reportData={reportData}
@@ -207,42 +307,58 @@ export default async function ReportPage({ params, searchParams }: Props) {
 
       {/* 리포트 요약 헤더 */}
       <div className="bg-[#13151C] border-b border-white/10 print:bg-white print:border-slate-200">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 text-center">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12 text-center">
           <p className="text-xs font-black tracking-wider text-[#F59E0B] mb-2 uppercase">
             나의 계약 서명 준비도 리포트
           </p>
-          {reportData.score_explanation?.brandBenchmarkGrade && (
+          {scoreExplanation?.brandBenchmarkGrade && (
             <div className="mb-3">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/12 text-emerald-300 border border-emerald-500/30 print:bg-emerald-50 print:text-emerald-800">
-                {reportData.brand?.brand_name} {reportData.score_explanation.brandBenchmarkGrade.label}
+                {sessionBrand?.brand_name} {scoreExplanation.brandBenchmarkGrade.label}
               </span>
             </div>
           )}
-          {session.status === 'in_progress' && (
-            <div className="inline-flex items-center gap-1.5 mb-3 px-3 py-1 bg-[#F59E0B]/15 text-[#F59E0B] border border-[#F59E0B]/30 text-xs font-semibold rounded-full print:bg-amber-50 print:text-amber-800">
-              <AlertTriangle size={13} />
-              일부 항목 미확인 (중간 점검 리포트)
-            </div>
-          )}
-          {reportData.brand?.brand_name && (
-            <p className="text-sm font-semibold text-[#9CA3AF] print:text-slate-600 mb-2">
-              {reportData.brand.brand_name} · 내 현재 확인 준비도
+          <div className="inline-flex items-center gap-2 mb-3 px-3.5 py-1.5 bg-[#0B0C10] border border-white/12 text-xs font-semibold text-[#CBD5E1] rounded-full print:bg-slate-100 print:text-slate-700 tabular-nums">
+            <span>
+              전체 진행률 <strong className="text-[#F59E0B]">{overallProgressPct}%</strong> ({answeredCount}/
+              {totalQuestions}문항)
+            </span>
+            <span className="text-white/25">·</span>
+            <span>
+              완료 영역 <strong className="text-white print:text-slate-900">{completedCategoriesCount}/{totalCategoriesCount}</strong>
+            </span>
+          </div>
+          {sessionBrand?.brand_name && (
+            <p className="text-sm font-semibold text-[#A8B0BE] print:text-slate-600 mb-2">
+              {sessionBrand.brand_name} · 현재 통합 준비도
             </p>
           )}
           <div className="text-6xl sm:text-8xl font-extrabold text-[#F8FAFC] print:text-slate-900 leading-none mb-5 tabular-nums tracking-tight">
             <span className="text-[#F59E0B] print:text-amber-600">{readinessScore}</span>
-            <span className="text-2xl sm:text-3xl font-semibold text-[#717784] print:text-slate-500 ml-1">
+            <span className="text-2xl sm:text-3xl font-semibold text-[#9CA3AF] print:text-slate-500 ml-1">
               점
             </span>
           </div>
           <div
-            className={`inline-block font-semibold text-sm px-4 py-1.5 rounded-full border mb-5 break-keep ${verdictBadgeCls}`}
+            className={`inline-block font-semibold text-sm px-4 py-1.5 rounded-full border mb-4 break-keep ${verdictBadgeCls}`}
           >
             {verdictCfg?.title ?? verdict}
           </div>
-          <p className="text-sm sm:text-base text-[#9CA3AF] print:text-slate-600 leading-relaxed max-w-lg mx-auto break-keep">
+          <p className="text-sm sm:text-base text-[#CBD5E1] print:text-slate-600 leading-relaxed max-w-lg mx-auto break-keep">
             {verdictCfg?.description}
           </p>
+
+          {recommendedNextCategory && (
+            <div className="mt-6 flex justify-center print:hidden">
+              <Link
+                href={`/session/${sessionId}/survey?step=${recommendedNextCategory.step}`}
+                className="min-h-[48px] px-6 py-3 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-extrabold text-sm inline-flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+              >
+                다음 항목 점검하기: {recommendedNextCategory.label}
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+          )}
         </div>
       </div>
 
@@ -263,29 +379,198 @@ export default async function ReportPage({ params, searchParams }: Props) {
               bg: 'bg-[#F59E0B]/10 border-[#F59E0B]/25 print:bg-amber-50 print:border-amber-200',
             },
             {
-              count: infoFlags.length,
-              label: '참고 사항',
-              color: 'text-[#F8FAFC] print:text-slate-900',
-              bg: 'bg-[#13151C] border-white/10 print:bg-slate-50 print:border-slate-200',
+              count: confirmedCount,
+              label: '확인 완료 항목',
+              color: 'text-emerald-400 print:text-emerald-700',
+              bg: 'bg-emerald-500/10 border-emerald-500/25 print:bg-emerald-50 print:border-emerald-200',
             },
           ].map((item) => (
             <div key={item.label} className={`${item.bg} border rounded-2xl p-3.5 sm:p-5 text-center`}>
               <div className={`text-2xl sm:text-3xl font-extrabold tabular-nums ${item.color} mb-1`}>
                 {item.count}
               </div>
-              <div className="text-xs text-[#9CA3AF] print:text-slate-600 font-semibold break-keep">
+              <div className="text-xs text-[#CBD5E1] print:text-slate-600 font-semibold break-keep">
                 {item.label}
               </div>
             </div>
           ))}
         </div>
 
+        {/* ── 덩어리 ③: 다음에 확인할 3개 (즉시 이동 액션 카드) ── */}
+        {nextThreeActions.length > 0 && (
+          <section className="bg-[#161820] print:bg-white rounded-2xl p-5 sm:p-6 border border-[#F59E0B]/40 print:border-amber-300 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-extrabold text-[#F59E0B] inline-flex items-center gap-1.5 mb-1">
+                  <Target size={14} />
+                  STEP 3 · 우선 확인 추천
+                </span>
+                <h2 className="font-extrabold text-white print:text-slate-900 text-base sm:text-lg">
+                  다음에 확인할 3개
+                </h2>
+                <p className="text-xs text-[#A8B0BE] print:text-slate-600 mt-0.5">
+                  위험도가 높은 미확인 항목부터 누르면 해당 질문으로 바로 이동해 준비도 점수가 즉시 올라갑니다.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              {nextThreeActions.map((item, idx) => (
+                <div
+                  key={item.questionKey}
+                  className="bg-[#0B0C10] print:bg-slate-50 border border-white/12 print:border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-black text-[#F59E0B] tabular-nums">
+                        0{idx + 1}
+                      </span>
+                      <span
+                        className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
+                          item.riskLevel === 'high'
+                            ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+                            : item.riskLevel === 'medium'
+                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                            : 'bg-white/8 text-[#CBD5E1] border-white/15'
+                        }`}
+                      >
+                        {item.riskLevel === 'high'
+                          ? '위험도 높음'
+                          : item.riskLevel === 'medium'
+                          ? '확인 권장'
+                          : '참고'}
+                      </span>
+                      <span className="text-xs text-[#A8B0BE]">{item.categoryLabel}</span>
+                      <span className="text-xs font-bold text-emerald-400 tabular-nums">
+                        확인 시 +{item.estimatedGainScore}점 예상
+                      </span>
+                    </div>
+                    <p className="text-sm font-bold text-white print:text-slate-900 break-keep">
+                      {item.questionText}
+                    </p>
+                  </div>
+                  <Link
+                    href={item.href}
+                    className="shrink-0 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] text-xs font-extrabold inline-flex items-center justify-center gap-1 transition-colors print:hidden"
+                  >
+                    바로 확인하기
+                    <ArrowRight size={14} />
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ── 덩어리 ①: 지금까지 확인한 것 (완료 항목 요약 + 점수 산출 근거) ── */}
+        <section className="bg-[#13151C] print:bg-white rounded-2xl p-5 sm:p-6 border border-white/10 print:border-slate-200 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-xs font-extrabold text-emerald-400 inline-flex items-center gap-1.5 mb-1">
+                <ListChecks size={14} />
+                STEP 1 · 확인 완료 요약
+              </span>
+              <h2 className="font-bold text-[#F8FAFC] print:text-slate-900 text-base sm:text-lg">
+                지금까지 확인한 것 ({confirmedItems.length}건)
+              </h2>
+            </div>
+            <span className="text-xs font-bold text-[#CBD5E1] print:text-slate-600 tabular-nums">
+              {completedCategoriesCount}/{totalCategoriesCount}개 영역 완료
+            </span>
+          </div>
+
+          {confirmedItems.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1">
+              {confirmedItems.slice(0, 14).map((item) => (
+                <div
+                  key={item.questionKey}
+                  className="bg-[#0B0C10] print:bg-slate-50 border border-white/8 print:border-slate-200 rounded-xl p-3 space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs text-[#A8B0BE]">
+                    <span>{item.categoryLabel}</span>
+                    {item.sourceLabel && (
+                      <span className="text-emerald-400 font-semibold">{item.sourceLabel}</span>
+                    )}
+                  </div>
+                  <p className="text-xs font-semibold text-white print:text-slate-900 line-clamp-1">
+                    {item.questionText}
+                  </p>
+                  <p className="text-xs font-bold text-[#F59E0B] print:text-amber-700 truncate">
+                    ✓ {item.displayValue}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[#A8B0BE]">아직 확인 완료로 기록된 항목이 없습니다.</p>
+          )}
+        </section>
+
         {/* 점수 산출 근거 영수증 */}
-        {reportData.score_explanation && (
+        {scoreExplanation && (
           <ScoreBreakdownSection
-            explanation={reportData.score_explanation}
-            brandName={reportData.brand?.brand_name}
+            explanation={scoreExplanation}
+            brandName={sessionBrand?.brand_name}
           />
+        )}
+
+        {/* ── 덩어리 ②: 아직 모르는 것 (미확인 항목 위험도 순 + 탐지 플래그) ── */}
+        {missingItemsSorted.length > 0 && (
+          <section className="bg-[#13151C] print:bg-white rounded-2xl p-5 sm:p-6 border border-white/10 print:border-slate-200 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-extrabold text-rose-400 inline-flex items-center gap-1.5 mb-1">
+                  <AlertTriangle size={14} />
+                  STEP 2 · 미확인 항목 (위험도 순)
+                </span>
+                <h2 className="font-bold text-[#F8FAFC] print:text-slate-900 text-base sm:text-lg">
+                  아직 모르는 것 ({missingItemsSorted.length}건)
+                </h2>
+              </div>
+            </div>
+
+            <div className="divide-y divide-white/8 print:divide-slate-200 border border-white/8 rounded-xl bg-[#0B0C10] print:bg-slate-50 max-h-96 overflow-y-auto">
+              {missingItemsSorted.slice(0, 12).map((item) => (
+                <div
+                  key={item.questionKey}
+                  className="px-4 py-3 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span
+                        className={`font-bold ${
+                          item.riskLevel === 'high'
+                            ? 'text-rose-400'
+                            : item.riskLevel === 'medium'
+                            ? 'text-[#F59E0B]'
+                            : 'text-[#A8B0BE]'
+                        }`}
+                      >
+                        {item.riskLevel === 'high'
+                          ? '● 고위험'
+                          : item.riskLevel === 'medium'
+                          ? '● 주의'
+                          : '○ 참고'}
+                      </span>
+                      <span className="text-[#A8B0BE]">{item.categoryLabel}</span>
+                      {item.answerState === 'unknown' && (
+                        <span className="text-amber-300 font-semibold">(모름 표시)</span>
+                      )}
+                    </div>
+                    <p className="text-xs sm:text-sm font-medium text-white print:text-slate-900 break-keep">
+                      {item.questionText}
+                    </p>
+                  </div>
+                  <Link
+                    href={item.href}
+                    className="shrink-0 min-h-[38px] px-3 py-1.5 rounded-lg bg-white/8 hover:bg-white/14 text-xs font-bold text-[#F59E0B] inline-flex items-center gap-1 print:hidden"
+                  >
+                    점검 →
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </section>
         )}
 
         {/* 공정위 공식 데이터 & 동종 업종 평균 비교 */}
@@ -573,16 +858,27 @@ export default async function ReportPage({ params, searchParams }: Props) {
           이 리포트는 사용자가 입력한 정보만을 기반으로 정리한 참고 자료입니다. 법률 자문이나 전문 컨설팅을 대체하지 않으며, 실제 계약 전 가맹거래사 또는 변호사의 검토를 권장합니다.
         </div>
 
-        {/* 하단 액션 버튼 */}
+        {/* 하단 액션 버튼 (원형 허브 복귀 대신 다음 미완료 영역 질문으로 직행) */}
         <div className="flex flex-col sm:flex-row gap-3 print:hidden">
           <ShareButton shareUrl={shareUrl} />
-          <Link
-            href={`/session/${sessionId}`}
-            className="flex-1 bg-[#F59E0B] text-[#0B0C10] font-bold py-3.5 rounded-xl hover:bg-[#FBBF24] flex items-center justify-center gap-2 text-sm transition-all active:scale-[0.98]"
-          >
-            <FileText size={16} />
-            {session.status === 'in_progress' ? '나머지 항목 마저 점검하기' : '답변 수정 및 재점검'}
-          </Link>
+          {recommendedNextCategory ? (
+            <Link
+              href={`/session/${sessionId}/survey?step=${recommendedNextCategory.step}`}
+              className="flex-1 min-h-[48px] bg-[#F59E0B] text-[#0B0C10] font-extrabold py-3.5 px-5 rounded-xl hover:bg-[#FBBF24] flex items-center justify-center gap-2 text-sm transition-all active:scale-[0.98]"
+            >
+              <FileText size={16} />
+              다음 항목 점검하기: {recommendedNextCategory.label}
+              <ArrowRight size={16} />
+            </Link>
+          ) : (
+            <Link
+              href={`/session/${sessionId}?hub=1`}
+              className="flex-1 min-h-[48px] bg-[#F59E0B] text-[#0B0C10] font-bold py-3.5 px-5 rounded-xl hover:bg-[#FBBF24] flex items-center justify-center gap-2 text-sm transition-all active:scale-[0.98]"
+            >
+              <CheckCircle2 size={16} />
+              답변 수정 및 재점검
+            </Link>
+          )}
         </div>
         <Link
           href="/dashboard"

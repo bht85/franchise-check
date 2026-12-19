@@ -12,7 +12,10 @@ import { ArrowRight, FileText, ShieldCheck, Layers } from 'lucide-react'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import DashboardSessionList, { type DashboardSessionItem } from '@/components/dashboard/DashboardSessionList'
 import { cn } from '@/lib/utils'
-import type { BrandSession, Brand, ReportData } from '@/types'
+import type { BrandSession, Brand, DocumentExtraction, QuestionAnswer, ReportData } from '@/types'
+import { getCachedActiveQuestions } from '@/lib/supabase/queries'
+import { computeUnifiedSessionSummary, type UnifiedSessionSummary } from '@/lib/session-readiness'
+import type { FtcBrandSummary } from '@/lib/ftc-api'
 import { isAdminUser } from '@/lib/security'
 import { extractAccountDisplayName } from '@/lib/server-personalization'
 import { getPublishedPromoEndDate, PROMO_INFO } from '@/lib/operator-info'
@@ -31,7 +34,7 @@ export default async function DashboardPage() {
   if (!user) redirect('/login')
   const userId = user.id
 
-  const [{ data: sessions, error }, { data: profile }] = await Promise.all([
+  const [{ data: sessions, error }, { data: profile }, allQuestions] = await Promise.all([
     supabase
       .from('brand_sessions')
       .select('*, brand:brands(*), reports(report_data)')
@@ -42,6 +45,7 @@ export default async function DashboardPage() {
       .select('preferences')
       .eq('user_id', userId)
       .maybeSingle(),
+    getCachedActiveQuestions(),
   ])
 
   if (error) {
@@ -52,6 +56,57 @@ export default async function DashboardPage() {
     brand: Brand
     reports: { report_data: ReportData }[] | { report_data: ReportData } | null
   })[]
+
+  const sessionIds = typedSessions.map((s) => s.id)
+  const [{ data: allAnswers }, { data: allDocs }] =
+    sessionIds.length > 0
+      ? await Promise.all([
+          supabase.from('question_answers').select('*').in('session_id', sessionIds),
+          supabase
+            .from('documents')
+            .select('session_id, document_extractions(*)')
+            .in('session_id', sessionIds)
+            .eq('parse_status', 'done'),
+        ])
+      : [{ data: [] }, { data: [] }]
+
+  const answersBySession = new Map<string, QuestionAnswer[]>()
+  for (const row of (allAnswers ?? []) as QuestionAnswer[]) {
+    const arr = answersBySession.get(row.session_id) ?? []
+    arr.push(row)
+    answersBySession.set(row.session_id, arr)
+  }
+
+  const docsBySession = new Map<string, DocumentExtraction[]>()
+  for (const doc of (allDocs ?? []) as {
+    session_id: string
+    document_extractions?: DocumentExtraction[]
+  }[]) {
+    const exts = (doc.document_extractions ?? []).filter(
+      (ext) => ext.confidence !== 'not_found' && Boolean(ext.extracted_value?.trim())
+    )
+    if (exts.length > 0) {
+      const arr = docsBySession.get(doc.session_id) ?? []
+      arr.push(...exts)
+      docsBySession.set(doc.session_id, arr)
+    }
+  }
+
+  const summaryBySession = new Map<string, UnifiedSessionSummary>()
+  for (const s of typedSessions) {
+    const rd = Array.isArray(s.reports) ? s.reports[0]?.report_data : s.reports?.report_data
+    summaryBySession.set(
+      s.id,
+      computeUnifiedSessionSummary({
+        sessionId: s.id,
+        brand: s.brand,
+        questions: allQuestions,
+        answers: answersBySession.get(s.id) ?? [],
+        extractions: docsBySession.get(s.id) ?? [],
+        ftcSummary: (rd?.ftc_summary as unknown as FtcBrandSummary | undefined) ?? null,
+      })
+    )
+  }
   const rawPrefs = (profile?.preferences as UserPreferencesShape | null) ?? {}
   const sessionLocationFallback =
     typedSessions.map((s) => s.brand?.expected_location).find((loc) => Boolean(loc?.trim())) ?? ''
@@ -79,23 +134,20 @@ export default async function DashboardPage() {
 
   const sessionForAction =
     typedSessions.find((s) => s.status !== 'completed') ?? typedSessions[0] ?? null
-  const nextSessionReport = sessionForAction
-    ? Array.isArray(sessionForAction.reports)
-      ? sessionForAction.reports[0]?.report_data
-      : sessionForAction.reports?.report_data
-    : undefined
-  const nextSessionFlags = nextSessionReport?.flags ?? nextSessionReport?.top_issues ?? []
+  const nextSessionSummary = sessionForAction ? summaryBySession.get(sessionForAction.id) : undefined
+  const nextSessionFlags = nextSessionSummary?.riskOutput.flags ?? []
   const nextSessionInfo = sessionForAction
     ? {
         id: sessionForAction.id,
         brandName: sessionForAction.brand.brand_name,
-        completionPct: sessionForAction.completion_pct,
+        completionPct: nextSessionSummary?.overallProgressPct ?? sessionForAction.completion_pct,
         isCompleted: sessionForAction.status === 'completed',
         criticalCount: nextSessionFlags.filter((f) => f.severity === 'critical').length,
       }
     : null
 
   const sessionItems: DashboardSessionItem[] = typedSessions.map((s) => {
+    const unified = summaryBySession.get(s.id)
     const rd = Array.isArray(s.reports) ? s.reports[0]?.report_data : s.reports?.report_data
     return {
       id: s.id,
@@ -103,8 +155,8 @@ export default async function DashboardPage() {
       hqName: s.brand.hq_name,
       isCompleted: s.status === 'completed',
       isPremium: Boolean(s.is_premium),
-      completionPct: s.completion_pct,
-      score: rd?.risk_result?.readiness_score,
+      completionPct: unified?.overallProgressPct ?? s.completion_pct,
+      score: unified?.readinessScore ?? rd?.risk_result?.readiness_score,
       updatedAt: s.updated_at,
     }
   })
@@ -241,11 +293,10 @@ export default async function DashboardPage() {
                     {/* 모바일 전용: 글자 깨짐 없는 2열 요약 카드 비교 */}
                     <div className="grid grid-cols-2 gap-2.5 md:hidden">
                       {typedSessions.slice(0, 4).map((s) => {
-                        const rd = Array.isArray(s.reports)
-                          ? s.reports[0]?.report_data
-                          : s.reports?.report_data
-                        const sc = rd?.risk_result?.readiness_score
-                        const flags = rd?.flags ?? rd?.top_issues ?? []
+                        const unified = summaryBySession.get(s.id)
+                        const sc = unified?.readinessScore
+                        const pct = unified?.overallProgressPct ?? s.completion_pct
+                        const flags = unified?.riskOutput.flags ?? []
                         const crit = flags.filter((f) => f.severity === 'critical').length
                         return (
                           <Link
@@ -264,15 +315,15 @@ export default async function DashboardPage() {
                               )}
                             </div>
                             <p className="text-base font-extrabold text-[#F59E0B] tabular-nums">
-                              {sc !== undefined ? `${sc}점` : `${s.completion_pct}% 진행`}
+                              {sc !== undefined ? `${sc}점` : `${pct}% 진행`}
                             </p>
                             <p
                               className={cn(
                                 'text-[11px] font-semibold tabular-nums',
-                                !rd ? 'text-[#717784]' : crit > 0 ? 'text-rose-400' : 'text-emerald-400'
+                                crit > 0 ? 'text-rose-400' : 'text-[#9CA3AF]'
                               )}
                             >
-                              {rd ? `즉시 위험 ${crit}건` : '리포트 생성 전'}
+                              {crit > 0 ? `즉시 위험 ${crit}건 · ${pct}%` : `진행률 ${pct}%`}
                             </p>
                           </Link>
                         )
@@ -310,13 +361,11 @@ export default async function DashboardPage() {
                           <tr>
                             <td className="py-2.5 pr-3 text-[#9CA3AF]">계약 준비도</td>
                             {typedSessions.slice(0, 4).map((s) => {
-                              const rd = Array.isArray(s.reports)
-                                ? s.reports[0]?.report_data
-                                : s.reports?.report_data
-                              const sc = rd?.risk_result?.readiness_score
+                              const unified = summaryBySession.get(s.id)
+                              const sc = unified?.readinessScore
                               return (
                                 <td key={s.id} className="py-2.5 px-2.5 font-extrabold text-[#F59E0B]">
-                                  {sc !== undefined ? `${sc}점` : `${s.completion_pct}% 진행`}
+                                  {sc !== undefined ? `${sc}점` : `${unified?.overallProgressPct ?? s.completion_pct}% 진행`}
                                 </td>
                               )
                             })}
@@ -324,10 +373,8 @@ export default async function DashboardPage() {
                           <tr>
                             <td className="py-2.5 pr-3 text-[#9CA3AF]">정보 확인도</td>
                             {typedSessions.slice(0, 4).map((s) => {
-                              const rd = Array.isArray(s.reports)
-                                ? s.reports[0]?.report_data
-                                : s.reports?.report_data
-                              const sc = rd?.risk_result?.info_check_score
+                              const unified = summaryBySession.get(s.id)
+                              const sc = unified?.riskOutput.result.info_check_score
                               return (
                                 <td key={s.id} className="py-2.5 px-2.5 font-semibold text-[#F8FAFC]">
                                   {sc !== undefined ? `${sc}점` : '-'}
@@ -338,10 +385,8 @@ export default async function DashboardPage() {
                           <tr>
                             <td className="py-2.5 pr-3 text-[#9CA3AF]">계약조건 확인</td>
                             {typedSessions.slice(0, 4).map((s) => {
-                              const rd = Array.isArray(s.reports)
-                                ? s.reports[0]?.report_data
-                                : s.reports?.report_data
-                              const sc = rd?.risk_result?.contract_check_score
+                              const unified = summaryBySession.get(s.id)
+                              const sc = unified?.riskOutput.result.contract_check_score
                               return (
                                 <td key={s.id} className="py-2.5 px-2.5 font-semibold text-[#F8FAFC]">
                                   {sc !== undefined ? `${sc}점` : '-'}
@@ -352,10 +397,8 @@ export default async function DashboardPage() {
                           <tr>
                             <td className="py-2.5 pr-3 text-[#9CA3AF]">즉시 확인 위험</td>
                             {typedSessions.slice(0, 4).map((s) => {
-                              const rd = Array.isArray(s.reports)
-                                ? s.reports[0]?.report_data
-                                : s.reports?.report_data
-                              const flags = rd?.flags ?? rd?.top_issues ?? []
+                              const unified = summaryBySession.get(s.id)
+                              const flags = unified?.riskOutput.flags ?? []
                               const crit = flags.filter((f) => f.severity === 'critical').length
                               return (
                                 <td
@@ -365,7 +408,7 @@ export default async function DashboardPage() {
                                     crit > 0 ? 'text-rose-400' : 'text-emerald-400'
                                   )}
                                 >
-                                  {rd ? `${crit}건` : '-'}
+                                  {unified ? `${crit}건` : '-'}
                                 </td>
                               )
                             })}

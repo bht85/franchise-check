@@ -1,105 +1,116 @@
 'use client'
 
-import { AlertTriangle, CheckCircle2, ArrowDown } from 'lucide-react'
-import type { Question, QuestionAnswer } from '@/types'
-import { QuestionEngine } from '@/lib/question-engine'
+import Link from 'next/link'
+import { AlertTriangle, CheckCircle2, ArrowRight, Sparkles } from 'lucide-react'
+import type { CategoryProgressSummary } from '@/lib/session-readiness'
 
 interface Props {
-  questions: Question[]
-  answers: QuestionAnswer[]
+  sessionId: string
+  readinessScore: number
+  overallProgressPct: number
+  confirmedCount: number
+  totalQuestions: number
+  ftcAutoCount: number
+  recommendedNextCategory: CategoryProgressSummary | null
 }
 
-export default function QuickResultTeaser({ questions, answers }: Props) {
-  const quickQuestions = questions.filter((q) => q.is_quick_check)
-  const answersMap: Record<string, QuestionAnswer> = {}
-  answers.forEach((a) => {
-    answersMap[a.question_id] = a
-  })
-  const engine = new QuestionEngine({ questions: quickQuestions, answers: answersMap })
-  const activeQuickQs = engine.buildQueue()
-
-  let totalWeight = 0
-  let scoreWeight = 0
-
-  activeQuickQs.forEach((q) => {
-    totalWeight += q.risk_weight
-    const a = answers.find((ans) => ans.question_id === q.id)
-    if (a && a.answer_state === 'confirmed') {
-      scoreWeight += q.risk_weight
-    }
-  })
-
-  const score = totalWeight > 0 ? Math.round((scoreWeight / totalWeight) * 100) : 0
-
+/**
+ * 빠른 진단 직후 허브에 표시되는 예비 준비도 카드
+ * 허브 · 리포트 · 대시보드와 동일한 통합 준비도 점수를 사용하며,
+ * 이어지는 정밀 점검에 따라 같은 점수가 그대로 누적 상승합니다.
+ */
+export default function QuickResultTeaser({
+  sessionId,
+  readinessScore,
+  overallProgressPct,
+  confirmedCount,
+  totalQuestions,
+  ftcAutoCount,
+  recommendedNextCategory,
+}: Props) {
   let tone = {
     isGood: false,
-    scoreText: 'text-rose-400',
-    boxBg: 'bg-rose-500/10 border-rose-500/25',
-    titleText: 'text-rose-200',
-    descText: 'text-rose-200/80',
-    iconColor: 'text-rose-400',
-    message: '다수의 핵심 항목이 확인되지 않아 주의가 필요한 상태입니다.',
+    scoreText: 'text-[#F59E0B]',
+    boxBg: 'bg-[#F59E0B]/10 border-[#F59E0B]/30',
+    titleText: 'text-amber-200',
+    descText: 'text-[#CBD5E1]',
+    iconColor: 'text-[#F59E0B]',
+    message: '빠른 진단이 완료되어 현재 예비 준비도가 산출되었습니다.',
     subMessage:
-      '구두로 안내받은 내용이 계약서에 없거나 예상치 못한 위약금 조건이 포함될 수 있습니다. 아래 정밀 점검으로 빠진 항목을 확인해 주세요.',
+      '지금 점수는 전체 검증 기준에서 현재까지 확인된 항목만 반영한 예비 점수입니다. 아래 추천 영역을 순서대로 점검하면 같은 준비도 점수가 그대로 누적 상승합니다.',
   }
 
-  if (score >= 80) {
+  if (readinessScore >= 75) {
     tone = {
       isGood: true,
       scoreText: 'text-emerald-400',
       boxBg: 'bg-emerald-500/10 border-emerald-500/25',
       titleText: 'text-emerald-200',
-      descText: 'text-emerald-200/80',
+      descText: 'text-emerald-100/85',
       iconColor: 'text-emerald-400',
-      message: '기본적인 핵심 항목은 비교적 잘 확인하셨습니다.',
+      message: '핵심 항목과 기초 조건이 탄탄하게 확인되고 있습니다.',
       subMessage:
-        '다만 나머지 세부 항목에 숨은 비용이나 계약 조건 리스크가 있을 수 있습니다. 아래 카테고리로 정밀 점검을 마저 진행해 보세요.',
+        '나머지 영역에서 세부 계약 조건과 현장 확인만 마무리하면 계약 서명 준비를 끝낼 수 있습니다.',
     }
-  } else if (score >= 50) {
+  } else if (readinessScore < 20) {
     tone = {
       isGood: false,
-      scoreText: 'text-[#F59E0B]',
-      boxBg: 'bg-amber-500/10 border-amber-500/25',
-      titleText: 'text-amber-200',
-      descText: 'text-amber-100/80',
-      iconColor: 'text-[#F59E0B]',
-      message: '일부 핵심 항목이 아직 확인되지 않았습니다.',
+      scoreText: 'text-rose-400',
+      boxBg: 'bg-rose-500/10 border-rose-500/25',
+      titleText: 'text-rose-200',
+      descText: 'text-rose-100/85',
+      iconColor: 'text-rose-400',
+      message: '아직 확인되지 않은 항목이 많아 계약 전 추가 점검이 꼭 필요합니다.',
       subMessage:
-        '확인하지 않고 넘어간 조항이 추후 추가 비용이나 분쟁으로 이어질 수 있습니다. 아래 카테고리에서 정밀 점검을 이어가세요.',
+        '구두 설명과 다른 추가 비용·위약금 조항이 숨어 있을 수 있으므로, 아래 추천 영역부터 바로 확인해 보세요.',
     }
   }
 
   return (
-    <div className="bg-[#13151C] rounded-2xl p-5 sm:p-6 border border-white/10">
-      <div className="mb-4">
-        <span className="text-xs font-bold text-[#F59E0B] block mb-1">빠른 진단 결과</span>
-        <h2 className="text-lg font-bold text-white break-keep">
-          현재 계약 준비도{' '}
-          <span className={`${tone.scoreText} text-2xl font-extrabold tabular-nums ml-1`}>
-            {score}점
+    <div className="bg-[#13151C] rounded-2xl p-5 sm:p-6 border border-[#F59E0B]/35 space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#F59E0B] mb-1">
+            <Sparkles size={13} />
+            빠른 진단 완료 · 예비 준비도
           </span>
-        </h2>
+          <h2 className="text-lg sm:text-xl font-bold text-white break-keep flex items-baseline gap-2">
+            <span>예비 준비도</span>
+            <span className={`${tone.scoreText} text-2xl sm:text-3xl font-extrabold tabular-nums`}>
+              {readinessScore}점
+            </span>
+          </h2>
+          <p className="text-xs text-[#A8B0BE] mt-1 tabular-nums">
+            전체 {totalQuestions}개 항목 중 {confirmedCount}개 확인 완료 ({overallProgressPct}% 진행)
+            {ftcAutoCount > 0 ? ` · 공정위 공식 데이터 ${ftcAutoCount}건 자동 반영` : ''}
+          </p>
+        </div>
+
+        {recommendedNextCategory && (
+          <Link
+            href={`/session/${sessionId}/survey?step=${recommendedNextCategory.step}`}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+          >
+            다음 추천: {recommendedNextCategory.label}
+            <ArrowRight size={15} />
+          </Link>
+        )}
       </div>
 
-      <p className="text-sm text-[#CBD5E1] mb-4 break-keep">{tone.message}</p>
+      <p className="text-sm text-[#CBD5E1] break-keep">{tone.message}</p>
 
-      <div className={`${tone.boxBg} border rounded-xl p-4 flex gap-3 items-start mb-5`}>
+      <div className={`${tone.boxBg} border rounded-xl p-4 flex gap-3 items-start`}>
         {tone.isGood ? (
           <CheckCircle2 size={18} className={`${tone.iconColor} shrink-0 mt-0.5`} />
         ) : (
           <AlertTriangle size={18} className={`${tone.iconColor} shrink-0 mt-0.5`} />
         )}
-        <div>
-          <h3 className={`font-bold ${tone.titleText} text-sm mb-1 break-keep`}>
-            세부 항목에 숨어 있는 리스크까지 확인해 보세요
+        <div className="space-y-1">
+          <h3 className={`font-bold ${tone.titleText} text-sm break-keep`}>
+            정밀 점검을 진행할수록 같은 점수가 실시간 갱신됩니다
           </h3>
           <p className={`${tone.descText} text-xs leading-relaxed break-keep`}>{tone.subMessage}</p>
         </div>
-      </div>
-
-      <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#F59E0B]">
-        <ArrowDown size={14} />
-        <span>아래 카테고리를 선택해 정밀 점검을 계속 진행하세요</span>
       </div>
     </div>
   )

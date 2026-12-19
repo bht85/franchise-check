@@ -335,10 +335,14 @@ export class RiskEngine {
       }
     }
 
-    // 4) 계약 서명 전 필수 실사(산정서·영업지역·현직 점주) 미완료 감점 (과도한 -18점 이중 감점 대신 건당 -3점 적용)
+    // 4) 계약 서명 전 필수 실사(산정서·영업지역·현직 점주) 미완료 감점
+    // 초기/미완료 상태에서는 기본 점수(확인 항목 비율)에 이미 0점으로 반영되므로 이중 감점을 줄이고,
+    // 직접 '미수령/모름/아니오'로 확인된 핵심 항목 중심으로만 완만하게 감점합니다.
     const missingCriticalFlags = flags.filter((f) => f.flag_type === 'missing_critical')
     if (missingCriticalFlags.length > 0) {
-      const ded = Math.min(12, missingCriticalFlags.length * 3)
+      const checkedRatio = activeQs.length > 0 ? confirmedCount / activeQs.length : 0
+      const maxMissingDed = checkedRatio >= 0.6 ? 12 : Math.max(2, Math.round(checkedRatio * 10))
+      const ded = Math.min(maxMissingDed, missingCriticalFlags.length * 2)
       running -= ded
       items.push({
         label: `서명 전 필수 실사 미완료 (${missingCriticalFlags.length}건)`,

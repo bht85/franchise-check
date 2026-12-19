@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { getCachedActiveQuestions } from '@/lib/supabase/queries'
 import { checkRateLimit, isValidUuid, verifySameOrigin } from '@/lib/security'
-import type { AnswerState, SourceType } from '@/types'
+import type { AnswerState, QuestionAnswer, SourceType } from '@/types'
+import { QuestionEngine } from '@/lib/question-engine'
+import { HUB_CATEGORY_STEPS } from '@/lib/session-readiness'
 
 const ALLOWED_STATES = new Set<AnswerState>(['confirmed', 'not_checked', 'unknown'])
 const ALLOWED_SOURCES = new Set<SourceType>([
@@ -119,26 +121,40 @@ export async function POST(req: NextRequest) {
       .single(),
     supabase
       .from('question_answers')
-      .select('question_id')
-      .eq('session_id', session_id)
-      .neq('answer_state', 'not_checked'),
+      .select('*')
+      .eq('session_id', session_id),
   ])
 
   if (!session) return NextResponse.json({ error: '세션 없음' }, { status: 404 })
 
-  const answeredSet = new Set(
-    (existingAnsweredResult.data ?? []).map((row) => String(row.question_id))
-  )
-  if (answer_state !== 'not_checked') {
-    answeredSet.add(String(question_id))
-  } else {
-    answeredSet.delete(String(question_id))
+  const existingAnswers = (existingAnsweredResult.data ?? []) as QuestionAnswer[]
+  const answersMap: Record<string, QuestionAnswer> = {}
+  for (const row of existingAnswers) {
+    answersMap[row.question_id] = row
+  }
+  const nowIso = new Date().toISOString()
+  answersMap[String(question_id)] = {
+    ...(answersMap[String(question_id)] ?? {}),
+    id: answersMap[String(question_id)]?.id ?? 'pending',
+    session_id: String(session_id),
+    question_id: String(question_id),
+    answer_value: typeof answer_value === 'string' ? answer_value.slice(0, 500) : (answer_value as string | number | boolean | null),
+    answer_state,
+    source_type: safeSource,
+    updated_at: nowIso,
+    created_at: answersMap[String(question_id)]?.created_at ?? nowIso,
   }
 
-  const totalQuestions = activeQuestions.length
+  const hubQuestions = activeQuestions.filter((q) => q.is_active && HUB_CATEGORY_STEPS.has(q.step_number))
+  const activeQueue = new QuestionEngine({ questions: hubQuestions, answers: answersMap }).buildQueue()
+  const answeredInQueue = activeQueue.filter((q) => {
+    const a = answersMap[q.id]
+    return a && a.answer_state !== 'not_checked'
+  }).length
+  const totalQuestions = activeQueue.length
   const nextPct =
     totalQuestions > 0
-      ? Math.min(100, Math.round((answeredSet.size / totalQuestions) * 100))
+      ? Math.min(100, Math.round((answeredInQueue / totalQuestions) * 100))
       : session.completion_pct
 
   // 2단계 병렬 쓰기: 답변 upsert + (진행률이 실제로 바뀐 경우에만) 세션 진행률 갱신

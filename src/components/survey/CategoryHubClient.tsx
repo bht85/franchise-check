@@ -4,7 +4,6 @@ import { useState, useMemo, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
-  ArrowLeft,
   ArrowRight,
   Wallet,
   Handshake,
@@ -20,21 +19,32 @@ import {
   Sparkles,
   FileSearch,
   AlertCircle,
+  Clock,
 } from 'lucide-react'
-import { formatKRW, type Question, type QuestionAnswer } from '@/types'
-import { QuestionEngine } from '@/lib/question-engine'
+import {
+  formatKRW,
+  type Brand,
+  type DocumentExtraction,
+  type Question,
+  type QuestionAnswer,
+} from '@/types'
+import {
+  computeUnifiedSessionSummary,
+  VERIFICATION_CATEGORIES,
+} from '@/lib/session-readiness'
 import QuickResultTeaser from '@/components/survey/QuickResultTeaser'
+import SessionProgressHeader from '@/components/session/SessionProgressHeader'
 import { trackFunnelEvent } from '@/lib/analytics'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
 
-const CATEGORIES = [
-  { index: '01', step: 1, label: '나의 창업 상황', icon: Wallet, desc: '자금 규모, 경험, 운영 방식' },
-  { index: '02', step: 3, label: '본사 상담 내용', icon: Handshake, desc: '상담 내용 및 본사 신뢰도' },
-  { index: '03', step: 4, label: '투자금/비용 확인', icon: Coins, desc: '초기 투자비용 및 월 고정비' },
-  { index: '04', step: 5, label: '매출/수익 확인', icon: TrendingUp, desc: '예상 매출 및 손익분기점' },
-  { index: '05', step: 6, label: '계약조건 확인', icon: FileSignature, desc: '계약 기간, 위약금, 갱신 조건' },
-  { index: '06', step: 7, label: '본사/가맹점 확인', icon: SearchCheck, desc: '실제 가맹점 방문 및 본사 검증' },
-] as const
+const CATEGORY_ICON_MAP = {
+  1: Wallet,
+  3: Handshake,
+  4: Coins,
+  5: TrendingUp,
+  6: FileSignature,
+  7: SearchCheck,
+} as const
 
 function getScoreBadge(score: number) {
   if (score >= 75) {
@@ -49,14 +59,26 @@ function getScoreBadge(score: number) {
   return { label: '확인 필요', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' }
 }
 
+function formatCompletedDate(iso: string | null): string | null {
+  if (!iso) return null
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return null
+  return d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric' })
+}
+
 interface Props {
   sessionId: string
+  brand?: Brand
   brandName: string
   hqName: string
   ftcSummary?: FtcBrandSummary | null
   initialQuestions: Question[]
+  allQuestions?: Question[]
   initialAnswers: QuestionAnswer[]
+  extractions?: DocumentExtraction[]
   justCompletedStep: number | null
+  prevPct?: number | null
+  prevScore?: number | null
   hasExistingReport?: boolean
   newsSlot?: ReactNode
   showTeaser?: boolean
@@ -64,12 +86,17 @@ interface Props {
 
 export default function CategoryHubClient({
   sessionId,
+  brand,
   brandName,
   hqName,
   ftcSummary,
   initialQuestions,
+  allQuestions,
   initialAnswers,
+  extractions = [],
   justCompletedStep,
+  prevPct = null,
+  prevScore = null,
   hasExistingReport = false,
   newsSlot,
   showTeaser,
@@ -79,56 +106,48 @@ export default function CategoryHubClient({
   const [reportError, setReportError] = useState<string | null>(null)
   const [showBanner, setShowBanner] = useState(true)
 
-  const answersMap = useMemo(() => {
-    const map: Record<string, QuestionAnswer> = {}
-    for (const a of initialAnswers) {
-      map[a.question_id] = a
-    }
-    return map
-  }, [initialAnswers])
+  const summary = useMemo(
+    () =>
+      computeUnifiedSessionSummary({
+        sessionId,
+        brand:
+          brand ??
+          ({
+            id: sessionId,
+            user_id: '',
+            brand_name: brandName,
+            hq_name: hqName,
+            created_at: '',
+          } as Brand),
+        questions: allQuestions && allQuestions.length > 0 ? allQuestions : initialQuestions,
+        answers: initialAnswers,
+        extractions,
+        ftcSummary,
+      }),
+    [sessionId, brand, brandName, hqName, allQuestions, initialQuestions, initialAnswers, extractions, ftcSummary]
+  )
 
-  const categoryStats = useMemo(() => {
-    const engine = new QuestionEngine({
-      questions: initialQuestions,
-      answers: answersMap,
-    })
-    const activeQueue = engine.buildQueue()
+  const {
+    readinessScore,
+    overallProgressPct,
+    answeredCount,
+    confirmedCount,
+    totalQuestions,
+    completedCategoriesCount,
+    totalCategoriesCount,
+    categories,
+    recommendedNextCategory,
+  } = summary
 
-    return CATEGORIES.map((cat) => {
-      const questions = activeQueue.filter((q) => q.step_number === cat.step)
-      const totalCount = questions.length
-      const answeredCount = questions.filter((q) => answersMap[q.id] !== undefined).length
-      const ftcAutoCount = questions.filter(
-        (q) =>
-          answersMap[q.id]?.source_type === 'disclosure_doc' &&
-          answersMap[q.id]?.answer_state === 'confirmed'
-      ).length
-      const completionPct = totalCount > 0 ? Math.round((answeredCount / totalCount) * 100) : 0
-
-      const totalWeight = questions.reduce((s, q) => s + q.risk_weight, 0)
-      const scoredWeight = questions.reduce((s, q) => {
-        const a = answersMap[q.id]
-        if (!a || a.answer_state === 'not_checked') return s
-        const unverifiedVal = [
-          'unknown',
-          'not_checked',
-          'not_requested',
-          'requested_not_received',
-        ].includes(String(a.answer_value ?? ''))
-        if (a.answer_state === 'confirmed' && !unverifiedVal) return s + q.risk_weight
-        return s + q.risk_weight * 0.35
-      }, 0)
-      const score = totalWeight > 0 ? Math.round((scoredWeight / totalWeight) * 100) : 0
-
-      return { ...cat, totalCount, answeredCount, ftcAutoCount, completionPct, score }
-    })
-  }, [initialQuestions, answersMap])
-
-  const startedCount = categoryStats.filter((c) => c.completionPct > 0).length
-  const completedCount = categoryStats.filter((c) => c.completionPct === 100).length
+  const startedCount = categories.filter((c) => c.completionPct > 0).length
   const justCompletedCategory = justCompletedStep
-    ? CATEGORIES.find((c) => c.step === justCompletedStep)
+    ? VERIFICATION_CATEGORIES.find((c) => c.step === justCompletedStep)
     : null
+  const justCompletedSummary = justCompletedStep
+    ? categories.find((c) => c.step === justCompletedStep)
+    : null
+
+  const totalFtcAutoCount = categories.reduce((sum, c) => sum + c.ftcAutoCount, 0)
 
   const handleReportClick = async () => {
     if (isReportLoading) return
@@ -162,62 +181,148 @@ export default function CategoryHubClient({
     }
   }
 
-  const activeVisibleCount = categoryStats.reduce((sum, c) => sum + c.totalCount, 0)
   const totalMasterCount = initialQuestions.length
-  const conditionalCount = Math.max(0, totalMasterCount - activeVisibleCount)
+  const conditionalCount = Math.max(0, totalMasterCount - totalQuestions)
+  const scoreDelta = prevScore !== null ? readinessScore - prevScore : null
 
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-white flex flex-col">
-      <header className="sticky top-0 z-30 h-16 bg-[#0B0C10]/90 backdrop-blur-md border-b border-white/10">
-        <div className="max-w-3xl h-full mx-auto px-4 sm:px-6 flex items-center justify-between">
-          <Link
-            href="/dashboard"
-            className="text-sm font-medium text-[#9CA3AF] hover:text-white transition-colors inline-flex items-center gap-1.5 min-h-[40px] -ml-1"
-          >
-            <ArrowLeft size={16} />
-            대시보드
-          </Link>
-          <span className="font-bold text-white text-sm sm:text-base truncate max-w-[180px] sm:max-w-[260px]">
-            {brandName}
-          </span>
-          <div className="w-16" />
-        </div>
-      </header>
+      <SessionProgressHeader
+        backHref="/dashboard"
+        backLabel="대시보드"
+        title={brandName}
+        subtitle={hqName}
+        overallPct={overallProgressPct}
+        answeredCount={answeredCount}
+        totalQuestions={totalQuestions}
+        completedCategories={completedCategoriesCount}
+        totalCategories={totalCategoriesCount}
+        readinessScore={readinessScore}
+      />
 
-      <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-7 space-y-5">
-        {/* 브랜드 정보 & 전체 진행률 */}
-        <div className="bg-[#13151C] rounded-2xl border border-white/10 p-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-5 border-b border-white/10">
+      <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-7 space-y-5">
+        {/* 영역 완료 변화 피드백 배너 (진행률 전후 + 준비도 점수 변동 이유) */}
+        {justCompletedCategory && showBanner && (
+          <div className="bg-emerald-500/12 border border-emerald-500/35 rounded-2xl px-4 py-3.5 flex items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <CheckCircle2 size={18} className="text-emerald-400 shrink-0 mt-0.5" />
+              <div className="space-y-1 min-w-0">
+                <p className="text-sm font-bold text-emerald-200 break-keep">
+                  {justCompletedCategory.label}{' '}
+                  {justCompletedSummary?.completionPct === 100 ? '완료' : '점검 반영'}
+                  {prevPct !== null && prevPct !== overallProgressPct
+                    ? ` · 전체 진행률 ${prevPct}% → ${overallProgressPct}%`
+                    : ` · 전체 진행률 ${overallProgressPct}%`}
+                  {prevScore !== null && scoreDelta !== null
+                    ? ` · 준비도 ${prevScore}점 → ${readinessScore}점 (${
+                        scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta
+                      }점)`
+                    : ` · 현재 준비도 ${readinessScore}점`}
+                </p>
+                <p className="text-xs text-emerald-100/85 break-keep">
+                  {justCompletedSummary
+                    ? `${justCompletedCategory.label} ${justCompletedSummary.confirmedCount}개 확인 반영`
+                    : `${justCompletedCategory.label} 항목 반영 완료`}
+                  {recommendedNextCategory
+                    ? ` · 다음 추천 영역은 「${recommendedNextCategory.label}」입니다.`
+                    : ' · 6개 전체 영역 점검을 완료했습니다!'}
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => setShowBanner(false)}
+              className="text-emerald-300 hover:text-white p-1.5 rounded-lg cursor-pointer shrink-0"
+              aria-label="닫기"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
+        {/* 브랜드 정보 & 단일 통합 준비도 + 추천 다음 행동 */}
+        <div className="bg-[#13151C] rounded-2xl border border-white/10 p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
             <div>
               <span className="text-xs font-bold text-[#F59E0B] block mb-1">검증 중인 브랜드</span>
-              <h1 className="text-2xl font-extrabold text-white tracking-tight">{brandName}</h1>
-              <p className="text-sm text-[#9CA3AF] mt-0.5">{hqName}</p>
+              <h1 className="text-2xl font-extrabold text-white tracking-tight break-keep">
+                {brandName}
+              </h1>
+              <p className="text-sm text-[#A8B0BE] mt-0.5">{hqName}</p>
             </div>
-            <div className="text-left sm:text-right">
-              <span className="text-xs text-[#9CA3AF] block">완료된 영역</span>
-              <span className="text-xl font-extrabold text-[#F59E0B] tabular-nums">
-                {completedCount}
-                <span className="text-sm font-medium text-[#717784]"> / {CATEGORIES.length}</span>
-              </span>
+
+            <div className="flex items-center gap-4 sm:text-right shrink-0">
+              <div>
+                <span className="text-xs text-[#A8B0BE] block">현재 준비도</span>
+                <span className="text-2xl font-extrabold text-[#F59E0B] tabular-nums">
+                  {readinessScore}점
+                </span>
+              </div>
+              <div className="h-9 w-px bg-white/10" />
+              <div>
+                <span className="text-xs text-[#A8B0BE] block">완료 영역</span>
+                <span className="text-2xl font-extrabold text-white tabular-nums">
+                  {completedCategoriesCount}
+                  <span className="text-sm font-medium text-[#9CA3AF]"> / {totalCategoriesCount}</span>
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="pt-4">
-            <div className="w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#CBD5E1] tabular-nums">
+              <span>
+                전체 <strong className="text-white">{totalQuestions}개 항목</strong> 중{' '}
+                <strong className="text-[#F59E0B]">{answeredCount}개 응답</strong> (확인 완료{' '}
+                {confirmedCount}개)
+              </span>
+              {conditionalCount > 0 && (
+                <span className="text-[#A8B0BE]">조건 충족 시 세부 +{conditionalCount}문항 활성화</span>
+              )}
+            </div>
+            <div className="w-full bg-white/10 rounded-full h-2 overflow-hidden">
               <div
-                className="bg-[#F59E0B] h-1.5 rounded-full transition-all duration-500"
-                style={{ width: `${(completedCount / CATEGORIES.length) * 100}%` }}
+                className="bg-[#F59E0B] h-2 rounded-full transition-all duration-500"
+                style={{ width: `${overallProgressPct}%` }}
               />
             </div>
-            <p className="text-xs text-[#9CA3AF] mt-2 tabular-nums">
-              {startedCount}개 영역 시작됨 / {completedCount}개 완료 ·{' '}
-              <span className="text-[#CBD5E1]">
-                기본 {activeVisibleCount}개 항목 표시
-                {conditionalCount > 0 ? ` (응답에 따라 세부 ${conditionalCount}문항 추가 · 총 ${totalMasterCount}항목)` : ''}
-              </span>
-            </p>
           </div>
+
+          {recommendedNextCategory && (
+            <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B0C10] border border-[#F59E0B]/35 rounded-xl p-3.5 sm:p-4">
+              <div className="min-w-0">
+                <span className="text-xs font-extrabold text-[#F59E0B] block">
+                  지금 바로 이어서 확인할 1순위 영역
+                </span>
+                <p className="text-sm font-bold text-white mt-0.5 break-keep">
+                  {recommendedNextCategory.index} {recommendedNextCategory.label}
+                  <span className="text-xs font-normal text-[#A8B0BE] ml-2">
+                    ({recommendedNextCategory.answeredCount}/{recommendedNextCategory.totalCount} 문항 완료)
+                  </span>
+                </p>
+              </div>
+              <Link
+                href={`/session/${sessionId}/survey?step=${recommendedNextCategory.step}`}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+              >
+                {recommendedNextCategory.label} 점검하기
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+          )}
         </div>
+
+        {/* 빠른 진단 완료 직후 예비 준비도 카드 (통일된 동일 점수 사용) */}
+        {showTeaser && (
+          <QuickResultTeaser
+            sessionId={sessionId}
+            readinessScore={readinessScore}
+            overallProgressPct={overallProgressPct}
+            confirmedCount={confirmedCount}
+            totalQuestions={totalQuestions}
+            ftcAutoCount={totalFtcAutoCount}
+            recommendedNextCategory={recommendedNextCategory}
+          />
+        )}
 
         {/* 공정거래위원회 공식 정보공개서 지표 */}
         {ftcSummary ? (
@@ -229,7 +334,7 @@ export default function CategoryHubClient({
                   공정거래위원회 {ftcSummary.year}년 공식 등록 수치
                 </h2>
               </div>
-              <span className="text-xs text-[#9CA3AF]">
+              <span className="text-xs text-[#A8B0BE]">
                 {ftcSummary.categoryLarge} · {ftcSummary.categoryMedium}
               </span>
             </div>
@@ -311,7 +416,7 @@ export default function CategoryHubClient({
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="text-[11px] font-extrabold text-[#F59E0B] inline-flex items-center gap-1">
+                <span className="text-xs font-extrabold text-[#F59E0B] inline-flex items-center gap-1">
                   <Sparkles size={11} />
                   기간 한정 무료 AI 서류 스캔
                 </span>
@@ -319,7 +424,7 @@ export default function CategoryHubClient({
               <h2 className="text-sm sm:text-base font-bold text-white break-keep">
                 계약서 · 정보공개서 원문이 있다면 AI로 자동 대조하세요
               </h2>
-              <p className="text-xs text-[#9CA3AF] mt-0.5 break-keep">
+              <p className="text-xs text-[#A8B0BE] mt-0.5 break-keep">
                 PDF나 촬영 사진을 올리면 가맹비·로열티·위약금·리뉴얼 20개 조항을 자동 추출해 설문과 대조합니다.
               </p>
             </div>
@@ -333,44 +438,36 @@ export default function CategoryHubClient({
           </Link>
         </div>
 
-        {showTeaser && <QuickResultTeaser questions={initialQuestions} answers={initialAnswers} />}
-
-        {justCompletedCategory && showBanner && (
-          <div className="bg-emerald-500/12 border border-emerald-500/30 rounded-xl px-4 py-3.5 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-sm font-semibold text-emerald-300">
-              <CheckCircle2 size={17} className="shrink-0" />
-              <span>{justCompletedCategory.label} 점검을 완료했습니다. 다음 영역을 선택하세요.</span>
-            </div>
-            <button
-              onClick={() => setShowBanner(false)}
-              className="text-emerald-300 hover:text-white p-1.5 rounded-lg cursor-pointer"
-              aria-label="닫기"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        )}
-
-        {/* 카테고리 카드 그리드 (Link 프리패칭 · 모바일 1열 스택) */}
+        {/* 카테고리 카드 그리드 (다음 추천 1개 강조 + 완료 체크·완료 일시 표시) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {categoryStats.map((cat) => {
-            const Icon = cat.icon
+          {categories.map((cat) => {
+            const Icon = CATEGORY_ICON_MAP[cat.step as keyof typeof CATEGORY_ICON_MAP] ?? Wallet
             const scoreBadge = cat.answeredCount > 0 ? getScoreBadge(cat.score) : null
+            const isRecommended = recommendedNextCategory?.step === cat.step
+            const completedDateText = formatCompletedDate(cat.completedAt)
 
             return (
               <Link
                 key={cat.step}
                 href={`/session/${sessionId}/survey?step=${cat.step}`}
-                className="bg-[#13151C] rounded-2xl border border-white/10 p-5 text-left hover:border-[#F59E0B]/55 transition-all duration-200 active:scale-[0.98] flex flex-col group"
+                className={`rounded-2xl border p-5 text-left transition-all duration-200 active:scale-[0.98] flex flex-col group ${
+                  isRecommended
+                    ? 'bg-[#181B26] border-[#F59E0B] ring-1 ring-[#F59E0B]/40 shadow-[0_16px_40px_-20px_rgba(245,158,11,0.35)]'
+                    : 'bg-[#13151C] border-white/10 hover:border-[#F59E0B]/55'
+                }`}
               >
-                <div className="flex justify-between items-start w-full mb-3.5">
+                <div className="flex justify-between items-start w-full mb-3 gap-2">
                   <span className="text-lg font-black text-[#F59E0B] tabular-nums leading-none">
                     {cat.index}
                   </span>
                   {cat.completionPct === 100 ? (
-                    <span className="inline-flex items-center gap-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
-                      <CheckCircle2 size={11} />
+                    <span className="inline-flex items-center gap-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold px-2.5 py-0.5 rounded-full">
+                      <CheckCircle2 size={12} />
                       완료
+                    </span>
+                  ) : isRecommended ? (
+                    <span className="inline-flex items-center gap-1 bg-[#F59E0B] text-[#0B0C10] text-xs font-extrabold px-2.5 py-0.5 rounded-full">
+                      다음 추천
                     </span>
                   ) : (
                     <div className="w-8 h-8 rounded-lg bg-white/5 text-[#9CA3AF] group-hover:text-[#F59E0B] flex items-center justify-center transition-colors">
@@ -382,28 +479,46 @@ export default function CategoryHubClient({
                 <p className="font-bold text-white group-hover:text-[#F59E0B] transition-colors text-sm leading-tight mb-1">
                   {cat.label}
                 </p>
-                <p className="text-xs text-[#9CA3AF] leading-snug mb-2.5 min-h-[32px] break-keep">
+                <p className="text-xs text-[#A8B0BE] leading-snug mb-2.5 min-h-[32px] break-keep">
                   {cat.desc}
                 </p>
+
+                {isRecommended && (
+                  <p className="text-xs font-semibold text-[#FBBF24] mb-2">
+                    다음 추천: {cat.index} {cat.label}
+                  </p>
+                )}
+
+                {cat.completionPct === 100 && completedDateText && (
+                  <p className="text-xs text-emerald-300/90 inline-flex items-center gap-1 mb-2">
+                    <Clock size={12} />
+                    {completedDateText} 완료
+                  </p>
+                )}
+
                 {cat.ftcAutoCount > 0 && (
-                  <p className="text-[11px] font-semibold text-emerald-400 mb-2.5">
+                  <p className="text-xs font-semibold text-emerald-400 mb-2">
                     공정위 공식 데이터 {cat.ftcAutoCount}건 자동 반영됨
                   </p>
                 )}
 
                 <div className="w-full bg-white/10 rounded-full h-1.5 mb-2 mt-auto overflow-hidden">
                   <div
-                    className="bg-[#F59E0B] h-1.5 rounded-full transition-all duration-500"
+                    className={`h-1.5 rounded-full transition-all duration-500 ${
+                      cat.completionPct === 100 ? 'bg-emerald-400' : 'bg-[#F59E0B]'
+                    }`}
                     style={{ width: `${cat.completionPct}%` }}
                   />
                 </div>
 
                 <div className="flex items-center justify-between gap-2 w-full">
-                  <span className="text-xs text-[#9CA3AF] tabular-nums">
+                  <span className="text-xs text-[#CBD5E1] tabular-nums">
                     {cat.answeredCount} / {cat.totalCount} 문항
                   </span>
                   {scoreBadge && (
-                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${scoreBadge.cls}`}>
+                    <span
+                      className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${scoreBadge.cls}`}
+                    >
                       {scoreBadge.label}
                     </span>
                   )}
@@ -437,7 +552,9 @@ export default function CategoryHubClient({
                 ) : (
                   <>
                     <BarChart3 size={18} />
-                    {completedCount === CATEGORIES.length ? '최종 리포트 보기' : '중간 점검 리포트 보기'}
+                    {completedCategoriesCount === totalCategoriesCount
+                      ? '최종 리포트 보기'
+                      : '중간 점검 리포트 보기'}
                     <ArrowRight size={17} />
                   </>
                 )}
@@ -456,7 +573,7 @@ export default function CategoryHubClient({
             <div className="space-y-2">
               <button
                 disabled
-                className="w-full bg-white/6 border border-white/10 text-[#717784] font-semibold py-4 rounded-xl text-base cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full bg-white/6 border border-white/10 text-[#9CA3AF] font-semibold py-4 rounded-xl text-base cursor-not-allowed flex items-center justify-center gap-2"
               >
                 <BarChart3 size={18} />
                 리포트 보기

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase/server'
 import { getCachedActiveQuestions } from '@/lib/supabase/queries'
 import { RiskEngine } from '@/lib/risk-engine'
+import { QuestionEngine } from '@/lib/question-engine'
+import { HUB_CATEGORY_STEPS } from '@/lib/session-readiness'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
 import { syncFtcOfficialAnswersForSession } from '@/lib/ftc-auto-answers'
 import { checkRateLimit, isValidUuid, verifySameOrigin } from '@/lib/security'
@@ -256,9 +258,14 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const answeredCount = aList.filter((a) => a.answer_state !== 'not_checked').length
+    const hubQs = qList.filter((q) => q.is_active && HUB_CATEGORY_STEPS.has(q.step_number))
+    const activeQueue = new QuestionEngine({ questions: hubQs, answers: answersMap }).buildQueue()
+    const answeredInQueue = activeQueue.filter((q) => {
+      const a = answersMap[q.id]
+      return a && a.answer_state !== 'not_checked'
+    }).length
     const latestPct =
-      qList.length > 0 ? Math.min(100, Math.round((answeredCount / qList.length) * 100)) : 0
+      activeQueue.length > 0 ? Math.min(100, Math.round((answeredInQueue / activeQueue.length) * 100)) : 0
     const newStatus = latestPct >= 100 ? 'completed' : 'in_progress'
     if (session.status !== newStatus || session.completion_pct !== latestPct) {
       await admin

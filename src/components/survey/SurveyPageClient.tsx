@@ -1,30 +1,34 @@
 'use client'
 
-import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, FileSearch } from 'lucide-react'
+import { FileSearch } from 'lucide-react'
 import { QuestionEngine } from '@/lib/question-engine'
 import { useSurveyStore, saveAnswer, flushPendingAnswerSaves } from '@/store/surveyStore'
 import QuestionCard, { type SurveyDocExtractionSummary } from '@/components/survey/QuestionCard'
+import SessionProgressHeader from '@/components/session/SessionProgressHeader'
+import { computeUnifiedSessionSummary, VERIFICATION_CATEGORIES } from '@/lib/session-readiness'
+import type { FtcBrandSummary } from '@/lib/ftc-api'
 import { trackFunnelEvent } from '@/lib/analytics'
-import type { Question, QuestionAnswer, AnswerState, SourceType } from '@/types'
+import type { Brand, DocumentExtraction, Question, QuestionAnswer, AnswerState, SourceType } from '@/types'
 
-const CATEGORY_MAP: Record<number, { label: string }> = {
-  1: { label: '나의 창업 상황' },
-  3: { label: '본사 상담 내용' },
-  4: { label: '투자금/비용 확인' },
-  5: { label: '매출/수익 확인' },
-  6: { label: '계약조건 확인' },
-  7: { label: '본사/가맹점 확인' },
-}
+const CATEGORY_MAP: Record<number, { label: string }> = Object.fromEntries(
+  VERIFICATION_CATEGORIES.map((c) => [c.step, { label: c.label }])
+)
 
 interface SurveyPageClientProps {
   sessionId: string
   initialQuestions: Question[]
+  allQuestions?: Question[]
   initialAnswers: QuestionAnswer[]
+  allSessionAnswers?: QuestionAnswer[]
+  extractions?: DocumentExtraction[]
+  ftcSummary?: FtcBrandSummary | null
   stepNumber?: number | null
+  focusQuestionKey?: string | null
   isPremium?: boolean
+  brand?: Brand
   brandName?: string
   docExtractionsByField?: Record<string, SurveyDocExtractionSummary>
 }
@@ -32,9 +36,15 @@ interface SurveyPageClientProps {
 export default function SurveyPageClient({
   sessionId,
   initialQuestions,
+  allQuestions,
   initialAnswers,
+  allSessionAnswers,
+  extractions = [],
+  ftcSummary,
   stepNumber,
+  focusQuestionKey,
   isPremium = false,
+  brand,
   brandName = '',
   docExtractionsByField,
 }: SurveyPageClientProps) {
@@ -85,12 +95,55 @@ export default function SurveyPageClient({
       skipDisclosureAutoFilled: true,
     }).buildQueue()
 
+    if (focusQuestionKey) {
+      const focused = queue.find((q) => q.question_key === focusQuestionKey)
+      if (focused) return focused
+    }
+
     const firstUnanswered = queue.find((q) => {
       const a = initialMap[q.id]
       return !a || a.answer_state === 'not_checked'
     })
     return firstUnanswered ?? queue[0] ?? null
   })
+
+  // 진입 시점 전체 진행률·준비도를 기록해 영역 완료 시 변화 피드백(진행률/점수 차) 전달
+  const baselineSummary = useMemo(() => {
+    const qsForSummary = allQuestions && allQuestions.length > 0 ? allQuestions : initialQuestions
+    const ansForSummary = allSessionAnswers ?? initialAnswers
+    return computeUnifiedSessionSummary({
+      sessionId,
+      brand: brand ?? ({ id: sessionId, user_id: '', brand_name: brandName, hq_name: '', created_at: '' } as Brand),
+      questions: qsForSummary,
+      answers: ansForSummary,
+      extractions,
+      ftcSummary,
+    })
+  }, [sessionId, brand, brandName, allQuestions, initialQuestions, allSessionAnswers, initialAnswers, extractions, ftcSummary])
+
+  const entryBaselineRef = useRef({
+    pct: baselineSummary.overallProgressPct,
+    score: baselineSummary.readinessScore,
+  })
+
+  const liveSummary = useMemo(() => {
+    const qsForSummary = allQuestions && allQuestions.length > 0 ? allQuestions : initialQuestions
+    const mergedByQId: Record<string, QuestionAnswer> = {}
+    for (const a of allSessionAnswers ?? initialAnswers) {
+      mergedByQId[a.question_id] = a
+    }
+    for (const [qId, a] of Object.entries(activeAnswers)) {
+      mergedByQId[qId] = a
+    }
+    return computeUnifiedSessionSummary({
+      sessionId,
+      brand: brand ?? ({ id: sessionId, user_id: '', brand_name: brandName, hq_name: '', created_at: '' } as Brand),
+      questions: qsForSummary,
+      answers: Object.values(mergedByQId),
+      extractions,
+      ftcSummary,
+    })
+  }, [sessionId, brand, brandName, allQuestions, initialQuestions, allSessionAnswers, initialAnswers, activeAnswers, extractions, ftcSummary])
 
   useEffect(() => {
     if (engine.buildQueue().length === 0) {
@@ -156,7 +209,9 @@ export default function SurveyPageClient({
           brand_name: brandName,
           channel: `step_${stepNumber}`,
         })
-        router.push(`/session/${sessionId}?completed=${stepNumber}`)
+        router.push(
+          `/session/${sessionId}?completed=${stepNumber}&hub=1&prev_pct=${entryBaselineRef.current.pct}&prev_score=${entryBaselineRef.current.score}`
+        )
         return
       }
       setIsReportLoading(true)
@@ -228,40 +283,29 @@ export default function SurveyPageClient({
 
   return (
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-[#0B0C10]">
-      <header className="shrink-0 bg-[#0B0C10]/95 backdrop-blur-md border-b border-white/10 z-30">
-        <div className="max-w-2xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={async () => {
-              await flushPendingAnswerSaves()
-              router.push(`/session/${sessionId}?hub=1`)
-            }}
-            className="text-sm font-medium text-[#9CA3AF] hover:text-white transition-colors inline-flex items-center gap-1 shrink-0 min-h-[36px] -ml-1 px-1 cursor-pointer"
-          >
-            <ArrowLeft size={15} />
-            나가기
-          </button>
-          <div className="flex flex-col items-center min-w-0">
-            <span className="text-xs sm:text-sm font-bold text-white truncate text-center min-w-0">
-              {categoryInfo ? categoryInfo.label : progress.stepLabel}
-            </span>
-            {autoSkippedCount > 0 && (
-              <span className="text-[10px] font-semibold text-emerald-400 truncate">
-                공정위 공식 데이터 {autoSkippedCount}문항 자동 반영(생략됨)
-              </span>
-            )}
-          </div>
-          <span className="text-xs font-bold text-[#F59E0B] shrink-0 tabular-nums">
-            {String(progress.current).padStart(2, '0')} / {String(progress.total).padStart(2, '0')}
-          </span>
-        </div>
-        <div className="h-[2px] bg-white/10">
-          <div
-            className="h-[2px] bg-[#F59E0B] transition-all duration-300 ease-out"
-            style={{ width: `${progress.percentage}%` }}
-          />
-        </div>
-      </header>
+      <SessionProgressHeader
+        backLabel="허브로"
+        onBackClick={async () => {
+          await flushPendingAnswerSaves()
+          router.push(`/session/${sessionId}?hub=1`)
+        }}
+        title={categoryInfo ? categoryInfo.label : progress.stepLabel}
+        subtitle={
+          autoSkippedCount > 0
+            ? `${brandName} · 공정위 ${autoSkippedCount}문항 자동 반영`
+            : brandName
+        }
+        overallPct={liveSummary.overallProgressPct}
+        answeredCount={liveSummary.answeredCount}
+        totalQuestions={liveSummary.totalQuestions}
+        completedCategories={liveSummary.completedCategoriesCount}
+        totalCategories={liveSummary.totalCategoriesCount}
+        readinessScore={liveSummary.readinessScore}
+        stepProgress={{
+          current: progress.current,
+          total: progress.total,
+        }}
+      />
 
       <div className="flex-1 min-h-0 flex flex-col">
         {stepNumber === 6 && (
