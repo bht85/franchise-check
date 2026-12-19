@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import SiteFooter from '@/components/layout/SiteFooter'
+import MetricCard from '@/components/ui/MetricCard'
 import FtcDeepInsights from '@/components/ftc/FtcDeepInsights'
 import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
 import FunnelTracker from '@/components/analytics/FunnelTracker'
@@ -355,69 +356,81 @@ export default async function BrandDetailSeoPage({ params }: Props) {
             </div>
           </div>
 
-          {/* 핵심 4개 KPI */}
+          {/* 핵심 4개 KPI (공통 MetricCard 컴포넌트 사용) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
-            <div className="bg-[#0B0C10] border border-white/12 rounded-xl p-4">
-              <p className="text-xs text-[#9CA3AF] flex items-center gap-1 mb-1">
-                <Store size={13} className="text-[#F59E0B] shrink-0" />
-                전국 가맹점 수
-              </p>
-              <p className="text-xl font-extrabold text-white tabular-nums">
-                {brand.storeCount.toLocaleString()}개
-              </p>
-              <p className="text-xs text-[#9CA3AF] mt-1 tabular-nums break-keep">
-                {typeof brand.directStoreCount === 'number'
+            <MetricCard
+              label="전국 가맹점 수"
+              icon={<Store size={13} className="text-[#F59E0B] shrink-0" />}
+              value={`${brand.storeCount.toLocaleString()}개`}
+              subtext={
+                typeof brand.directStoreCount === 'number'
                   ? `직영 ${brand.directStoreCount.toLocaleString()}개 · 신규 +${brand.newCount.toLocaleString()}`
-                  : `신규 개점 +${brand.newCount.toLocaleString()}개`}
-              </p>
-            </div>
+                  : `신규 개점 +${brand.newCount.toLocaleString()}개`
+              }
+              source={`공정위 ${brand.year} 공시`}
+              criteriaLink={{ label: '지역 분포', href: '#ftc-insights' }}
+            />
 
-            <div className="bg-[#0B0C10] border border-white/12 rounded-xl p-4">
-              <p className="text-xs text-[#9CA3AF] flex items-center gap-1 mb-1">
-                <TrendingUp size={13} className="text-[#F59E0B] shrink-0" />
-                공식 월평균 매출
-              </p>
-              <p className="text-xl font-extrabold text-[#F59E0B] tabular-nums">{salesTxt}</p>
-              <p className="text-xs text-[#9CA3AF] mt-1 tabular-nums break-keep">
-                {bench && bench.avgMonthlySalesWon > 0
-                  ? `${categoryLabel} 평균 ${formatKRW(bench.avgMonthlySalesWon)}${
-                      salesDiffPct !== null ? ` (${salesDiffPct >= 0 ? `+${salesDiffPct}` : salesDiffPct}%)` : ''
-                    }`
-                  : '연매출 12개월 환산'}
-              </p>
-            </div>
+            <MetricCard
+              label="공식 월평균 매출"
+              icon={<TrendingUp size={13} className="text-[#F59E0B] shrink-0" />}
+              value={salesTxt}
+              tone="accent"
+              statusBadge={
+                salesDiffPct !== null
+                  ? {
+                      level: salesDiffPct >= 0 ? 'safe' : salesDiffPct <= -20 ? 'danger' : 'caution',
+                      label: `업종 ${salesDiffPct >= 0 ? `+${salesDiffPct}` : salesDiffPct}%`,
+                    }
+                  : undefined
+              }
+              subtext={
+                bench && bench.avgMonthlySalesWon > 0
+                  ? `${categoryLabel} 평균 ${formatKRW(bench.avgMonthlySalesWon)}`
+                  : '연매출 12개월 환산'
+              }
+              source={`공정위 ${brand.year} 공시`}
+              criteriaLink={{ label: '매출 추세', href: '#ftc-insights' }}
+            />
 
-            <div className="bg-[#0B0C10] border border-white/12 rounded-xl p-4">
-              <p className="text-xs text-[#9CA3AF] flex items-center gap-1 mb-1">
-                <Wallet size={13} className="text-[#F59E0B] shrink-0" />
-                공식 초기 창업비
-              </p>
-              <p className="text-xl font-extrabold text-white tabular-nums">{costTxt}</p>
-              <p className="text-xs text-[#9CA3AF] mt-1 tabular-nums break-keep">
-                가맹·교육·보증·인테리어·기타
-              </p>
-            </div>
+            <MetricCard
+              label="공식 초기 창업비"
+              icon={<Wallet size={13} className="text-[#F59E0B] shrink-0" />}
+              value={costTxt}
+              subtext="가맹·교육·보증·인테리어·기타"
+              source={`공정위 ${brand.year} 공시`}
+              criteriaLink={{ label: '평당 비용', href: '#ftc-insights' }}
+            />
 
-            <div className="bg-[#0B0C10] border border-white/12 rounded-xl p-4">
-              <p className="text-xs text-[#9CA3AF] flex items-center gap-1 mb-1">
-                <AlertTriangle size={13} className="text-[#F59E0B] shrink-0" />
-                해지 · 종료율
-              </p>
-              <p
-                className={`text-xl font-extrabold tabular-nums ${
+            <MetricCard
+              label="해지 · 종료율"
+              icon={<AlertTriangle size={13} className="text-[#F59E0B] shrink-0" />}
+              value={`${brand.closureRatePct}%`}
+              tone={
+                brand.closureRatePct >= 12
+                  ? 'danger'
+                  : brand.closureRatePct >= 6
+                  ? 'caution'
+                  : 'positive'
+              }
+              statusBadge={{
+                level:
                   brand.closureRatePct >= 12
-                    ? 'text-rose-400'
+                    ? 'danger'
                     : brand.closureRatePct >= 6
-                    ? 'text-[#F59E0B]'
-                    : 'text-emerald-400'
-                }`}
-              >
-                {brand.closureRatePct}%
-              </p>
-              <p className="text-xs text-[#9CA3AF] mt-1 tabular-nums">
-                {bench ? `업종 평균 ${bench.avgClosureRatePct}%` : `해지·종료 ${brand.closureCount}개`}
-              </p>
-            </div>
+                    ? 'caution'
+                    : 'safe',
+                label:
+                  brand.closureRatePct >= 12
+                    ? '위험'
+                    : brand.closureRatePct >= 6
+                    ? '주의'
+                    : '안정',
+              }}
+              subtext={bench ? `업종 평균 ${bench.avgClosureRatePct}%` : `해지·종료 ${brand.closureCount}개`}
+              source={`공정위 ${brand.year} 공시`}
+              criteriaLink={{ label: '해석 보기', href: '#brand-interpretation' }}
+            />
           </div>
           {/* 데이터 출처 및 기준연도 명시 */}
           <div className="mt-4 pt-3 border-t border-white/8 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9CA3AF]">
@@ -432,7 +445,7 @@ export default async function BrandDetailSeoPage({ params }: Props) {
         </header>
 
         {/* 브랜드별 수치 기반 고유 해석 리포트 */}
-        <section className="bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-7 space-y-4">
+        <section id="brand-interpretation" className="bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-7 space-y-4">
           <div>
             <p className="text-[11px] font-black tracking-wider text-[#F59E0B] uppercase mb-1">
               DATA INTERPRETATION
@@ -459,7 +472,7 @@ export default async function BrandDetailSeoPage({ params }: Props) {
         </section>
 
         {/* 공정위 심층 지표 (3개년 추세 · 평당 시뮬레이터 · 시/도 분포 · 인테리어 · 본사 재무 · 법 위반) */}
-        <section className="bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-7">
+        <section id="ftc-insights" className="bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-7">
           <FtcDeepInsights
             brandName={brand.brandName}
             businessStartDate={brand.businessStartDate}

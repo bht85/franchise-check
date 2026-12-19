@@ -3,9 +3,10 @@ import DashboardHeader from '@/components/layout/DashboardHeader'
 import BrandCompareClient from '@/components/compare/BrandCompareClient'
 import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
 import { compareFtcBrands } from '@/lib/ftc-api'
+import { getServerPersonalization } from '@/lib/server-personalization'
 import { safeJsonLd } from '@/lib/security'
 
-export const revalidate = 3600
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: '프랜차이즈 브랜드 한눈에 비교표 (매출·창업비·폐점률 맞대결) | 가맹검증',
@@ -20,12 +21,10 @@ export const metadata: Metadata = {
 }
 
 export default async function BrandComparePage() {
-  const initialDefaultBrands = await compareFtcBrands([
-    '메가커피',
-    '컴포즈커피',
-    '빽다방',
-    '더벤티',
-  ]).catch(() => [])
+  const [personalization, initialDefaultBrands] = await Promise.all([
+    getServerPersonalization(),
+    compareFtcBrands(['메가커피', '컴포즈커피', '빽다방', '더벤티']).catch(() => []),
+  ])
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -42,12 +41,15 @@ export default async function BrandComparePage() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
+    <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC] pb-20 md:pb-0">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
-      <DashboardHeader />
+      <DashboardHeader
+        initialLoggedIn={personalization.isLoggedIn}
+        initialAvatarUrl={personalization.avatarUrl}
+      />
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <div className="max-w-2xl mb-8">
@@ -65,7 +67,12 @@ export default async function BrandComparePage() {
           </p>
         </div>
 
-        <BrandCompareClient initialDefaultBrands={initialDefaultBrands} />
+        <BrandCompareClient
+          isLoggedIn={personalization.isLoggedIn}
+          savedCompares={personalization.savedCompares}
+          sessionBrands={personalization.sessionBrands}
+          initialDefaultBrands={initialDefaultBrands}
+        />
 
         <div className="mt-10">
           <ConsultationLeadCard

@@ -22,11 +22,14 @@ export const OPERATOR_INFO = {
 
 /**
  * 한시적 무료 프로모션 운영 설정
- * 종료일 확정 시 promoEndDate 및 postPromoPolicy 문구를 한 곳에서 수정하면
- * 이용 안내(/pricing), 약관(/terms), 온보딩/검증 화면에 일괄 반영됩니다.
+ * 관리자 환경변수(NEXT_PUBLIC_PROMO_END_DATE) 또는 아래 promoEndDate 값을 채우면
+ * 홈, 대시보드, 이용 안내(/pricing), 이용약관(/terms)에 일괄 반영됩니다.
+ * 실제 종료일이 확정되기 전(대괄호 플레이스홀더/빈 값)에는 종료일 문구를 화면에 노출하지 않습니다.
  */
 export const PROMO_INFO = {
-  promoEndDate: '[프로모션 종료일 입력: 예) 2026년 O월 O일 24:00까지]',
+  promoEndDate:
+    process.env.NEXT_PUBLIC_PROMO_END_DATE?.trim() ||
+    '[프로모션 종료일 입력: 예) 2026년 O월 O일 24:00까지]',
   maxFreeBrands: 30,
   dailyAiScanLimit: 5,
   postPromoPolicy:
@@ -36,6 +39,10 @@ export const PROMO_INFO = {
 export function isRealOperatorField(value: string): boolean {
   const trimmed = value.trim()
   return Boolean(trimmed) && !(trimmed.startsWith('[') && trimmed.endsWith(']'))
+}
+
+export function getPublishedPromoEndDate(): string | null {
+  return isRealOperatorField(PROMO_INFO.promoEndDate) ? PROMO_INFO.promoEndDate.trim() : null
 }
 
 export function getPublishedOperatorInfo() {

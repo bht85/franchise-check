@@ -1,13 +1,15 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Plus, UserCircle, LogOut, CheckCircle2, ArrowRight, X } from 'lucide-react'
+import { Plus, UserCircle, LogOut, CheckCircle2, ArrowRight, X, ChevronDown } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
+import BrandLogo from '@/components/ui/BrandLogo'
 import OnboardingModal from '@/components/ui/OnboardingModal'
 import MobileNavMenu from '@/components/layout/MobileNavMenu'
+import MobileBottomNav from '@/components/layout/MobileBottomNav'
 import { useLoginHref } from '@/lib/use-login-href'
 
 interface DashboardHeaderProps {
@@ -27,8 +29,38 @@ export default function DashboardHeader({
   const supabase = createSupabaseBrowserClient()
   const [avatarUrl, setAvatarUrl] = useState<string | null>(initialAvatarUrl ?? null)
   const [isLoggedIn, setIsLoggedIn] = useState(initialLoggedIn ?? false)
-  const [isAuthChecking, setIsAuthChecking] = useState(initialLoggedIn === undefined)
+  const [isAuthChecking, setIsAuthChecking] = useState(() => {
+    if (initialLoggedIn !== undefined) return false
+    if (typeof document !== 'undefined') {
+      return document.cookie.split(';').some((part) => part.trim().startsWith('sb-'))
+    }
+    return false
+  })
   const [unlockToastOpen, setUnlockToastOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!moreOpen) return
+    const onOutside = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        setMoreOpen(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreOpen(false)
+    }
+    document.addEventListener('mousedown', onOutside)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onOutside)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [moreOpen])
+
+  useEffect(() => {
+    Promise.resolve().then(() => setMoreOpen(false))
+  }, [pathname])
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.sessionStorage.getItem('fc_just_unlocked_toast') === '1') {
@@ -70,43 +102,64 @@ export default function DashboardHeader({
       })
   }, [supabase, initialLoggedIn])
 
-  const navItems = [
-    ...(isLoggedIn ? [{ href: '/dashboard', label: '대시보드' }] : []),
-    { href: '/compare', label: '브랜드 비교표' },
+  // 데스크톱 상단바는 핵심 4개 + "더보기"로 정리해 좁은 화면에서도 잘림·겹침 방지
+  const coreNavItems = isLoggedIn
+    ? [
+        { href: '/dashboard', label: '대시보드' },
+        { href: '/compare', label: '브랜드 비교' },
+        { href: '/grants', label: '지원금' },
+        { href: '/tools', label: '계산기' },
+      ]
+    : [
+        { href: '/compare', label: '브랜드 비교' },
+        { href: '/area', label: '상권 밀집도' },
+        { href: '/grants', label: '지원금' },
+        { href: '/tools', label: '계산기' },
+      ]
+
+  const moreNavItems = [
+    ...(isLoggedIn ? [{ href: '/area', label: '상권 밀집도' }] : []),
+    { href: '/pricing', label: '이용 안내' },
+    { href: '/resources', label: '계약 전 확인처' },
+    { href: '/about', label: '회사 소개' },
+  ]
+
+  const mobileDrawerItems = [
+    ...(isLoggedIn ? [{ href: '/dashboard', label: '대시보드', highlight: true }] : []),
+    { href: '/compare', label: '브랜드 비교표', highlight: !isLoggedIn },
     { href: '/area', label: '상권 밀집도' },
     { href: '/grants', label: '지원금 공고' },
     { href: '/tools', label: '무료 계산기' },
     { href: '/pricing', label: '이용 안내' },
+    { href: '/resources', label: '계약 전 확인처' },
+    { href: '/session/new', label: '새 브랜드 검증' },
   ]
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
     router.push('/')
+    router.refresh()
   }
 
   return (
     <>
-    <header className="sticky top-0 z-40 bg-[#0B0C10]/92 backdrop-blur-md border-b border-white/10">
-      <div className="max-w-5xl h-14 sm:h-16 mx-auto px-4 sm:px-6 flex justify-between items-center gap-3 sm:gap-4">
-        <div className="flex items-center gap-7 min-w-0">
-          <Link href={isLoggedIn ? '/dashboard' : '/'} className="flex items-center gap-2.5 shrink-0">
-            <img
-              src="/logo.jpg"
-              alt="가맹검증 로고"
-              className="w-8 h-8 rounded-lg object-cover ring-1 ring-white/15"
-            />
-            <span className="text-[17px] font-bold text-white tracking-tight">가맹검증</span>
+    <header className="sticky top-0 z-40 bg-[#0B0C10]/94 backdrop-blur-md border-b border-white/10">
+      <div className="max-w-6xl h-14 sm:h-16 mx-auto px-4 sm:px-6 flex justify-between items-center gap-3">
+        <div className="flex items-center gap-5 lg:gap-7 shrink-0">
+          <Link href={isLoggedIn ? '/dashboard' : '/'} className="flex items-center gap-2 shrink-0">
+            <BrandLogo size="md" />
+            <span className="text-[17px] font-bold text-white tracking-tight whitespace-nowrap">가맹검증</span>
           </Link>
 
           <nav className="hidden md:flex items-center gap-1">
-            {navItems.map((item) => {
-              const active = pathname === item.href
+            {coreNavItems.map((item) => {
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap',
+                    'px-2.5 lg:px-3 py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0',
                     active
                       ? 'text-[#F59E0B] bg-white/8 font-semibold'
                       : 'text-[#9CA3AF] hover:text-white hover:bg-white/5'
@@ -116,26 +169,70 @@ export default function DashboardHeader({
                 </Link>
               )
             })}
+
+            <div ref={moreRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setMoreOpen((p) => !p)}
+                aria-expanded={moreOpen}
+                className={cn(
+                  'inline-flex items-center gap-1 px-2.5 lg:px-3 py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap cursor-pointer',
+                  moreNavItems.some((m) => pathname === m.href)
+                    ? 'text-[#F59E0B] bg-white/8 font-semibold'
+                    : 'text-[#9CA3AF] hover:text-white hover:bg-white/5'
+                )}
+              >
+                <span>더보기</span>
+                <ChevronDown size={14} className={cn('transition-transform', moreOpen && 'rotate-180')} />
+              </button>
+
+              {moreOpen && (
+                <div className="absolute left-0 top-full mt-2 w-44 rounded-xl bg-[#161820] border border-white/12 shadow-2xl py-1.5 z-50">
+                  {moreNavItems.map((item) => {
+                    const active = pathname === item.href
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMoreOpen(false)}
+                        className={cn(
+                          'block px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap',
+                          active
+                            ? 'text-[#F59E0B] bg-white/6'
+                            : 'text-[#CBD5E1] hover:text-white hover:bg-white/6'
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
           </nav>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           <Link
             href="/session/new"
-            className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm font-bold text-[#0B0C10] bg-[#F59E0B] px-3 sm:px-3.5 py-2 rounded-xl hover:bg-[#FBBF24] transition-all active:scale-[0.98]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 text-xs sm:text-sm font-bold text-[#0B0C10] bg-[#F59E0B] px-3 sm:px-3.5 py-2 rounded-xl hover:bg-[#FBBF24] transition-all active:scale-[0.98]"
           >
             <Plus size={15} strokeWidth={2.5} />
-            <span className="hidden sm:inline">새 브랜드 검증</span>
-            <span className="sm:hidden">새 검증</span>
+            <span className="hidden lg:inline">새 브랜드 검증</span>
+            <span className="lg:hidden">새 검증</span>
           </Link>
 
           {isAuthChecking ? (
             <div
-              className="hidden md:flex items-center gap-2"
+              className="hidden md:flex items-center gap-2 shrink-0"
               aria-hidden="true"
             >
-              <div className="w-20 h-9 rounded-xl bg-white/8 animate-pulse" />
-              <div className="w-20 h-9 rounded-xl bg-white/8 animate-pulse" />
+              <span className="inline-flex items-center justify-center px-3 min-w-[78px] min-h-[40px] rounded-xl bg-white/6 border border-white/10 text-xs font-semibold text-transparent select-none animate-pulse">
+                내 정보
+              </span>
+              <span className="inline-flex items-center justify-center px-3 min-w-[82px] min-h-[40px] rounded-xl bg-white/6 border border-white/10 text-xs font-semibold text-transparent select-none animate-pulse">
+                로그아웃
+              </span>
             </div>
           ) : isLoggedIn ? (
             <>
@@ -162,14 +259,14 @@ export default function DashboardHeader({
           ) : (
             <Link
               href={loginHref}
-              className="hidden md:inline-flex items-center min-h-[40px] text-sm font-semibold text-white bg-white/8 border border-white/12 hover:bg-white/14 px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap"
+              className="hidden md:inline-flex items-center min-h-[40px] text-sm font-semibold text-white bg-white/8 border border-white/12 hover:bg-white/14 px-3.5 py-2 rounded-xl transition-colors whitespace-nowrap shrink-0"
             >
               로그인
             </Link>
           )}
 
           <MobileNavMenu
-            items={navItems}
+            items={mobileDrawerItems}
             isLoggedIn={isLoggedIn}
             loginHref={loginHref}
             avatarUrl={avatarUrl}
@@ -178,11 +275,12 @@ export default function DashboardHeader({
         </div>
       </div>
     </header>
+    <MobileBottomNav isLoggedIn={isLoggedIn} />
     <OnboardingModal isLoggedIn={isLoggedIn} />
     {unlockToastOpen && (
       <div
         role="status"
-        className="fixed bottom-5 right-4 left-4 sm:left-auto sm:max-w-md z-50 bg-[#161820] border border-emerald-500/45 rounded-2xl p-4 shadow-2xl flex items-start gap-3"
+        className="fixed bottom-20 md:bottom-5 right-4 left-4 sm:left-auto sm:max-w-md z-50 bg-[#161820] border border-emerald-500/45 rounded-2xl p-4 shadow-2xl flex items-start gap-3"
       >
         <CheckCircle2 size={20} className="text-emerald-400 shrink-0 mt-0.5" />
         <div className="flex-1 min-w-0">

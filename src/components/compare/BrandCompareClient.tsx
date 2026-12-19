@@ -26,6 +26,7 @@ import type { FtcBrandSummary } from '@/lib/ftc-api'
 import type { SavedCompareEntry } from '@/lib/user-matching'
 import { useClientPersonalizationState } from '@/lib/use-client-personalization'
 import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
+import MetricCard from '@/components/ui/MetricCard'
 import { useLoginHref } from '@/lib/use-login-href'
 import { trackFunnelEvent } from '@/lib/analytics'
 
@@ -797,55 +798,61 @@ export default function BrandCompareClient({
         </div>
       ) : (
         <>
-          {/* 3초 핵심 판정 요약 카드 (2개 이상 비교 시 자동 도출) */}
+          {/* 3초 핵심 판정 요약 카드 (공통 MetricCard 컴포넌트 사용) */}
           {brands.length >= 2 && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {winners.bestAreaSalesIdx >= 0 && (
-                <div className="bg-[#13151C] border border-emerald-500/25 rounded-2xl p-4">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-400 mb-1">
-                    <Trophy size={13} />
-                    평당(3.3㎡) 매출 효율 1위
-                  </div>
-                  <p className="text-base font-extrabold text-white truncate">
-                    {brands[winners.bestAreaSalesIdx].brandName}
-                  </p>
-                  <p className="text-xs text-[#9CA3AF] mt-0.5 tabular-nums">
-                    평당 월 {formatKRW(brands[winners.bestAreaSalesIdx].areaMonthlySalesWon)} (전체 월{' '}
-                    {formatKRW(brands[winners.bestAreaSalesIdx].monthlyAvgSalesWon)})
-                  </p>
-                </div>
+                <MetricCard
+                  label="평당(3.3㎡) 매출 효율 1위"
+                  icon={<Trophy size={13} className="text-emerald-400 shrink-0" />}
+                  value={brands[winners.bestAreaSalesIdx].brandName}
+                  tone="positive"
+                  statusBadge={{ level: 'safe', label: '효율 1위' }}
+                  subtext={`평당 월 ${formatKRW(brands[winners.bestAreaSalesIdx].areaMonthlySalesWon)} (전체 월 ${formatKRW(brands[winners.bestAreaSalesIdx].monthlyAvgSalesWon)})`}
+                  source={`공정위 ${brands[winners.bestAreaSalesIdx].year} 공시`}
+                  criteriaLink={{ label: '상세', href: `/brand/${encodeURIComponent(brands[winners.bestAreaSalesIdx].brandName)}` }}
+                  className="bg-[#13151C] border-emerald-500/30"
+                />
               )}
 
               {winners.bestRatioIdx >= 0 && (
-                <div className="bg-[#13151C] border border-[#F59E0B]/30 rounded-2xl p-4">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#F59E0B] mb-1">
-                    <Trophy size={13} />
-                    초기 창업비 대비 매출 효율 1위
-                  </div>
-                  <p className="text-base font-extrabold text-white truncate">
-                    {brands[winners.bestRatioIdx].brandName}
-                  </p>
-                  <p className="text-xs text-[#9CA3AF] mt-0.5 tabular-nums">
-                    초기비 {formatKRW(brands[winners.bestRatioIdx].totalStartupCostWon)} 대비 연매출{' '}
-                    {getSalesToCostRatio(brands[winners.bestRatioIdx])}배
-                  </p>
-                </div>
+                <MetricCard
+                  label="초기 창업비 대비 매출 효율 1위"
+                  icon={<Trophy size={13} className="text-[#F59E0B] shrink-0" />}
+                  value={brands[winners.bestRatioIdx].brandName}
+                  tone="accent"
+                  statusBadge={{ level: 'safe', label: '회수 유리' }}
+                  subtext={`초기비 ${formatKRW(brands[winners.bestRatioIdx].totalStartupCostWon)} 대비 연매출 ${getSalesToCostRatio(brands[winners.bestRatioIdx])}배`}
+                  source={`공정위 ${brands[winners.bestRatioIdx].year} 공시`}
+                  criteriaLink={{ label: '계산기', href: `/tools?brand=${encodeURIComponent(brands[winners.bestRatioIdx].brandName)}` }}
+                  className="bg-[#13151C] border-[#F59E0B]/30"
+                />
               )}
 
               {winners.lowestTurnoverIdx >= 0 && (
-                <div className="bg-[#13151C] border border-sky-500/25 rounded-2xl p-4">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-300 mb-1">
-                    <Trophy size={13} />
-                    점주 유지 안정성 1위 (최저 이탈)
-                  </div>
-                  <p className="text-base font-extrabold text-white truncate">
-                    {brands[winners.lowestTurnoverIdx].brandName}
-                  </p>
-                  <p className="text-xs text-[#9CA3AF] mt-0.5 tabular-nums">
-                    폐점 {brands[winners.lowestTurnoverIdx].closureRatePct}% · 손바뀜 포함{' '}
-                    {brands[winners.lowestTurnoverIdx].turnoverRatePct}%
-                  </p>
-                </div>
+                <MetricCard
+                  label="점주 유지 안정성 1위 (최저 이탈)"
+                  icon={<Trophy size={13} className="text-sky-300 shrink-0" />}
+                  value={brands[winners.lowestTurnoverIdx].brandName}
+                  statusBadge={{
+                    level:
+                      brands[winners.lowestTurnoverIdx].closureRatePct >= 12
+                        ? 'danger'
+                        : brands[winners.lowestTurnoverIdx].closureRatePct >= 6
+                        ? 'caution'
+                        : 'safe',
+                    label:
+                      brands[winners.lowestTurnoverIdx].closureRatePct >= 12
+                        ? '위험'
+                        : brands[winners.lowestTurnoverIdx].closureRatePct >= 6
+                        ? '주의'
+                        : '안정',
+                  }}
+                  subtext={`폐점 ${brands[winners.lowestTurnoverIdx].closureRatePct}% · 손바뀜 포함 ${brands[winners.lowestTurnoverIdx].turnoverRatePct}%`}
+                  source={`공정위 ${brands[winners.lowestTurnoverIdx].year} 공시`}
+                  criteriaLink={{ label: '상세', href: `/brand/${encodeURIComponent(brands[winners.lowestTurnoverIdx].brandName)}` }}
+                  className="bg-[#13151C] border-sky-500/30"
+                />
               )}
             </div>
           )}

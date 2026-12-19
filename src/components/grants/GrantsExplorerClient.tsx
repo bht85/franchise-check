@@ -20,7 +20,7 @@ import {
 } from 'lucide-react'
 import type { BizGrantItem, GrantCategoryFilter } from '@/lib/bizinfo-api'
 import type { PersonalizedMatchContext } from '@/lib/user-matching'
-import { useClientPersonalization } from '@/lib/use-client-personalization'
+import { useClientPersonalizationState } from '@/lib/use-client-personalization'
 import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
 
 interface GrantsExplorerClientProps {
@@ -138,21 +138,24 @@ export default function GrantsExplorerClient({
   const localOffset = globalStart % API_PAGE_SIZE
   const visibleItems = apiItems.slice(localOffset, localOffset + displayPageSize)
 
-  const clientPersonal = useClientPersonalization(initialLoggedIn !== undefined, (loaded) => {
-    if (hasExplicitQuery) return
-    const ctx = loaded.matchContext
-    const shouldAuto = Boolean(
-      ctx &&
-        loaded.hasCustomProfileOrSession &&
-        (ctx.hasRegionPreference || ctx.grantCategory !== 'founder')
-    )
-    if (!shouldAuto || !ctx) return
-    setIsPersonalizedActive(true)
-    setPage(1)
-    if (ctx.grantCategory) setCategory(ctx.grantCategory)
-    if (ctx.hasRegionPreference && ctx.grantRegion) setRegion(ctx.grantRegion)
-    if (ctx.sigunguHint) setSigunguHint(ctx.sigunguHint)
-  })
+  const { data: clientPersonal, isAuthChecking } = useClientPersonalizationState(
+    initialLoggedIn !== undefined,
+    (loaded) => {
+      if (hasExplicitQuery) return
+      const ctx = loaded.matchContext
+      const shouldAuto = Boolean(
+        ctx &&
+          loaded.hasCustomProfileOrSession &&
+          (ctx.hasRegionPreference || ctx.grantCategory !== 'founder')
+      )
+      if (!shouldAuto || !ctx) return
+      setIsPersonalizedActive(true)
+      setPage(1)
+      if (ctx.grantCategory) setCategory(ctx.grantCategory)
+      if (ctx.hasRegionPreference && ctx.grantRegion) setRegion(ctx.grantRegion)
+      if (ctx.sigunguHint) setSigunguHint(ctx.sigunguHint)
+    }
+  )
 
   const isLoggedIn = initialLoggedIn ?? Boolean(clientPersonal?.isLoggedIn)
   const matchContext = initialMatchContext ?? clientPersonal?.matchContext ?? null
@@ -279,6 +282,7 @@ export default function GrantsExplorerClient({
       <PersonalizationNotice
         mode="grants"
         isLoggedIn={isLoggedIn}
+        isAuthLoading={isAuthChecking}
         isPersonalizedActive={isPersonalizedActive}
         summaryLabel={noticeSummaryParts.join(' · ') || '소상공인 맞춤'}
         loginRedirectPath="/grants"

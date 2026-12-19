@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { FileText } from 'lucide-react'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import SiteFooter from '@/components/layout/SiteFooter'
-import { OPERATOR_INFO, PROMO_INFO } from '@/lib/operator-info'
+import { getPublishedOperatorInfo, getPublishedPromoEndDate, OPERATOR_INFO, PROMO_INFO } from '@/lib/operator-info'
+import { getServerHeaderAuth } from '@/lib/server-personalization'
 
 export const metadata: Metadata = {
   title: '이용약관 | 가맹검증',
@@ -12,10 +13,18 @@ export const metadata: Metadata = {
   alternates: { canonical: '/terms' },
 }
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const [promoEndDate, headerAuth] = await Promise.all([
+    Promise.resolve(getPublishedPromoEndDate()),
+    getServerHeaderAuth(),
+  ])
+  const publishedOp = getPublishedOperatorInfo()
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
-      <DashboardHeader />
+      <DashboardHeader
+        initialLoggedIn={headerAuth.isLoggedIn}
+        initialAvatarUrl={headerAuth.avatarUrl}
+      />
 
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6">
         <div>
@@ -26,16 +35,19 @@ export default function TermsPage() {
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             가맹검증 서비스 이용약관
           </h1>
-          <p className="text-xs text-[#9CA3AF] mt-2">
-            운영자: {OPERATOR_INFO.companyName} (사업자등록번호: {OPERATOR_INFO.businessRegNo})
-          </p>
+          {publishedOp.companyName && (
+            <p className="text-xs text-[#9CA3AF] mt-2">
+              운영자: {publishedOp.companyName}
+              {publishedOp.businessRegNo ? ` (사업자등록번호: ${publishedOp.businessRegNo})` : ''}
+            </p>
+          )}
         </div>
 
         <div className="space-y-5 text-sm text-[#CBD5E1] leading-relaxed break-keep">
           <section className="bg-[#13151C] border border-white/10 rounded-2xl p-6 space-y-2">
             <h2 className="text-base font-bold text-white">제1조 (목적 및 서비스 내용)</h2>
             <p className="text-[#9CA3AF]">
-              본 약관은 {OPERATOR_INFO.companyName}(이하 &quot;운영자&quot;)가 운영하는 가맹검증(fc-check.shop) 웹사이트에서 제공하는 공정위 정보공개서 조회, 브랜드 비교, 상권·지원금 조회, 가맹계약 실사 체크리스트 및 AI 문서 요약 서비스의 이용 조건을 정합니다.
+              본 약관은 {publishedOp.companyName ?? OPERATOR_INFO.serviceName}(이하 &quot;운영자&quot;)가 운영하는 가맹검증(fc-check.shop) 웹사이트에서 제공하는 공정위 정보공개서 조회, 브랜드 비교, 상권·지원금 조회, 가맹계약 실사 체크리스트 및 AI 문서 요약 서비스의 이용 조건을 정합니다.
             </p>
           </section>
 
@@ -44,7 +56,7 @@ export default function TermsPage() {
             <ul className="list-disc pl-5 space-y-1.5 text-[#9CA3AF]">
               <li>브랜드 정보공개서 상세(/brand), 브랜드 비교표(/compare), 상권 밀집도(/area), 지원금 공고(/grants), 손익계산기(/tools)는 로그인·연락처 입력 없이 상시 무료로 이용할 수 있습니다.</li>
               <li>
-                현재 한시적 무료 프로모션 기간({PROMO_INFO.promoEndDate})으로, 로그인 후 창업 조건(희망 지역·업종·자기자본·오픈 시기)을 입력한 회원은 개인별 계약 체크리스트 검증 및 AI 문서 스캔을 추가 결제 없이 무료로 이용할 수 있습니다(안정적 운영을 위해 계정당 최대 {PROMO_INFO.maxFreeBrands}개 브랜드, AI 스캔 1일 {PROMO_INFO.dailyAiScanLimit}회 상한 적용).
+                현재 한시적 무료 프로모션 기간{promoEndDate ? `(${promoEndDate})` : ''}으로, 로그인 후 창업 조건(희망 지역·업종·자기자본·오픈 시기)을 입력한 회원은 개인별 계약 체크리스트 검증 및 AI 문서 스캔을 추가 결제 없이 무료로 이용할 수 있습니다(안정적 운영을 위해 계정당 최대 {PROMO_INFO.maxFreeBrands}개 브랜드, AI 스캔 1일 {PROMO_INFO.dailyAiScanLimit}회 상한 적용).
               </li>
               <li>{PROMO_INFO.postPromoPolicy}</li>
             </ul>
@@ -61,7 +73,11 @@ export default function TermsPage() {
             <h2 className="text-base font-bold text-white">제4조 (운영자 연락처 및 분쟁 해결)</h2>
             <p className="text-[#9CA3AF]">
               서비스 이용 및 환불 관련 문의는{' '}
-              <strong className="text-white">{OPERATOR_INFO.contactEmail}</strong> 또는{' '}
+              {publishedOp.contactEmail && (
+                <>
+                  <strong className="text-white">{publishedOp.contactEmail}</strong> 또는{' '}
+                </>
+              )}
               <Link href="/contact" className="text-[#F59E0B] underline">
                 문의하기 페이지
               </Link>

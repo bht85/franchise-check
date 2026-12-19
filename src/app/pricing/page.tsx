@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { Check, ArrowRight, ShieldCheck, Layers, FileSearch, Handshake } from 'lucide-react'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import SiteFooter from '@/components/layout/SiteFooter'
-import { PROMO_INFO } from '@/lib/operator-info'
+import { getPublishedPromoEndDate, PROMO_INFO } from '@/lib/operator-info'
+import { getServerHeaderAuth } from '@/lib/server-personalization'
 
 export const metadata: Metadata = {
   title: '이용 안내 · 상시 무료 · 기간 한정 계약 검증 | 가맹검증',
@@ -26,10 +27,17 @@ function FeatureItem({ text, highlight = false }: { text: string; highlight?: bo
   )
 }
 
-export default function PricingGuidePage() {
+export default async function PricingGuidePage() {
+  const [promoEndDate, headerAuth] = await Promise.all([
+    Promise.resolve(getPublishedPromoEndDate()),
+    getServerHeaderAuth(),
+  ])
   return (
     <div className="min-h-[100dvh] bg-[#0B0C10] text-white">
-      <DashboardHeader />
+      <DashboardHeader
+        initialLoggedIn={headerAuth.isLoggedIn}
+        initialAvatarUrl={headerAuth.avatarUrl}
+      />
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
         <div className="max-w-2xl mb-10 sm:mb-12">
@@ -47,7 +55,9 @@ export default function PricingGuidePage() {
           <div className="mt-4 bg-[#13151C] border border-white/10 rounded-xl p-4 text-xs text-[#CBD5E1] space-y-1.5 break-keep">
             <p>
               • <strong className="text-[#F59E0B]">프로모션 기간:</strong>{' '}
-              <span className="text-white font-semibold">{PROMO_INFO.promoEndDate}</span>
+              <span className="text-white font-semibold">
+                {promoEndDate ?? '한시적 무료 운영 중 (종료 전 사전 공지)'}
+              </span>
             </p>
             <p className="text-[#9CA3AF] leading-relaxed">
               • <strong className="text-[#CBD5E1]">종료 후 기존 이용자 안내:</strong>{' '}

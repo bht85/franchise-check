@@ -10,6 +10,7 @@ import {
 
 export interface ServerPersonalizationResult {
   isLoggedIn: boolean
+  avatarUrl: string | null
   hasCustomProfileOrSession: boolean
   matchContext: PersonalizedMatchContext | null
   savedCalculator: ToolCalculatorPrefs | null
@@ -20,6 +21,7 @@ export interface ServerPersonalizationResult {
 
 const EMPTY_PERSONALIZATION: ServerPersonalizationResult = {
   isLoggedIn: false,
+  avatarUrl: null,
   hasCustomProfileOrSession: false,
   matchContext: null,
   savedCalculator: null,
@@ -32,7 +34,8 @@ const EMPTY_PERSONALIZATION: ServerPersonalizationResult = {
  * user.id 기반 개인화 컨텍스트 조회 (SSR 및 /api/profile?full=1 공용 헬퍼)
  */
 export async function fetchUserPersonalizationByUserId(
-  userId: string
+  userId: string,
+  avatarUrl: string | null = null
 ): Promise<ServerPersonalizationResult> {
   try {
     const admin = createSupabaseAdminClient()
@@ -116,6 +119,7 @@ export async function fetchUserPersonalizationByUserId(
 
     return {
       isLoggedIn: true,
+      avatarUrl,
       hasCustomProfileOrSession,
       matchContext,
       savedCalculator,
@@ -149,8 +153,38 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
       return { ...EMPTY_PERSONALIZATION }
     }
 
-    return await fetchUserPersonalizationByUserId(user.id)
+    const avatarUrl =
+      (user.user_metadata?.avatar_url as string | undefined) ||
+      (user.user_metadata?.picture as string | undefined) ||
+      null
+    return await fetchUserPersonalizationByUserId(user.id, avatarUrl)
   } catch {
     return { ...EMPTY_PERSONALIZATION }
+  }
+}
+
+export async function getServerHeaderAuth(): Promise<{
+  isLoggedIn: boolean
+  avatarUrl: string | null
+}> {
+  const cookieStore = await cookies()
+  const hasAuthCookie = cookieStore.getAll().some((c) => c.name.startsWith('sb-'))
+  if (!hasAuthCookie) {
+    return { isLoggedIn: false, avatarUrl: null }
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) return { isLoggedIn: false, avatarUrl: null }
+    const avatarUrl =
+      (user.user_metadata?.avatar_url as string | undefined) ||
+      (user.user_metadata?.picture as string | undefined) ||
+      null
+    return { isLoggedIn: true, avatarUrl }
+  } catch {
+    return { isLoggedIn: false, avatarUrl: null }
   }
 }

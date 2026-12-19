@@ -22,6 +22,7 @@ import type { FtcBrandSummary } from '@/lib/ftc-api'
 import type { ToolCalculatorPrefs } from '@/lib/user-matching'
 import { useClientPersonalizationState } from '@/lib/use-client-personalization'
 import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
+import MetricCard from '@/components/ui/MetricCard'
 import { useLoginHref } from '@/lib/use-login-href'
 import { trackFunnelEvent } from '@/lib/analytics'
 import { formatKRW } from '@/types'
@@ -201,6 +202,12 @@ export default function FreeToolsClient({
   const [isSaving, setIsSaving] = useState(false)
   const [saveStatus, setSaveStatus] = useState<'saved' | 'error' | null>(null)
   const [isBrandHydrating, setIsBrandHydrating] = useState(() => Boolean(urlBrandParam))
+  const [hasActiveCalc, setHasActiveCalc] = useState<boolean>(() =>
+    Boolean(urlBrandParam || savedCalculator)
+  )
+  const [hydratedOwnCapitalMan, setHydratedOwnCapitalMan] = useState<number | null>(
+    ownCapitalMan ?? null
+  )
   const loginHref = useLoginHref('/tools')
 
   // 공정위 공식 브랜드 수치 불러오기 상태
@@ -249,15 +256,15 @@ export default function FreeToolsClient({
     return () => document.removeEventListener('mousedown', onOutside)
   }, [])
 
-  // ── 1) 실수익 · 원금회수(BEP) 상태 (단위: 만원, %) ──
-  const [monthlySales, setMonthlySales] = useState(savedCalculator?.monthlySales ?? 3500)
-  const [cogsPct, setCogsPct] = useState(savedCalculator?.cogsPct ?? 38)
+  // ── 1) 실수익 · 원금회수(BEP) 상태 (초기 일반값 노출 방지: saved/brand/ownCapital 우선 반영) ──
+  const [monthlySales, setMonthlySales] = useState(savedCalculator?.monthlySales ?? 2800)
+  const [cogsPct, setCogsPct] = useState(savedCalculator?.cogsPct ?? 36)
   const [rent, setRent] = useState(savedCalculator?.rent ?? 220)
-  const [labor, setLabor] = useState(savedCalculator?.labor ?? 450)
+  const [labor, setLabor] = useState(savedCalculator?.labor ?? 420)
   const [etcPct, setEtcPct] = useState(savedCalculator?.etcPct ?? 8)
-  const [deliverySharePct, setDeliverySharePct] = useState(savedCalculator?.deliverySharePct ?? 30)
+  const [deliverySharePct, setDeliverySharePct] = useState(savedCalculator?.deliverySharePct ?? 20)
   const [initialInvest, setInitialInvest] = useState(
-    savedCalculator?.initialInvest ?? (ownCapitalMan && ownCapitalMan > 0 ? ownCapitalMan : 8500)
+    savedCalculator?.initialInvest ?? (ownCapitalMan && ownCapitalMan > 0 ? ownCapitalMan : 7500)
   )
 
   const bepResult = useMemo(() => {
@@ -347,7 +354,11 @@ export default function FreeToolsClient({
     }
     hydratedClientCalcRef.current = true
     const calc = loaded.savedCalculator
+    if (loaded.ownCapitalMan && loaded.ownCapitalMan > 0) {
+      setHydratedOwnCapitalMan(loaded.ownCapitalMan)
+    }
     if (calc) {
+      setHasActiveCalc(true)
       setIsRestoredNotice(true)
       setMonthlySales(calc.monthlySales)
       setCogsPct(calc.cogsPct)
@@ -421,12 +432,21 @@ export default function FreeToolsClient({
   }
 
   const toggleExtra = (key: string) => {
+    setHasActiveCalc(true)
     setSelectedExtras((prev) =>
       prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
     )
   }
 
+  const withDirty =
+    <T,>(setter: (val: T) => void) =>
+    (val: T) => {
+      setHasActiveCalc(true)
+      setter(val)
+    }
+
   const applyBrandValues = (item: FtcBrandSummary) => {
+    setHasActiveCalc(true)
     skipNextFtcSearchRef.current = true
     setAppliedFtcBrand(item)
     setFtcQuery(item.brandName)
@@ -489,6 +509,7 @@ export default function FreeToolsClient({
         const data = (await res.json()) as { brand?: FtcBrandSummary | null }
         const top = data.brand
         if (!cancelled && top) {
+          setHasActiveCalc(true)
           skipNextFtcSearchRef.current = true
           setAppliedFtcBrand(top)
           setFtcQuery(top.brandName)
@@ -574,16 +595,17 @@ export default function FreeToolsClient({
   }
 
   const handleResetAllDefaults = () => {
+    setHasActiveCalc(false)
     setIsRestoredNotice(false)
     setAppliedFtcBrand(null)
     setFtcQuery('')
-    setMonthlySales(3500)
-    setCogsPct(38)
+    setMonthlySales(2800)
+    setCogsPct(36)
     setRent(220)
-    setLabor(450)
+    setLabor(420)
     setEtcPct(8)
-    setDeliverySharePct(30)
-    setInitialInvest(8500)
+    setDeliverySharePct(20)
+    setInitialInvest(hydratedOwnCapitalMan && hydratedOwnCapitalMan > 0 ? hydratedOwnCapitalMan : 7500)
     setStorePyeong(15)
     setInteriorPerPyeong(180)
     setHqBaseFees(1500)
@@ -630,6 +652,74 @@ export default function FreeToolsClient({
         로그인하고 내 계산 조건 저장하기
       </Link>
     )
+
+  const isLoadingCalcArea = isBrandHydrating || isAuthChecking
+  const effectiveSourceLabel = appliedFtcBrand
+    ? `공정위 ${appliedFtcBrand.year} 공시 + 사용자 가정`
+    : isRestoredNotice
+    ? '저장된 내 점포 조건 기준'
+    : '사용자 입력 조건 기준'
+
+  const renderPromptPanel = (tab: ToolTab) => (
+    <div className="lg:col-span-5 bg-[#13151C] border border-white/12 rounded-2xl p-5 sm:p-6 space-y-5 lg:sticky lg:top-24">
+      <MetricCard
+        size="large"
+        label={
+          tab === 'bep'
+            ? '예상 월 순수익'
+            : tab === 'startup'
+            ? '실제 필요 총현금'
+            : '배달 1건당 실마진'
+        }
+        value="입력 대기"
+        subtext="브랜드 선택·업종 예시 또는 슬라이더를 조절하면 즉시 계산됩니다."
+        source="입력값 기준 실시간 계산"
+      />
+
+      <div className="bg-[#161820] border border-white/10 rounded-xl p-4 space-y-2.5 text-xs text-[#CBD5E1] break-keep">
+        <p className="font-bold text-white">잘못된 기본 예시 대신 내 조건으로 시작하세요</p>
+        <ul className="space-y-1.5 text-[#9CA3AF]">
+          <li>1. 상단 검색창에서 관심 프랜차이즈 공정위 수치 불러오기</li>
+          <li>2. 왼쪽 업종 예시 버튼 클릭 또는 슬라이더 1회 조정</li>
+          {hydratedOwnCapitalMan && hydratedOwnCapitalMan > 0 && (
+            <li className="text-emerald-300 font-semibold">
+              • 등록된 자기자본({hydratedOwnCapitalMan.toLocaleString()}만원)은 투자금에 자동 반영되어 있습니다.
+            </li>
+          )}
+        </ul>
+      </div>
+
+      <div className="space-y-2">
+        {tab === 'bep' && (
+          <button
+            type="button"
+            onClick={() => {
+              const p = BEP_PRESETS[0]
+              setMonthlySales(p.monthlySales)
+              setCogsPct(p.cogsPct)
+              setRent(p.rent)
+              setLabor(p.labor)
+              setEtcPct(p.etcPct)
+              setDeliverySharePct(p.deliverySharePct)
+              if (!hydratedOwnCapitalMan) setInitialInvest(p.initialInvest)
+              setHasActiveCalc(true)
+            }}
+            className="w-full min-h-[44px] py-3 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-bold text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+          >
+            {BEP_PRESETS[0].label} 예시로 계산 시작
+            <ArrowRight size={15} />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setHasActiveCalc(true)}
+          className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-white/8 hover:bg-white/14 border border-white/12 text-xs sm:text-sm font-bold text-white transition-colors cursor-pointer"
+        >
+          현재 설정된 입력값으로 바로 계산하기
+        </button>
+      </div>
+    </div>
+  )
 
   const verifyBrandHref = appliedFtcBrand
     ? `/session/new?brand=${encodeURIComponent(appliedFtcBrand.brandName)}&hq=${encodeURIComponent(appliedFtcBrand.hqName)}`
@@ -805,22 +895,36 @@ export default function FreeToolsClient({
         })}
       </div>
 
-      {isBrandHydrating && (
-        <div className="bg-[#13151C] border border-[#F59E0B]/35 rounded-2xl p-8 sm:p-12 flex flex-col items-center justify-center text-center gap-3">
-          <Loader2 size={24} className="animate-spin text-[#F59E0B]" />
-          <p className="text-sm sm:text-base font-bold text-white">
-            공정위 브랜드 수치를 불러와 계산 중입니다...
-          </p>
-          <p className="text-xs text-[#9CA3AF]">
-            공식 월평균 매출과 초기 창업비용을 반영한 뒤 결과를 표시합니다.
-          </p>
+      {isLoadingCalcArea && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7 bg-[#13151C] border border-white/10 rounded-2xl p-6 space-y-4">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#F59E0B]">
+              <Loader2 size={16} className="animate-spin" />
+              <span>
+                {isBrandHydrating
+                  ? '공정위 브랜드 수치를 불러와 계산 중입니다...'
+                  : '저장된 창업 조건을 확인하고 있습니다...'}
+              </span>
+            </div>
+            <div className="h-16 rounded-xl bg-white/6 animate-pulse" />
+            <div className="h-16 rounded-xl bg-white/6 animate-pulse" />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="h-16 rounded-xl bg-white/6 animate-pulse" />
+              <div className="h-16 rounded-xl bg-white/6 animate-pulse" />
+            </div>
+          </div>
+          <div className="lg:col-span-5 bg-[#13151C] border border-white/10 rounded-2xl p-6 space-y-4">
+            <MetricCard isLoading label="예상 결과" value="" size="large" />
+            <div className="h-24 rounded-xl bg-white/6 animate-pulse" />
+            <div className="h-11 rounded-xl bg-white/6 animate-pulse" />
+          </div>
         </div>
       )}
 
       {/* ──────────────────────────────────────────────────────
           TAB 1: 프랜차이즈 실수익 · 원금회수(BEP) 계산기
       ────────────────────────────────────────────────────── */}
-      {!isBrandHydrating && activeTab === 'bep' && (
+      {!isLoadingCalcArea && activeTab === 'bep' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
@@ -830,16 +934,7 @@ export default function FreeToolsClient({
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  const def = BEP_PRESETS[0]
-                  setMonthlySales(3500)
-                  setCogsPct(38)
-                  setRent(220)
-                  setLabor(450)
-                  setEtcPct(def.etcPct)
-                  setDeliverySharePct(30)
-                  setInitialInvest(8500)
-                }}
+                onClick={handleResetAllDefaults}
                 className="text-xs text-[#9CA3AF] hover:text-white inline-flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw size={12} /> 초기화
@@ -852,15 +947,20 @@ export default function FreeToolsClient({
                   key={preset.label}
                   type="button"
                   onClick={() => {
+                    setHasActiveCalc(true)
                     setMonthlySales(preset.monthlySales)
                     setCogsPct(preset.cogsPct)
                     setRent(preset.rent)
                     setLabor(preset.labor)
                     setEtcPct(preset.etcPct)
                     setDeliverySharePct(preset.deliverySharePct)
-                    setInitialInvest(preset.initialInvest)
+                    setInitialInvest(
+                      hydratedOwnCapitalMan && hydratedOwnCapitalMan > 0
+                        ? hydratedOwnCapitalMan
+                        : preset.initialInvest
+                    )
                   }}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#161820] border border-white/12 text-[#CBD5E1] hover:border-[#F59E0B]/50 hover:text-[#F59E0B] transition-colors cursor-pointer"
+                  className="min-h-[38px] text-xs font-semibold px-3 py-1.5 rounded-full bg-[#161820] border border-white/12 text-[#CBD5E1] hover:border-[#F59E0B]/50 hover:text-[#F59E0B] transition-colors cursor-pointer"
                 >
                   {preset.label}
                 </button>
@@ -875,7 +975,7 @@ export default function FreeToolsClient({
                 max={12000}
                 step={100}
                 unit="만원"
-                onChange={setMonthlySales}
+                onChange={withDirty(setMonthlySales)}
               />
               <NumberSliderField
                 label="원재료 · 본사 물류 원가율"
@@ -885,7 +985,7 @@ export default function FreeToolsClient({
                 step={1}
                 unit="%"
                 hint="외식업 평균 35~45% (필수품목 마진 포함 시 상승)"
-                onChange={setCogsPct}
+                onChange={withDirty(setCogsPct)}
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <NumberSliderField
@@ -895,7 +995,7 @@ export default function FreeToolsClient({
                   max={1500}
                   step={10}
                   unit="만원"
-                  onChange={setRent}
+                  onChange={withDirty(setRent)}
                 />
                 <NumberSliderField
                   label="월 인건비 합계 (알바·직원)"
@@ -904,7 +1004,7 @@ export default function FreeToolsClient({
                   max={2500}
                   step={20}
                   unit="만원"
-                  onChange={setLabor}
+                  onChange={withDirty(setLabor)}
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -916,7 +1016,7 @@ export default function FreeToolsClient({
                   step={5}
                   unit="%"
                   hint="배달 매출분에는 수수료·배달비 약 20% 추가 반영"
-                  onChange={setDeliverySharePct}
+                  onChange={withDirty(setDeliverySharePct)}
                 />
                 <NumberSliderField
                   label="로열티 · 공과금 · 카드수수료율"
@@ -925,7 +1025,7 @@ export default function FreeToolsClient({
                   max={20}
                   step={1}
                   unit="%"
-                  onChange={setEtcPct}
+                  onChange={withDirty(setEtcPct)}
                 />
               </div>
               <NumberSliderField
@@ -936,33 +1036,47 @@ export default function FreeToolsClient({
                 step={500}
                 unit="만원"
                 hint="나중에 돌려받는 임대 보증금은 제외하고 입력해 주세요"
-                onChange={setInitialInvest}
+                onChange={withDirty(setInitialInvest)}
               />
             </div>
           </div>
 
-          {/* 우측 실시간 결과 패널 */}
-          <div className="lg:col-span-5 bg-[#13151C] border border-[#F59E0B]/35 rounded-2xl p-5 sm:p-6 space-y-5 lg:sticky lg:top-24">
-            <div>
-              <p className="text-xs font-black tracking-wider text-[#F59E0B] uppercase mb-1">
-                ESTIMATED NET PROFIT
-              </p>
-              <p className="text-xs text-[#9CA3AF] mb-3">사장님이 매달 손에 쥐는 예상 순수익 (세전)</p>
-              <div
-                className={cn(
-                  'text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight',
-                  bepResult.netProfit > 0 ? 'text-[#F59E0B]' : 'text-rose-400'
-                )}
-              >
-                {bepResult.netProfit > 0 ? '+' : ''}
-                {bepResult.netProfit.toLocaleString()}
-                <span className="text-lg font-semibold text-[#CBD5E1] ml-1">만원 / 월</span>
-              </div>
-              <p className="text-xs text-[#9CA3AF] mt-1.5 tabular-nums">
-                순수익률 <strong className="text-white">{bepResult.profitMargin.toFixed(1)}%</strong> · 손익분기 매출{' '}
-                <strong className="text-white">월 {bepResult.breakEvenSales.toLocaleString()}만원</strong>
-              </p>
-            </div>
+          {/* 우측 실시간 결과 패널 (입력 유도 vs 실시간 MetricCard) */}
+          {!hasActiveCalc ? (
+            renderPromptPanel('bep')
+          ) : (
+            <div className="lg:col-span-5 bg-[#13151C] border border-[#F59E0B]/35 rounded-2xl p-5 sm:p-6 space-y-5 lg:sticky lg:top-24">
+              <MetricCard
+                size="large"
+                label="예상 월 순수익 (세전)"
+                value={`${bepResult.netProfit > 0 ? '+' : ''}${bepResult.netProfit.toLocaleString()}`}
+                unit="만원 / 월"
+                tone={bepResult.netProfit > 0 ? 'accent' : 'danger'}
+                statusBadge={{
+                  level:
+                    bepResult.netProfit <= 0
+                      ? 'danger'
+                      : bepResult.profitMargin < 15
+                      ? 'caution'
+                      : 'safe',
+                  label:
+                    bepResult.netProfit <= 0
+                      ? '적자 위험'
+                      : bepResult.profitMargin < 15
+                      ? '수익성 주의'
+                      : '수익 양호',
+                }}
+                subtext={`순수익률 ${bepResult.profitMargin.toFixed(1)}% · 손익분기 매출 월 ${bepResult.breakEvenSales.toLocaleString()}만원`}
+                source={effectiveSourceLabel}
+                criteriaLink={
+                  appliedFtcBrand
+                    ? {
+                        label: '브랜드 상세',
+                        href: `/brand/${encodeURIComponent(appliedFtcBrand.brandName)}`,
+                      }
+                    : undefined
+                }
+              />
 
             {/* 원금 회수 기간 박스 */}
             <div className="bg-[#161820] border border-white/10 rounded-xl p-4">
@@ -1033,14 +1147,15 @@ export default function FreeToolsClient({
                 <ArrowRight size={16} />
               </Link>
             </div>
-          </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* ──────────────────────────────────────────────────────
           TAB 2: 인테리어 · 숨은 별도공사 총창업비 계산기
       ────────────────────────────────────────────────────── */}
-      {!isBrandHydrating && activeTab === 'startup' && (
+      {!isLoadingCalcArea && activeTab === 'startup' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1051,7 +1166,7 @@ export default function FreeToolsClient({
                 max={60}
                 step={1}
                 unit="평"
-                onChange={setStorePyeong}
+                onChange={withDirty(setStorePyeong)}
               />
               <NumberSliderField
                 label="본사 안내 평당 인테리어비"
@@ -1060,7 +1175,7 @@ export default function FreeToolsClient({
                 max={400}
                 step={10}
                 unit="만원"
-                onChange={setInteriorPerPyeong}
+                onChange={withDirty(setInteriorPerPyeong)}
               />
             </div>
 
@@ -1072,7 +1187,7 @@ export default function FreeToolsClient({
                 max={6000}
                 step={100}
                 unit="만원"
-                onChange={setHqBaseFees}
+                onChange={withDirty(setHqBaseFees)}
               />
               <NumberSliderField
                 label="주방기기 · 가구 · 포스/키오스크"
@@ -1081,7 +1196,7 @@ export default function FreeToolsClient({
                 max={10000}
                 step={100}
                 unit="만원"
-                onChange={setEquipmentCost}
+                onChange={withDirty(setEquipmentCost)}
               />
             </div>
 
@@ -1093,7 +1208,7 @@ export default function FreeToolsClient({
               step={500}
               unit="만원"
               hint="본사 창업비 홍보물에는 점포 보증금·권리금이 빠져 있는 경우가 대부분입니다"
-              onChange={setPropertyCost}
+              onChange={withDirty(setPropertyCost)}
             />
 
             <div className="pt-2">
@@ -1132,21 +1247,29 @@ export default function FreeToolsClient({
             </div>
           </div>
 
-          <div className="lg:col-span-5 bg-[#13151C] border border-[#F59E0B]/35 rounded-2xl p-5 sm:p-6 space-y-5 lg:sticky lg:top-24">
-            <div>
-              <p className="text-xs font-black tracking-wider text-[#F59E0B] uppercase mb-1">
-                REAL CASH REQUIRED
-              </p>
-              <p className="text-xs text-[#9CA3AF] mb-3">오픈까지 실제로 준비해야 하는 예상 총현금</p>
-              <div className="text-4xl sm:text-5xl font-extrabold text-[#F59E0B] tabular-nums tracking-tight">
-                {startupResult.realCashNeeded.toLocaleString()}
-                <span className="text-lg font-semibold text-[#CBD5E1] ml-1">만원</span>
-              </div>
-              <p className="text-xs text-rose-300 mt-1.5 tabular-nums break-keep">
-                본사 기본 안내({startupResult.hqQuotedTotal.toLocaleString()}만원)보다{' '}
-                <strong>+{startupResult.gapAmount.toLocaleString()}만원</strong> 더 필요합니다.
-              </p>
-            </div>
+          {!hasActiveCalc ? (
+            renderPromptPanel('startup')
+          ) : (
+            <div className="lg:col-span-5 bg-[#13151C] border border-[#F59E0B]/35 rounded-2xl p-5 sm:p-6 space-y-5 lg:sticky lg:top-24">
+              <MetricCard
+                size="large"
+                label="오픈까지 실제 필요 총현금"
+                value={startupResult.realCashNeeded.toLocaleString()}
+                unit="만원"
+                tone="accent"
+                statusBadge={{
+                  level:
+                    hydratedOwnCapitalMan && startupResult.realCashNeeded > hydratedOwnCapitalMan
+                      ? 'caution'
+                      : 'safe',
+                  label:
+                    hydratedOwnCapitalMan && startupResult.realCashNeeded > hydratedOwnCapitalMan
+                      ? '추가 자금 필요'
+                      : '예산 확인됨',
+                }}
+                subtext={`본사 기본 안내(${startupResult.hqQuotedTotal.toLocaleString()}만원)보다 +${startupResult.gapAmount.toLocaleString()}만원 더 필요`}
+                source={effectiveSourceLabel}
+              />
 
             <div className="divide-y divide-white/8 text-xs sm:text-sm tabular-nums border-t border-b border-white/10">
               <div className="py-2.5 flex justify-between">
@@ -1190,14 +1313,15 @@ export default function FreeToolsClient({
                 <ArrowRight size={16} />
               </Link>
             </div>
-          </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* ──────────────────────────────────────────────────────
           TAB 3: 배달앱 수수료 · 건당 실마진 계산기
       ────────────────────────────────────────────────────── */}
-      {!isBrandHydrating && activeTab === 'delivery' && (
+      {!isLoadingCalcArea && activeTab === 'delivery' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-3.5">
             <NumberSliderField
@@ -1207,7 +1331,7 @@ export default function FreeToolsClient({
               max={60000}
               step={500}
               unit="원"
-              onChange={setMenuPrice}
+              onChange={withDirty(setMenuPrice)}
             />
             <NumberSliderField
               label="식재료 원가 + 포장용기·일회용품 비용"
@@ -1217,7 +1341,7 @@ export default function FreeToolsClient({
               step={500}
               unit="원"
               hint="소스·음료·봉투·젓가락·보온팩 비용까지 모두 포함해 주세요"
-              onChange={setFoodAndPackCost}
+              onChange={withDirty(setFoodAndPackCost)}
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <NumberSliderField
@@ -1228,7 +1352,7 @@ export default function FreeToolsClient({
                 step={0.2}
                 unit="%"
                 hint="중개수수료(약 7.8~9.8%) + 결제수수료(약 3%)"
-                onChange={setPlatformFeePct}
+                onChange={withDirty(setPlatformFeePct)}
               />
               <NumberSliderField
                 label="점주 부담 배달비 (건당)"
@@ -1237,7 +1361,7 @@ export default function FreeToolsClient({
                 max={6000}
                 step={100}
                 unit="원"
-                onChange={setOwnerDeliveryFee}
+                onChange={withDirty(setOwnerDeliveryFee)}
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1248,7 +1372,7 @@ export default function FreeToolsClient({
                 max={5000}
                 step={200}
                 unit="원"
-                onChange={setCouponAdCost}
+                onChange={withDirty(setCouponAdCost)}
               />
               <NumberSliderField
                 label="매장 월 고정비 (월세+인건비+공과금)"
@@ -1257,30 +1381,38 @@ export default function FreeToolsClient({
                 max={2000}
                 step={20}
                 unit="만원"
-                onChange={setMonthlyFixedForDelivery}
+                onChange={withDirty(setMonthlyFixedForDelivery)}
               />
             </div>
           </div>
 
-          <div className="lg:col-span-5 bg-[#13151C] border border-[#F59E0B]/35 rounded-2xl p-5 sm:p-6 space-y-5 lg:sticky lg:top-24">
-            <div>
-              <p className="text-xs font-black tracking-wider text-[#F59E0B] uppercase mb-1">
-                PROFIT PER ORDER
-              </p>
-              <p className="text-xs text-[#9CA3AF] mb-3">배달 1건 팔았을 때 실제 남는 돈</p>
-              <div
-                className={cn(
-                  'text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight',
-                  deliveryResult.unitMargin > 0 ? 'text-[#F59E0B]' : 'text-rose-400'
-                )}
-              >
-                {deliveryResult.unitMargin.toLocaleString()}
-                <span className="text-lg font-semibold text-[#CBD5E1] ml-1">원 / 건</span>
-              </div>
-              <p className="text-xs text-[#9CA3AF] mt-1.5 tabular-nums">
-                건당 실마진율 <strong className="text-white">{deliveryResult.unitMarginPct.toFixed(1)}%</strong>
-              </p>
-            </div>
+          {!hasActiveCalc ? (
+            renderPromptPanel('delivery')
+          ) : (
+            <div className="lg:col-span-5 bg-[#13151C] border border-[#F59E0B]/35 rounded-2xl p-5 sm:p-6 space-y-5 lg:sticky lg:top-24">
+              <MetricCard
+                size="large"
+                label="배달 1건 팔았을 때 실제 남는 돈"
+                value={deliveryResult.unitMargin.toLocaleString()}
+                unit="원 / 건"
+                tone={deliveryResult.unitMargin > 0 ? 'accent' : 'danger'}
+                statusBadge={{
+                  level:
+                    deliveryResult.unitMargin <= 0
+                      ? 'danger'
+                      : deliveryResult.unitMarginPct < 15
+                      ? 'caution'
+                      : 'safe',
+                  label:
+                    deliveryResult.unitMargin <= 0
+                      ? '역마진'
+                      : deliveryResult.unitMarginPct < 15
+                      ? '마진 낮음'
+                      : '마진 양호',
+                }}
+                subtext={`건당 실마진율 ${deliveryResult.unitMarginPct.toFixed(1)}%`}
+                source={effectiveSourceLabel}
+              />
 
             <div className="bg-[#161820] border border-white/10 rounded-xl p-4">
               <p className="text-xs text-[#9CA3AF] mb-1">
@@ -1336,7 +1468,8 @@ export default function FreeToolsClient({
                 <ArrowRight size={16} />
               </Link>
             </div>
-          </div>
+            </div>
+          )}
         </div>
       )}
     </div>

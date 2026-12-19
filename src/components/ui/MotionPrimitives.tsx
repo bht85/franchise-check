@@ -31,9 +31,9 @@ export function HeroEntrance({ children, delay = 0, className }: RevealProps) {
 
   return (
     <motion.div
-      initial={reduce ? false : { opacity: 0, y: 16 }}
+      initial={reduce ? false : { opacity: 0.98, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.55, delay, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.25, delay: Math.min(delay, 0.08), ease: [0.16, 1, 0.3, 1] }}
       className={className}
     >
       {children}

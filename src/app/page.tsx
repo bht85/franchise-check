@@ -4,15 +4,23 @@ import Link from 'next/link'
 import { ArrowRight, Check, X, Calculator, Scale, MapPin, Landmark, CheckCircle2, AlertTriangle, ShieldAlert } from 'lucide-react'
 import { HeroEntrance, Reveal } from '@/components/ui/MotionPrimitives'
 import PublicBrandLookup from '@/components/home/PublicBrandLookup'
-import MobileNavMenu from '@/components/layout/MobileNavMenu'
+import DashboardHeader from '@/components/layout/DashboardHeader'
 import SiteFooter from '@/components/layout/SiteFooter'
+import BrandLogo from '@/components/ui/BrandLogo'
+import MetricCard from '@/components/ui/MetricCard'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
 import { buildBrandDetailHref, getBrandCanonicalSlug } from '@/lib/brand-slug'
-import { OPERATOR_INFO, PROMO_INFO, getPublishedOperatorInfo } from '@/lib/operator-info'
+import {
+  OPERATOR_INFO,
+  PROMO_INFO,
+  getPublishedOperatorInfo,
+  getPublishedPromoEndDate,
+} from '@/lib/operator-info'
+import { getServerHeaderAuth } from '@/lib/server-personalization'
 import { safeJsonLd } from '@/lib/security'
 import { formatKRW } from '@/types'
 
-export const revalidate = 3600
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   alternates: {
@@ -91,24 +99,31 @@ const POPULAR_SEO_BRANDS = [
   '파리바게뜨',
 ] as const
 
-const HOME_FAQ_ITEMS = [
-  {
-    q: '프랜차이즈 정보공개서란 무엇이고 어디서 확인하나요?',
-    a: '정보공개서는 공정거래위원회에 등록되는 공식 문서로 가맹점 수, 폐점률, 평균 매출, 초기 창업비용, 본사 재무와 법 위반 이력이 담겨 있습니다. 가맹검증 브랜드 상세(/brand)와 비교표(/compare)에서 로그인 없이 바로 확인할 수 있습니다.',
-  },
-  {
-    q: '예상매출액 산정서는 꼭 문서로 받아야 하나요?',
-    a: '가맹점 100개 이상 등 중대형 가맹본부는 가맹계약 체결 14일 전까지 점포 예정지 기준 예상매출액 산정서를 서면으로 제공할 법적 의무가 있습니다. 구두 설명만 듣고 서명하는 것은 위험합니다.',
-  },
-  {
-    q: '로그인 없이 무료로 볼 수 있는 범위는 어디까지인가요?',
-    a: `브랜드 상세 정보공개서, 브랜드 한눈에 비교표, 우리 동네 상권 밀집도, 소상공인 지원금 공고, 실수익·창업비 계산기는 로그인·연락처 없이 상시 무료입니다. 개인별 59항목(기본 50 + 조건부 9) 계약 체크리스트 저장과 AI 서류 스캔은 기간 한정 무료(${PROMO_INFO.promoEndDate})로, 로그인 후 창업 조건(지역·업종·자본·시기)을 10초 입력하면 계정당 최대 ${PROMO_INFO.maxFreeBrands}개 브랜드(AI 스캔 1일 ${PROMO_INFO.dailyAiScanLimit}회)까지 무료로 이용할 수 있습니다.`,
-  },
-] as const
+function getHomeFaqItems(promoEndDate: string | null) {
+  return [
+    {
+      q: '프랜차이즈 정보공개서란 무엇이고 어디서 확인하나요?',
+      a: '정보공개서는 공정거래위원회에 등록되는 공식 문서로 가맹점 수, 폐점률, 평균 매출, 초기 창업비용, 본사 재무와 법 위반 이력이 담겨 있습니다. 가맹검증 브랜드 상세(/brand)와 비교표(/compare)에서 로그인 없이 바로 확인할 수 있습니다.',
+    },
+    {
+      q: '예상매출액 산정서는 꼭 문서로 받아야 하나요?',
+      a: '가맹점 100개 이상 등 중대형 가맹본부는 가맹계약 체결 14일 전까지 점포 예정지 기준 예상매출액 산정서를 서면으로 제공할 법적 의무가 있습니다. 구두 설명만 듣고 서명하는 것은 위험합니다.',
+    },
+    {
+      q: '로그인 없이 무료로 볼 수 있는 범위는 어디까지인가요?',
+      a: `브랜드 상세 정보공개서, 브랜드 한눈에 비교표, 우리 동네 상권 밀집도, 소상공인 지원금 공고, 실수익·창업비 계산기는 로그인·연락처 없이 상시 무료입니다. 개인별 59항목(기본 50 + 조건부 9) 계약 체크리스트 저장과 AI 서류 스캔은 기간 한정 무료${promoEndDate ? `(${promoEndDate})` : ''}로, 로그인 후 창업 조건(지역·업종·자본·시기)을 10초 입력하면 계정당 최대 ${PROMO_INFO.maxFreeBrands}개 브랜드(AI 스캔 1일 ${PROMO_INFO.dailyAiScanLimit}회)까지 무료로 이용할 수 있습니다.`,
+    },
+  ] as const
+}
 
 export default async function LandingPage() {
-  const defaultBrand = await findFtcBrandRecord('메가엠지씨커피').catch(() => null)
+  const [defaultBrand, headerAuth] = await Promise.all([
+    findFtcBrandRecord('메가엠지씨커피').catch(() => null),
+    getServerHeaderAuth(),
+  ])
   const publishedOp = getPublishedOperatorInfo()
+  const promoEndDate = getPublishedPromoEndDate()
+  const homeFaqItems = getHomeFaqItems(promoEndDate)
   const homeJsonLd = [
     {
       '@context': 'https://schema.org',
@@ -142,7 +157,7 @@ export default async function LandingPage() {
     {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      mainEntity: HOME_FAQ_ITEMS.map((item) => ({
+      mainEntity: homeFaqItems.map((item) => ({
         '@type': 'Question',
         name: item.q,
         acceptedAnswer: {
@@ -159,62 +174,10 @@ export default async function LandingPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(homeJsonLd) }}
       />
-      {/* 고정 헤더 (모바일 1줄 + 드로어 메뉴) */}
-      <header className="sticky top-0 z-40 bg-[#0B0C10]/90 backdrop-blur-md border-b border-white/10">
-        <div className="max-w-6xl h-14 sm:h-16 mx-auto px-4 sm:px-6 flex items-center justify-between gap-3 sm:gap-4">
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <img
-              src="/logo.jpg"
-              alt="가맹검증 로고"
-              className="w-8 h-8 rounded-lg object-cover ring-1 ring-white/15"
-            />
-            <span className="font-bold text-[17px] tracking-tight text-white">가맹검증</span>
-          </Link>
-
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#9CA3AF]">
-            <Link href="/compare" className="text-[#F59E0B] font-semibold hover:text-[#FBBF24] transition-colors">
-              브랜드 비교표
-            </Link>
-            <Link href="/area" className="hover:text-white transition-colors">
-              상권 밀집도
-            </Link>
-            <Link href="/grants" className="hover:text-white transition-colors">
-              지원금 공고
-            </Link>
-            <Link href="/tools" className="hover:text-white transition-colors">
-              무료 계산기
-            </Link>
-            <Link href="#capabilities" className="hover:text-white transition-colors">
-              핵심 점검
-            </Link>
-            <Link href="#how-it-works" className="hover:text-white transition-colors">
-              진행 과정
-            </Link>
-            <Link href="/pricing" className="hover:text-white transition-colors">
-              이용 안내
-            </Link>
-          </nav>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <Link
-              href="/login"
-              className="shrink-0 whitespace-nowrap text-xs sm:text-sm font-semibold text-white bg-white/8 hover:bg-white/14 border border-white/12 px-3 sm:px-4 py-2 rounded-xl transition-all active:scale-[0.98]"
-            >
-              로그인
-            </Link>
-            <MobileNavMenu
-              items={[
-                { href: '/compare', label: '브랜드 비교표', highlight: true },
-                { href: '/area', label: '상권 밀집도' },
-                { href: '/grants', label: '지원금 공고' },
-                { href: '/tools', label: '무료 계산기' },
-                { href: '/pricing', label: '이용 안내' },
-                { href: '/session/new', label: '계약 검증 시작' },
-              ]}
-            />
-          </div>
-        </div>
-      </header>
+      <DashboardHeader
+        initialLoggedIn={headerAuth.isLoggedIn}
+        initialAvatarUrl={headerAuth.avatarUrl}
+      />
 
       {/* 히어로 (스톡 배경 비중 축소 + 실제 공정위 데이터 미리보기 카드 배치) */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-10 sm:pt-10 sm:pb-20">
@@ -324,29 +287,48 @@ export default async function LandingPage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 tabular-nums">
-                    <div className="bg-[#13151C] border border-white/8 rounded-xl p-2.5">
-                      <span className="block text-[11px] text-[#9CA3AF]">월평균 매출</span>
-                      <span className="text-sm sm:text-base font-extrabold text-[#F59E0B]">
-                        {defaultBrand.monthlyAvgSalesWon > 0
+                  <div className="grid grid-cols-3 gap-2">
+                    <MetricCard
+                      size="compact"
+                      label="월평균 매출"
+                      value={
+                        defaultBrand.monthlyAvgSalesWon > 0
                           ? formatKRW(defaultBrand.monthlyAvgSalesWon)
-                          : '미공시'}
-                      </span>
-                    </div>
-                    <div className="bg-[#13151C] border border-white/8 rounded-xl p-2.5">
-                      <span className="block text-[11px] text-[#9CA3AF]">초기 창업비</span>
-                      <span className="text-sm sm:text-base font-extrabold text-white">
-                        {defaultBrand.totalStartupCostWon > 0
+                          : '미공시'
+                      }
+                      tone="accent"
+                      source={`공정위 ${defaultBrand.year}`}
+                      className="bg-[#13151C] border-white/8"
+                    />
+                    <MetricCard
+                      size="compact"
+                      label="초기 창업비"
+                      value={
+                        defaultBrand.totalStartupCostWon > 0
                           ? formatKRW(defaultBrand.totalStartupCostWon)
-                          : '미공시'}
-                      </span>
-                    </div>
-                    <div className="bg-[#13151C] border border-white/8 rounded-xl p-2.5">
-                      <span className="block text-[11px] text-[#9CA3AF]">연 폐점률</span>
-                      <span className="text-sm sm:text-base font-extrabold text-emerald-400">
-                        {defaultBrand.closureRatePct}%
-                      </span>
-                    </div>
+                          : '미공시'
+                      }
+                      source={`공정위 ${defaultBrand.year}`}
+                      className="bg-[#13151C] border-white/8"
+                    />
+                    <MetricCard
+                      size="compact"
+                      label="연 폐점률"
+                      value={`${defaultBrand.closureRatePct}%`}
+                      tone={
+                        defaultBrand.closureRatePct >= 12
+                          ? 'danger'
+                          : defaultBrand.closureRatePct >= 6
+                          ? 'caution'
+                          : 'positive'
+                      }
+                      source="해지·종료 기준"
+                      criteriaLink={{
+                        label: '상세',
+                        href: buildBrandDetailHref(defaultBrand.brandName),
+                      }}
+                      className="bg-[#13151C] border-white/8"
+                    />
                   </div>
 
                   {/* 폐점률 시각 게이지 */}
@@ -629,14 +611,11 @@ export default async function LandingPage() {
           <Reveal delay={0.14} className="mt-12">
             <div className="rounded-2xl sm:rounded-full bg-[#161820] border border-white/12 p-4 sm:px-7 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <img
-                  src="/logo.jpg"
-                  alt="가맹검증 로고"
-                  className="w-10 h-10 rounded-full object-cover ring-1 ring-white/15 shrink-0"
-                />
+                <BrandLogo size="lg" className="rounded-full" />
                 <div>
                   <p className="font-bold text-white text-sm sm:text-base">
-                    조회·비교·계산기는 상시 무료 · 59항목(기본 50 + 조건부 9) 계약 검증·AI 스캔은 조건 입력 시 기간 한정 무료 ({PROMO_INFO.promoEndDate})
+                    조회·비교·계산기는 상시 무료 · 59항목(기본 50 + 조건부 9) 계약 검증·AI 스캔은 조건 입력 시 기간 한정 무료
+                    {promoEndDate ? ` (${promoEndDate})` : ''}
                   </p>
                   <p className="text-xs text-[#9CA3AF]">fc-check.shop · 카카오톡으로 3초 시작 · 본사 영업 전화 없음</p>
                 </div>
@@ -668,7 +647,7 @@ export default async function LandingPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {HOME_FAQ_ITEMS.map((faq) => (
+              {homeFaqItems.map((faq) => (
                 <div
                   key={faq.q}
                   className="rounded-2xl bg-[#13151C] border border-white/12 p-5"

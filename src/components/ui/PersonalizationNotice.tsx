@@ -128,7 +128,7 @@ export default function PersonalizationNotice({
     )
   }
 
-  if (dismissed) return null
+  if (dismissed || isLoggedIn) return null
 
   const copy = UNSET_COPY[mode]
   const showCtaButton = !isLoggedIn || mode === 'area' || mode === 'grants'

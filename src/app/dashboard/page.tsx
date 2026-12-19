@@ -14,7 +14,7 @@ import DashboardSessionList, { type DashboardSessionItem } from '@/components/da
 import { cn } from '@/lib/utils'
 import type { BrandSession, Brand, ReportData } from '@/types'
 import { isAdminUser } from '@/lib/security'
-import { PROMO_INFO } from '@/lib/operator-info'
+import { getPublishedPromoEndDate, PROMO_INFO } from '@/lib/operator-info'
 import WorkspaceSidebar from '@/components/dashboard/WorkspaceSidebar'
 import {
   buildPersonalizedMatchContext,
@@ -111,9 +111,10 @@ export default async function DashboardPage() {
   const isAdmin = isAdminUser(user.email)
   const profileComplete = isAdmin || isFounderProfileComplete(rawPrefs)
   const avatarUrl = (user.user_metadata?.avatar_url || user.user_metadata?.picture || null) as string | null
+  const promoEndDate = getPublishedPromoEndDate()
 
   return (
-    <div className="min-h-[100dvh] bg-[#0B0C10] text-white">
+    <div className="min-h-[100dvh] bg-[#0B0C10] text-white pb-20 md:pb-0">
       <DashboardHeader
         sessionCount={typedSessions.length}
         isPremium={typedSessions.some((s) => s.is_premium)}
@@ -136,7 +137,7 @@ export default async function DashboardPage() {
               {profileComplete ? (
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-emerald-300">
                   기간 한정 무료 해금 중 · 최대 {PROMO_INFO.maxFreeBrands}개 브랜드 · AI 스캔 일{' '}
-                  {PROMO_INFO.dailyAiScanLimit}회 ({PROMO_INFO.promoEndDate})
+                  {PROMO_INFO.dailyAiScanLimit}회{promoEndDate ? ` (${promoEndDate})` : ''}
                 </span>
               ) : (
                 <Link

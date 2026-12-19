@@ -160,6 +160,12 @@ export default function QuickCheckClient({
   const progress = engine.getProgress(currentQ.id)
   const remainingTotal = Math.max(1, progress.total - prefilledCount)
   const remainingCurrent = Math.max(1, Math.min(remainingTotal, progress.current - prefilledCount))
+  const displayProgress = {
+    ...progress,
+    current: remainingCurrent,
+    total: remainingTotal,
+    percentage: remainingTotal > 0 ? Math.round((remainingCurrent / remainingTotal) * 100) : 100,
+  }
 
   return (
     <div className="h-[100dvh] overflow-hidden bg-[#0B0C10] flex flex-col">
@@ -194,14 +200,14 @@ export default function QuickCheckClient({
               전체 항목 보기
             </Link>
             <span className="text-xs font-bold text-[#F59E0B] tabular-nums">
-              {String(remainingCurrent).padStart(2, '0')} / {String(remainingTotal).padStart(2, '0')}
+              {String(displayProgress.current).padStart(2, '0')} / {String(displayProgress.total).padStart(2, '0')}
             </span>
           </div>
         </div>
         <div className="h-[2px] bg-white/10">
           <div
             className="bg-[#F59E0B] h-full transition-all duration-300 ease-out"
-            style={{ width: `${progress.percentage}%` }}
+            style={{ width: `${displayProgress.percentage}%` }}
           />
         </div>
       </header>
@@ -216,7 +222,7 @@ export default function QuickCheckClient({
           onPrevious={handlePrevious}
           hasPrevious={!!engine.getPrevious(currentQ.id)}
           hasNext={!engine.isComplete(currentQ.id)}
-          progress={progress}
+          progress={displayProgress}
           slideDirection={slideDirection}
           hideProgressHeader
         />

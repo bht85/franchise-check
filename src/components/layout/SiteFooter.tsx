@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getPublishedOperatorInfo } from '@/lib/operator-info'
+import BrandLogo from '@/components/ui/BrandLogo'
 
 export default function SiteFooter() {
   const operator = getPublishedOperatorInfo()
@@ -16,15 +17,11 @@ export default function SiteFooter() {
   ].filter(Boolean)
 
   return (
-    <footer className="border-t border-white/10 bg-[#0B0C10] py-10 px-4 sm:px-6">
+    <footer className="border-t border-white/10 bg-[#0B0C10] pt-10 pb-24 md:pb-10 px-4 sm:px-6">
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <img
-              src="/logo.jpg"
-              alt="가맹검증 로고"
-              className="w-7 h-7 rounded-lg object-cover ring-1 ring-white/15"
-            />
+            <BrandLogo size="sm" />
             <span className="font-bold text-sm text-white">{operator.serviceName}</span>
           </Link>
 

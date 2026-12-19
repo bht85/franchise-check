@@ -3,9 +3,10 @@ import type { Metadata } from 'next'
 import DashboardHeader from '@/components/layout/DashboardHeader'
 import GrantsExplorerClient from '@/components/grants/GrantsExplorerClient'
 import ConsultationLeadCard from '@/components/report/ConsultationLeadCard'
+import { getServerPersonalization } from '@/lib/server-personalization'
 import { safeJsonLd } from '@/lib/security'
 
-export const revalidate = 3600
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: '소상공인·예비창업자 지원금 · 정책자금 공고 실시간 조회 | 가맹검증',
@@ -19,7 +20,8 @@ export const metadata: Metadata = {
   },
 }
 
-export default function GrantsPage() {
+export default async function GrantsPage() {
+  const personalization = await getServerPersonalization()
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
@@ -31,12 +33,15 @@ export default function GrantsPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
+    <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC] pb-20 md:pb-0">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
-      <DashboardHeader />
+      <DashboardHeader
+        initialLoggedIn={personalization.isLoggedIn}
+        initialAvatarUrl={personalization.avatarUrl}
+      />
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <div className="max-w-2xl mb-8">
@@ -55,7 +60,11 @@ export default function GrantsPage() {
         </div>
 
         <Suspense fallback={<div className="h-64 bg-[#13151C] rounded-2xl border border-white/10 animate-pulse" />}>
-          <GrantsExplorerClient />
+          <GrantsExplorerClient
+            isLoggedIn={personalization.isLoggedIn}
+            hasCustomProfileOrSession={personalization.hasCustomProfileOrSession}
+            matchContext={personalization.matchContext}
+          />
         </Suspense>
 
         <div className="mt-10">

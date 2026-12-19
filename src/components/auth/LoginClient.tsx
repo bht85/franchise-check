@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { trackFunnelEvent } from '@/lib/analytics'
 import { ArrowLeft, ChevronDown, Loader2, Mail } from 'lucide-react'
+import BrandLogo from '@/components/ui/BrandLogo'
 
 export default function LoginClient() {
   const supabase = createSupabaseBrowserClient()
@@ -129,14 +130,7 @@ export default function LoginClient() {
 
         <div className="relative z-10">
           <Link href="/" className="inline-flex items-center gap-2.5 mb-8">
-            <Image
-              src="/logo.jpg"
-              alt="가맹검증 로고"
-              width={36}
-              height={36}
-              priority
-              className="w-9 h-9 rounded-xl object-cover ring-1 ring-white/15"
-            />
+            <BrandLogo size="lg" />
             <span className="font-bold text-lg tracking-tight text-white">가맹검증</span>
           </Link>
 
@@ -179,14 +173,7 @@ export default function LoginClient() {
 
           <div className="bg-[#13151C] rounded-2xl border border-white/10 p-7 sm:p-9 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.8)]">
             <div className="flex md:hidden items-center gap-2.5 mb-7">
-              <Image
-                src="/logo.jpg"
-                alt="가맹검증 로고"
-                width={32}
-                height={32}
-                priority
-                className="w-8 h-8 rounded-lg object-cover ring-1 ring-white/15"
-              />
+              <BrandLogo size="md" />
               <span className="font-bold text-base text-white">가맹검증</span>
             </div>
 

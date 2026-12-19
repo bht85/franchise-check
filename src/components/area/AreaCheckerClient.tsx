@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { SDSC_CATEGORIES, type DongCompetitionAnalysis, type RegionOption } from '@/lib/sdsc-api'
 import type { PersonalizedMatchContext } from '@/lib/user-matching'
-import { useClientPersonalization } from '@/lib/use-client-personalization'
+import { useClientPersonalizationState } from '@/lib/use-client-personalization'
 import PersonalizationNotice from '@/components/ui/PersonalizationNotice'
 import AreaDistributionMap from '@/components/area/AreaDistributionMap'
 
@@ -122,7 +122,9 @@ export default function AreaCheckerClient({
   const regionCacheRef = useRef<Map<string, RegionOption[]>>(new Map())
   const analysisCacheRef = useRef<Map<string, DongCompetitionAnalysis>>(new Map())
 
-  const clientPersonal = useClientPersonalization(initialLoggedIn !== undefined, (loaded) => {
+  const { data: clientPersonal, isAuthChecking } = useClientPersonalizationState(
+    initialLoggedIn !== undefined,
+    (loaded) => {
     if (hasExplicitQuery) return
     const ctx = loaded.matchContext
     const shouldAuto = Boolean(
@@ -400,6 +402,7 @@ export default function AreaCheckerClient({
       <PersonalizationNotice
         mode="area"
         isLoggedIn={isLoggedIn}
+        isAuthLoading={isAuthChecking}
         isPersonalizedActive={isPersonalizedActive}
         summaryLabel={noticeSummaryParts.join(' · ') || '맞춤 조건'}
         loginRedirectPath="/area"
