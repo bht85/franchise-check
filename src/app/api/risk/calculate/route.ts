@@ -227,19 +227,26 @@ export async function POST(req: NextRequest) {
 
     const admin = createSupabaseAdminClient()
 
-    // session_id UNIQUE 제약 기반 원자적 upsert (소유권 검증 완료 후 Admin 클라이언트로 RLS 경합 방지)
-    const saveRes = await admin
-      .from('reports')
-      .upsert(
-        {
-          session_id,
-          report_data: reportData,
-          verdict: output.verdict,
-        },
-        { onConflict: 'session_id' }
-      )
-      .select()
-      .single()
+    // DB 환경별 UNIQUE 제약(session_id) 누락 시에도 42P10 오류가 나지 않도록 조회 기반 UPDATE/INSERT 수행
+    const saveRes = existingReport?.id
+      ? await admin
+          .from('reports')
+          .update({
+            report_data: reportData,
+            verdict: output.verdict,
+          })
+          .eq('id', existingReport.id)
+          .select()
+          .single()
+      : await admin
+          .from('reports')
+          .insert({
+            session_id,
+            report_data: reportData,
+            verdict: output.verdict,
+          })
+          .select()
+          .single()
 
     if (saveRes.error || !saveRes.data) {
       console.error('Report save error:', saveRes.error || 'No report returned')

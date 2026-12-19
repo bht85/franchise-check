@@ -8,7 +8,7 @@ import MobileNavMenu from '@/components/layout/MobileNavMenu'
 import SiteFooter from '@/components/layout/SiteFooter'
 import { findFtcBrandRecord } from '@/lib/ftc-api'
 import { buildBrandDetailHref, getBrandCanonicalSlug } from '@/lib/brand-slug'
-import { OPERATOR_INFO, PROMO_INFO } from '@/lib/operator-info'
+import { OPERATOR_INFO, PROMO_INFO, getPublishedOperatorInfo } from '@/lib/operator-info'
 import { safeJsonLd } from '@/lib/security'
 import { formatKRW } from '@/types'
 
@@ -108,20 +108,25 @@ const HOME_FAQ_ITEMS = [
 
 export default async function LandingPage() {
   const defaultBrand = await findFtcBrandRecord('메가엠지씨커피').catch(() => null)
+  const publishedOp = getPublishedOperatorInfo()
   const homeJsonLd = [
     {
       '@context': 'https://schema.org',
       '@type': 'Organization',
       name: OPERATOR_INFO.serviceName,
-      alternateName: OPERATOR_INFO.companyName,
+      ...(publishedOp.companyName ? { alternateName: publishedOp.companyName } : {}),
       url: OPERATOR_INFO.domain,
       logo: `${OPERATOR_INFO.domain}/logo.jpg`,
-      contactPoint: {
-        '@type': 'ContactPoint',
-        contactType: 'customer support',
-        email: OPERATOR_INFO.contactEmail,
-        availableLanguage: ['Korean'],
-      },
+      ...(publishedOp.contactEmail
+        ? {
+            contactPoint: {
+              '@type': 'ContactPoint',
+              contactType: 'customer support',
+              email: publishedOp.contactEmail,
+              availableLanguage: ['Korean'],
+            },
+          }
+        : {}),
     },
     {
       '@context': 'https://schema.org',
