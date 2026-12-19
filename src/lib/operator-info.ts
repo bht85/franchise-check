@@ -28,8 +28,7 @@ export const OPERATOR_INFO = {
  */
 export const PROMO_INFO = {
   promoEndDate:
-    process.env.NEXT_PUBLIC_PROMO_END_DATE?.trim() ||
-    '[프로모션 종료일 입력: 예) 2026년 O월 O일 24:00까지]',
+    process.env.NEXT_PUBLIC_PROMO_END_DATE?.trim() || '2027년 1월 31일 24:00까지',
   maxFreeBrands: 30,
   dailyAiScanLimit: 5,
   postPromoPolicy:

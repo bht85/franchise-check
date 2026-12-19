@@ -235,19 +235,19 @@ export default function CategoryHubClient({
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
-              <div className="bg-[#161820] border border-white/8 rounded-xl p-3">
-                <p className="text-[#9CA3AF] mb-1">공식 가맹점 수</p>
+              <div className="bg-[#161820] border border-white/8 rounded-xl p-3.5">
+                <p className="text-[#CBD5E1] mb-1">공식 가맹점 수</p>
                 <p className="text-base font-extrabold text-white">
                   {ftcSummary.storeCount.toLocaleString()}개
                 </p>
-                <p className="text-[11px] text-[#717784] mt-0.5">
+                <p className="text-xs text-[#9CA3AF] mt-1">
                   {typeof ftcSummary.directStoreCount === 'number'
                     ? `직영 ${ftcSummary.directStoreCount}개 · 신규 +${ftcSummary.newCount}`
                     : `신규 +${ftcSummary.newCount} · 양도양수 ${ftcSummary.transferCount}`}
                 </p>
               </div>
-              <div className="bg-[#161820] border border-white/8 rounded-xl p-3">
-                <p className="text-[#9CA3AF] mb-1">해지·종료 (이탈)</p>
+              <div className="bg-[#161820] border border-white/8 rounded-xl p-3.5">
+                <p className="text-[#CBD5E1] mb-1">해지·종료 (이탈)</p>
                 <p
                   className={`text-base font-extrabold ${
                     ftcSummary.closureRatePct >= 12 ? 'text-rose-400' : 'text-white'
@@ -255,31 +255,31 @@ export default function CategoryHubClient({
                 >
                   {ftcSummary.closureCount}개 ({ftcSummary.closureRatePct}%)
                 </p>
-                <p className="text-[11px] text-[#717784] mt-0.5">
+                <p className="text-xs text-[#9CA3AF] mt-1">
                   종료 {ftcSummary.endCount} · 해지 {ftcSummary.cancelCount}
                 </p>
               </div>
-              <div className="bg-[#161820] border border-white/8 rounded-xl p-3">
-                <p className="text-[#9CA3AF] mb-1">공식 월평균 매출</p>
+              <div className="bg-[#161820] border border-white/8 rounded-xl p-3.5">
+                <p className="text-[#CBD5E1] mb-1">공식 월평균 매출</p>
                 <p className="text-base font-extrabold text-[#F59E0B]">
                   {ftcSummary.monthlyAvgSalesWon > 0
                     ? formatKRW(ftcSummary.monthlyAvgSalesWon)
                     : '미공시'}
                 </p>
-                <p className="text-[11px] text-[#717784] mt-0.5">
+                <p className="text-xs text-[#9CA3AF] mt-1">
                   {ftcSummary.annualAvgSalesWon > 0
                     ? `연 ${formatKRW(ftcSummary.annualAvgSalesWon)}`
                     : '신규/기준 미만'}
                 </p>
               </div>
-              <div className="bg-[#161820] border border-white/8 rounded-xl p-3">
-                <p className="text-[#9CA3AF] mb-1">등록 창업비 합계</p>
+              <div className="bg-[#161820] border border-white/8 rounded-xl p-3.5">
+                <p className="text-[#CBD5E1] mb-1">등록 창업비 합계</p>
                 <p className="text-base font-extrabold text-white">
                   {ftcSummary.totalStartupCostWon > 0
                     ? formatKRW(ftcSummary.totalStartupCostWon)
                     : '미공시'}
                 </p>
-                <p className="text-[11px] text-[#717784] mt-0.5">
+                <p className="text-xs text-[#9CA3AF] mt-1">
                   가맹 {formatKRW(ftcSummary.franchiseFeeWon)} · 보증 {formatKRW(ftcSummary.depositWon)}
                 </p>
               </div>
@@ -461,7 +461,7 @@ export default function CategoryHubClient({
                 <BarChart3 size={18} />
                 리포트 보기
               </button>
-              <p className="text-xs text-[#717784] text-center">
+              <p className="text-xs text-[#9CA3AF] text-center">
                 카테고리를 1개 이상 답변하시면 중간 점검 리포트를 확인할 수 있습니다.
               </p>
             </div>

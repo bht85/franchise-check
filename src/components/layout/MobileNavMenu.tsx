@@ -17,6 +17,7 @@ interface MobileNavMenuProps {
   isLoggedIn?: boolean
   loginHref?: string
   avatarUrl?: string | null
+  displayName?: string | null
   onLogout?: () => void
 }
 
@@ -25,6 +26,7 @@ export default function MobileNavMenu({
   isLoggedIn = false,
   loginHref = '/login',
   avatarUrl = null,
+  displayName = null,
   onLogout,
 }: MobileNavMenuProps) {
   const [open, setOpen] = useState(false)
@@ -103,7 +105,9 @@ export default function MobileNavMenu({
                   ) : (
                     <UserCircle size={16} className="text-[#F59E0B]" />
                   )}
-                  내 창업 조건 · 프로필 설정
+                  <span className="truncate">
+                    {displayName ? `${displayName} · 내 조건 설정` : '내 창업 조건 · 프로필 설정'}
+                  </span>
                 </Link>
                 {onLogout && (
                   <button

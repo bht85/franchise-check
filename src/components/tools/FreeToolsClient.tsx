@@ -183,7 +183,7 @@ function NumberSliderField({
         }}
         className="w-full accent-[#F59E0B] cursor-pointer h-1.5 rounded-lg"
       />
-      {hint && <p className="text-[11px] text-[#717784] mt-1.5 break-keep">{hint}</p>}
+      {hint && <p className="text-xs text-[#A8B0BE] mt-1.5 break-keep">{hint}</p>}
     </div>
   )
 }
@@ -960,7 +960,7 @@ export default function FreeToolsClient({
                         : preset.initialInvest
                     )
                   }}
-                  className="min-h-[38px] text-xs font-semibold px-3 py-1.5 rounded-full bg-[#161820] border border-white/12 text-[#CBD5E1] hover:border-[#F59E0B]/50 hover:text-[#F59E0B] transition-colors cursor-pointer"
+                  className="min-h-[44px] text-xs font-semibold px-3.5 py-2 rounded-full bg-[#161820] border border-white/12 text-[#CBD5E1] hover:border-[#F59E0B]/50 hover:text-[#F59E0B] transition-colors cursor-pointer"
                 >
                   {preset.label}
                 </button>

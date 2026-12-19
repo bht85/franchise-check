@@ -17,17 +17,20 @@ interface DashboardHeaderProps {
   isPremium?: boolean
   initialLoggedIn?: boolean
   initialAvatarUrl?: string | null
+  initialDisplayName?: string | null
 }
 
 export default function DashboardHeader({
   initialLoggedIn,
   initialAvatarUrl,
+  initialDisplayName,
 }: DashboardHeaderProps) {
   const router = useRouter()
   const pathname = usePathname()
   const loginHref = useLoginHref(pathname || '/dashboard')
   const supabase = createSupabaseBrowserClient()
   const [avatarUrl, setAvatarUrl] = useState<string | null>(initialAvatarUrl ?? null)
+  const [displayName, setDisplayName] = useState<string | null>(initialDisplayName ?? null)
   const [isLoggedIn, setIsLoggedIn] = useState(initialLoggedIn ?? false)
   const [isAuthChecking, setIsAuthChecking] = useState(() => {
     if (initialLoggedIn !== undefined) return false
@@ -95,6 +98,12 @@ export default function DashboardHeader({
           setIsLoggedIn(true)
           const url = user.user_metadata?.avatar_url || user.user_metadata?.picture
           if (url) setAvatarUrl(url)
+          const name =
+            (typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim()) ||
+            (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()) ||
+            user.email?.split('@')[0]?.trim() ||
+            null
+          if (name) setDisplayName(name)
         }
       })
       .finally(() => {
@@ -238,6 +247,7 @@ export default function DashboardHeader({
             <>
               <Link
                 href="/profile"
+                title={displayName ? `${displayName} · 내 정보` : '내 정보'}
                 className="hidden md:inline-flex items-center gap-1.5 px-3 min-h-[40px] bg-white/8 border border-white/12 rounded-xl text-xs font-semibold text-[#CBD5E1] hover:text-white hover:border-[#F59E0B]/50 transition-all shrink-0 whitespace-nowrap"
               >
                 {avatarUrl ? (
@@ -245,7 +255,7 @@ export default function DashboardHeader({
                 ) : (
                   <UserCircle size={16} className="text-[#F59E0B]" />
                 )}
-                <span>내 정보</span>
+                <span className="max-w-[96px] truncate">{displayName || '내 정보'}</span>
               </Link>
               <button
                 type="button"
@@ -270,6 +280,7 @@ export default function DashboardHeader({
             isLoggedIn={isLoggedIn}
             loginHref={loginHref}
             avatarUrl={avatarUrl}
+            displayName={displayName}
             onLogout={handleLogout}
           />
         </div>

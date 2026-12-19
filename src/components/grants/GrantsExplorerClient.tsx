@@ -306,7 +306,7 @@ export default function GrantsExplorerClient({
                   setPage(1)
                   setCategory(t.id)
                 }}
-                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer ${
                   active
                     ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B]'
                     : 'bg-[#0B0C10] text-[#CBD5E1] border-white/10 hover:border-[#F59E0B]/40 hover:text-white'
@@ -346,8 +346,8 @@ export default function GrantsExplorerClient({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-[#717784] mr-1">추천 검색:</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-[#A8B0BE] mr-1">추천 검색:</span>
             {KEYWORD_SUGGESTIONS.map((kw) => (
               <button
                 key={kw}
@@ -359,10 +359,10 @@ export default function GrantsExplorerClient({
                   setPage(1)
                   setQuery(kw)
                 }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                   query === kw
                     ? 'bg-[#F59E0B]/20 text-[#FBBF24] border-[#F59E0B]/45'
-                    : 'bg-[#0B0C10] text-[#9CA3AF] border-white/10 hover:text-white'
+                    : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:text-white'
                 }`}
               >
                 #{kw}
@@ -373,7 +373,7 @@ export default function GrantsExplorerClient({
 
         {/* 지역 필터 */}
         <div className="pt-3 border-t border-white/8 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          <span className="text-xs font-semibold text-[#9CA3AF] shrink-0 mr-1">지역 선택:</span>
+          <span className="text-xs font-semibold text-[#A8B0BE] shrink-0 mr-1">지역 선택:</span>
           {REGION_CHIPS.map((r) => {
             const active = region === r
             return (
@@ -387,7 +387,7 @@ export default function GrantsExplorerClient({
                   setPage(1)
                   setRegion(r)
                 }}
-                className={`px-3 py-1.5 min-h-[34px] rounded-full text-xs sm:text-[13px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${
+                className={`px-3.5 py-2 min-h-[44px] rounded-full text-xs sm:text-[13px] font-bold whitespace-nowrap border transition-colors cursor-pointer ${
                   active
                     ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B]'
                     : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40'
@@ -400,22 +400,29 @@ export default function GrantsExplorerClient({
         </div>
       </div>
 
-      {/* 결과 카운트 */}
+      {/* 결과 카운트 (로딩 중 0건 오인 노출 방지) */}
       <div
         ref={listTopRef}
-        className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9CA3AF] scroll-mt-20"
+        className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#A8B0BE] scroll-mt-20"
       >
-        <p>
-          현재 접수 가능 공고{' '}
-          <strong className="text-white tabular-nums">{totalMatched.toLocaleString()}건</strong>
-          {totalMatched > 0
-            ? ` (${(globalStart + 1).toLocaleString()}~${Math.min(
-                safePage * displayPageSize,
-                totalMatched
-              ).toLocaleString()}번째 · ${safePage}/${displayTotalPages}페이지)`
-            : ''}
-        </p>
-        <p className="text-xs text-[#9CA3AF]">
+        {isLoading ? (
+          <p className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]">
+            <span className="inline-block w-3 h-3 rounded-full bg-[#F59E0B]/60 animate-pulse" />
+            지원금 공고 건수를 조회하고 있습니다...
+          </p>
+        ) : (
+          <p>
+            현재 접수 가능 공고{' '}
+            <strong className="text-white tabular-nums">{totalMatched.toLocaleString()}건</strong>
+            {totalMatched > 0
+              ? ` (${(globalStart + 1).toLocaleString()}~${Math.min(
+                  safePage * displayPageSize,
+                  totalMatched
+                ).toLocaleString()}번째 · ${safePage}/${displayTotalPages}페이지)`
+              : ''}
+          </p>
+        )}
+        <p className="text-xs text-[#A8B0BE]">
           기간 종료·비관련 공고 제외 · 음식점·카페·프랜차이즈 창업자 실전 지원금만 선별
         </p>
       </div>

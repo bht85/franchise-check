@@ -20,6 +20,8 @@ import {
   TrendingDown,
   RotateCcw,
   Bookmark,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 import { formatKRW } from '@/types'
 import type { FtcBrandSummary } from '@/lib/ftc-api'
@@ -190,6 +192,7 @@ export default function BrandCompareClient({
   const [copiedText, setCopiedText] = useState(false)
   const [mobileView, setMobileView] = useState<'cards' | 'table'>('cards')
   const searchBoxRef = useRef<HTMLDivElement | null>(null)
+  const tableScrollRef = useRef<HTMLDivElement | null>(null)
   const loginHref = useLoginHref('/compare')
 
   // 최초 진입 시 URL ?brands=... → 저장 비교함 → 기본 프리셋 (SSR 초기값이 있으면 중복 API 호출 생략)
@@ -541,7 +544,7 @@ export default function BrandCompareClient({
                   key={p.label}
                   type="button"
                   onClick={() => loadPreset(p.label, p.brands)}
-                  className={`px-3.5 py-2 min-h-[36px] rounded-full text-xs sm:text-[13px] font-bold whitespace-nowrap border transition-all cursor-pointer ${
+                  className={`px-3.5 py-2 min-h-[44px] rounded-full text-xs sm:text-[13px] font-bold whitespace-nowrap border transition-all cursor-pointer ${
                     active
                       ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B]'
                       : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/45 hover:text-white'
@@ -635,7 +638,7 @@ export default function BrandCompareClient({
 
         {/* 내 저장 비교함 / 내 가맹검증 후보 빠른 불러오기 (로그인 시) */}
         {isLoggedIn && (savedCompares.length > 0 || sessionBrands.length > 0) && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-white/8">
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/8">
             <span className="text-xs font-bold text-[#F59E0B] shrink-0 mr-1 flex items-center gap-1">
               <Bookmark size={12} /> 내 비교함:
             </span>
@@ -646,7 +649,7 @@ export default function BrandCompareClient({
                   setPersonalNoticeLabel(`내 가맹검증 후보 ${sessionBrands.length}개`)
                   loadPreset('session-brands', sessionBrands)
                 }}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                   activePreset === 'session-brands'
                     ? 'bg-[#F59E0B]/20 text-[#FBBF24] border-[#F59E0B]/50'
                     : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40 hover:text-white'
@@ -660,7 +663,7 @@ export default function BrandCompareClient({
               return (
                 <div
                   key={entry.id}
-                  className={`inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                  className={`inline-flex items-center gap-1.5 min-h-[44px] pl-3 pr-2 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                     active
                       ? 'bg-[#F59E0B]/20 text-[#FBBF24] border-[#F59E0B]/50'
                       : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40'
@@ -672,7 +675,7 @@ export default function BrandCompareClient({
                       setPersonalNoticeLabel(`저장한 비교 조합 「${entry.name}」`)
                       loadPreset(`saved:${entry.id}`, entry.brands)
                     }}
-                    className="hover:text-white cursor-pointer"
+                    className="hover:text-white cursor-pointer py-1"
                   >
                     {entry.name}
                   </button>
@@ -680,9 +683,9 @@ export default function BrandCompareClient({
                     type="button"
                     onClick={() => handleDeleteSavedCompare(entry.id)}
                     aria-label={`${entry.name} 삭제`}
-                    className="text-[#717784] hover:text-rose-400 p-0.5 cursor-pointer"
+                    className="text-[#9CA3AF] hover:text-rose-400 p-1.5 cursor-pointer"
                   >
-                    <X size={11} />
+                    <X size={13} />
                   </button>
                 </div>
               )
@@ -692,23 +695,23 @@ export default function BrandCompareClient({
 
         {/* 현재 담긴 브랜드 칩 + 저장 / 카톡 링크 복사 / 초기화 */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-white/8">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-[#9CA3AF] mr-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-[#A8B0BE] mr-1">
               비교 중 ({brands.length}/4):
             </span>
             {brands.map((b, idx) => (
               <span
                 key={`${b.brandName}-${idx}`}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0B0C10] border border-[#F59E0B]/35 text-xs font-bold text-white"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-xl bg-[#0B0C10] border border-[#F59E0B]/35 text-xs font-bold text-white"
               >
                 {b.brandName}
                 <button
                   type="button"
                   onClick={() => handleRemoveBrand(idx)}
                   aria-label={`${b.brandName} 제외`}
-                  className="text-[#9CA3AF] hover:text-rose-400 cursor-pointer"
+                  className="text-[#9CA3AF] hover:text-rose-400 p-1 cursor-pointer"
                 >
-                  <X size={13} />
+                  <X size={14} />
                 </button>
               </span>
             ))}
@@ -720,7 +723,7 @@ export default function BrandCompareClient({
                   setBrands([])
                   syncUrl([])
                 }}
-                className="inline-flex items-center gap-1 text-[11px] text-[#717784] hover:text-white px-2 py-1 cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[44px] text-xs text-[#A8B0BE] hover:text-white px-2.5 py-1.5 cursor-pointer"
               >
                 <RotateCcw size={12} /> 전체 비우기
               </button>
@@ -730,13 +733,13 @@ export default function BrandCompareClient({
           {brands.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               {isAuthChecking ? (
-                <div className="w-28 h-8 rounded-lg bg-white/8 animate-pulse" aria-hidden="true" />
+                <div className="w-28 h-11 rounded-xl bg-white/8 animate-pulse" aria-hidden="true" />
               ) : isLoggedIn ? (
                 <button
                   type="button"
                   onClick={handleSaveCurrentCompare}
                   disabled={isSavingCompare}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B0C10] hover:bg-white/8 border border-[#F59E0B]/35 text-xs font-bold text-[#FBBF24] transition-colors cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0B0C10] hover:bg-white/8 border border-[#F59E0B]/35 text-xs font-bold text-[#FBBF24] transition-colors cursor-pointer disabled:opacity-60"
                 >
                   {isSavingCompare ? (
                     <Loader2 size={13} className="animate-spin" />
@@ -754,7 +757,7 @@ export default function BrandCompareClient({
               ) : (
                 <Link
                   href={loginHref}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B0C10] hover:bg-white/8 border border-white/12 text-xs font-semibold text-[#CBD5E1] transition-colors"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0B0C10] hover:bg-white/8 border border-white/12 text-xs font-semibold text-[#CBD5E1] transition-colors"
                 >
                   <Bookmark size={13} className="text-[#F59E0B]" />
                   로그인 후 저장
@@ -763,7 +766,7 @@ export default function BrandCompareClient({
               <button
                 type="button"
                 onClick={handleCopyTextSummary}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B0C10] hover:bg-white/8 border border-white/12 text-xs font-semibold text-[#CBD5E1] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0B0C10] hover:bg-white/8 border border-white/12 text-xs font-semibold text-[#CBD5E1] transition-colors cursor-pointer"
               >
                 {copiedText ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
                 {copiedText ? '요약 복사됨' : '요약 텍스트 복사'}
@@ -771,7 +774,7 @@ export default function BrandCompareClient({
               <button
                 type="button"
                 onClick={handleCopyShareLink}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/40 text-xs font-bold text-[#FBBF24] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/40 text-xs font-bold text-[#FBBF24] transition-colors cursor-pointer"
               >
                 {copiedLink ? <Check size={13} /> : <Share2 size={13} />}
                 {copiedLink ? '비교 링크 복사됨!' : '카톡 공유용 링크 복사'}
@@ -862,7 +865,7 @@ export default function BrandCompareClient({
             <button
               type="button"
               onClick={() => setMobileView('cards')}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              className={`flex-1 min-h-[44px] py-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 mobileView === 'cards'
                   ? 'bg-[#F59E0B] text-[#0B0C10]'
                   : 'text-[#CBD5E1] hover:text-white'
@@ -873,7 +876,7 @@ export default function BrandCompareClient({
             <button
               type="button"
               onClick={() => setMobileView('table')}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              className={`flex-1 min-h-[44px] py-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 mobileView === 'table'
                   ? 'bg-[#F59E0B] text-[#0B0C10]'
                   : 'text-[#CBD5E1] hover:text-white'
@@ -1150,22 +1153,40 @@ export default function BrandCompareClient({
           <div
             className={`${
               mobileView === 'table' ? 'block' : 'hidden md:block'
-            } bg-[#13151C] border border-white/10 rounded-2xl overflow-hidden shadow-2xl`}
+            } bg-[#13151C] border border-white/10 rounded-2xl overflow-hidden shadow-2xl relative`}
           >
-            <div className="md:hidden px-3.5 py-2 bg-white/[0.03] border-b border-white/8 text-[11px] text-[#9CA3AF] flex items-center justify-between">
-              <span>브랜드 비교 표</span>
-              <span className="text-[#F59E0B] font-semibold">← 좌우로 밀어 비교 →</span>
+            <div className="px-3.5 sm:px-4 py-2.5 bg-white/[0.03] border-b border-white/8 text-xs text-[#CBD5E1] flex items-center justify-between gap-2">
+              <span className="font-semibold">첫 열(항목명) 고정 · 가로로 스크롤해 비교하세요</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => tableScrollRef.current?.scrollBy({ left: -220, behavior: 'smooth' })}
+                  aria-label="표 왼쪽으로 스크롤"
+                  className="w-8 h-8 rounded-lg bg-[#0B0C10] border border-white/15 hover:border-[#F59E0B] text-[#CBD5E1] hover:text-[#F59E0B] inline-flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronLeft size={15} />
+                </button>
+                <span className="text-[#F59E0B] font-bold hidden sm:inline">좌우 이동</span>
+                <button
+                  type="button"
+                  onClick={() => tableScrollRef.current?.scrollBy({ left: 220, behavior: 'smooth' })}
+                  aria-label="표 오른쪽으로 스크롤"
+                  className="w-8 h-8 rounded-lg bg-[#0B0C10] border border-white/15 hover:border-[#F59E0B] text-[#CBD5E1] hover:text-[#F59E0B] inline-flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronRight size={15} />
+                </button>
+              </div>
             </div>
-            <div className="overflow-x-auto">
+            <div ref={tableScrollRef} className="overflow-x-auto relative">
               <table
                 className="w-full table-fixed text-left border-collapse"
                 style={{ minWidth: `${168 + Math.max(brands.length, 1) * 195}px` }}
               >
                 <thead>
                   <tr className="border-b border-white/12 bg-[#161923]">
-                    <th className="sticky left-0 z-20 bg-[#161923] w-36 sm:w-44 p-3.5 sm:p-4 text-xs font-bold text-[#9CA3AF] border-r border-white/10">
+                    <th className="sticky left-0 z-20 bg-[#161923] w-36 sm:w-44 p-3.5 sm:p-4 text-xs font-bold text-[#CBD5E1] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       비교 항목
-                      <span className="block text-[10px] font-normal text-[#717784] mt-0.5">
+                      <span className="block text-xs font-normal text-[#9CA3AF] mt-0.5">
                         2025 공정위 공시 기준
                       </span>
                     </th>
@@ -1225,7 +1246,7 @@ export default function BrandCompareClient({
                 <tbody className="divide-y divide-white/8 text-xs sm:text-sm tabular-nums">
                   {/* 1. 가맹사업 업력 */}
                   <tr>
-                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#9CA3AF] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       본사 업력 · 대표
                     </td>
                     {brands.map((b, i) => (
@@ -1240,7 +1261,7 @@ export default function BrandCompareClient({
 
                   {/* 2. 전국 가맹점 & 직영점 */}
                   <tr>
-                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#9CA3AF] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       전국 매장 규모
                     </td>
                     {brands.map((b, i) => (
@@ -1265,7 +1286,7 @@ export default function BrandCompareClient({
 
                   {/* 3. 공식 월평균 매출 */}
                   <tr className="bg-[#161924]/50">
-                    <td className="sticky left-0 z-10 bg-[#151822] p-3.5 sm:p-4 font-bold text-[#F8FAFC] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#151822] p-3.5 sm:p-4 font-bold text-[#F8FAFC] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       공식 월평균 매출
                     </td>
                     {brands.map((b, i) => {
@@ -1301,7 +1322,7 @@ export default function BrandCompareClient({
 
                   {/* 4. 3.3㎡(1평)당 월매출 */}
                   <tr>
-                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       평당(3.3㎡) 월매출
                     </td>
                     {brands.map((b, i) => {
@@ -1330,7 +1351,7 @@ export default function BrandCompareClient({
 
                   {/* 5. 최근 3개년 매출 추세 */}
                   <tr>
-                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#9CA3AF] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       공시 매출 추세
                       <span className="block text-[10px] font-normal text-[#717784] mt-0.5">
                         등록된 직전 연도 비교
@@ -1385,7 +1406,7 @@ export default function BrandCompareClient({
 
                   {/* 6. 최근 1년 신규 출점 vs 폐점 */}
                   <tr>
-                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#9CA3AF] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       신규 개점 vs 폐점
                     </td>
                     {brands.map((b, i) => {
@@ -1409,7 +1430,7 @@ export default function BrandCompareClient({
 
                   {/* 7. 해지·종료율 & 손바뀜(명의변경)률 */}
                   <tr>
-                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       폐점률 · 손바뀜률
                     </td>
                     {brands.map((b, i) => {
@@ -1451,7 +1472,7 @@ export default function BrandCompareClient({
 
                   {/* 8. 공식 초기 창업비 합계 + 세부 구성 */}
                   <tr className="bg-[#161924]/50">
-                    <td className="sticky left-0 z-10 bg-[#151822] p-3.5 sm:p-4 font-bold text-[#F8FAFC] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#151822] p-3.5 sm:p-4 font-bold text-[#F8FAFC] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       공식 초기 창업비
                       <span className="block text-[10px] font-normal text-[#717784] mt-0.5">
                         보증금·별도공사 제외
@@ -1485,7 +1506,7 @@ export default function BrandCompareClient({
 
                   {/* 8-2. 공식 평당 인테리어 비용 */}
                   <tr>
-                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       공식 평당 인테리어
                     </td>
                     {brands.map((b, i) => {
@@ -1521,7 +1542,7 @@ export default function BrandCompareClient({
 
                   {/* 9. 창업비 대비 연매출 배수 */}
                   <tr>
-                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       창업비 대비 연매출
                     </td>
                     {brands.map((b, i) => {
@@ -1553,7 +1574,7 @@ export default function BrandCompareClient({
 
                   {/* 10. 주력 출점 지역 TOP 3 */}
                   <tr>
-                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#9CA3AF] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       주력 출점 지역
                       <span className="block text-[10px] font-normal text-[#717784] mt-0.5">
                         가맹+직영 합계 기준
@@ -1587,7 +1608,7 @@ export default function BrandCompareClient({
 
                   {/* 10-2. 가맹본부 재무 건전성 */}
                   <tr>
-                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       본사 재무 건전성
                       <span className="block text-[10px] font-normal text-[#717784] mt-0.5">
                         공시 구간값·부채&lt;200% 흑자=안정
@@ -1658,7 +1679,7 @@ export default function BrandCompareClient({
 
                   {/* 10-3. 가맹본부 법 위반 · 제재 이력 */}
                   <tr>
-                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#13151C] p-3.5 sm:p-4 font-semibold text-[#CBD5E1] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       법 위반 · 제재 이력
                     </td>
                     {brands.map((b, i) => {
@@ -1691,7 +1712,7 @@ export default function BrandCompareClient({
 
                   {/* 11. 브랜드별 즉시 실행 버튼 */}
                   <tr className="bg-[#0E1016]">
-                    <td className="sticky left-0 z-10 bg-[#0E1016] p-3.5 sm:p-4 font-bold text-[#9CA3AF] border-r border-white/10">
+                    <td className="sticky left-0 z-10 bg-[#0E1016] p-3.5 sm:p-4 font-bold text-[#CBD5E1] border-r border-white/15 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.85)]">
                       내 조건 대입 검증
                     </td>
                     {brands.map((b, i) => (
@@ -1720,7 +1741,7 @@ export default function BrandCompareClient({
             </div>
           </div>
 
-          <p className="text-xs text-[#717784] leading-relaxed break-keep">
+          <p className="text-xs text-[#A8B0BE] leading-relaxed break-keep">
             * 모든 수치는 공정거래위원회 가맹사업 정보공개서 공식 등록 데이터를 기반으로 자동 산출됩니다. 점포 임차보증금·권리금·별도공사(전기증설·냉난방·철거 등)는 정보공개서 초기 창업비에서 제외되어 있으므로, 후보 압축 후 반드시 무료 계산기와 계약 체크리스트로 본사 구두 설명과 대조해 보세요.
           </p>
         </>

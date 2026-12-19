@@ -11,6 +11,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { isAdminUser } from '@/lib/security'
 import { isFounderProfileComplete } from '@/lib/user-matching'
 import DashboardHeader from '@/components/layout/DashboardHeader'
+import { extractAccountDisplayName } from '@/lib/server-personalization'
 import ProfileClient from '@/components/profile/ProfileClient'
 
 export default async function ProfilePage() {
@@ -42,16 +43,17 @@ export default async function ProfilePage() {
   const isKakao =
     user.app_metadata?.provider === 'kakao' ||
     user.identities?.some((id) => id.provider === 'kakao')
-  const name = user.user_metadata?.full_name || user.user_metadata?.name || '카카오 사용자'
+  const name = extractAccountDisplayName(user) ?? '카카오 사용자'
   const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture
 
   return (
-    <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC]">
+    <div className="min-h-[100dvh] bg-[#0B0C10] text-[#F8FAFC] pb-20 md:pb-0">
       <DashboardHeader
         sessionCount={sessionCount}
         isPremium={isPremium}
         initialLoggedIn
         initialAvatarUrl={avatarUrl ?? null}
+        initialDisplayName={name}
       />
 
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10">

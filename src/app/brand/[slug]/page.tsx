@@ -433,7 +433,7 @@ export default async function BrandDetailSeoPage({ params }: Props) {
             />
           </div>
           {/* 데이터 출처 및 기준연도 명시 */}
-          <div className="mt-4 pt-3 border-t border-white/8 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9CA3AF]">
+          <div className="mt-4 pt-3 border-t border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs text-[#A8B0BE]">
             <span className="inline-flex items-center gap-1.5">
               <FileCheck2 size={13} className="text-[#F59E0B]" />
               출처: <strong className="text-[#CBD5E1]">{FTC_DATA_SOURCE_LABEL}</strong> ({brand.year}년 사업기준 공시)

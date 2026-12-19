@@ -41,6 +41,7 @@ export default async function AreaCheckerPage() {
       <DashboardHeader
         initialLoggedIn={personalization.isLoggedIn}
         initialAvatarUrl={personalization.avatarUrl}
+        initialDisplayName={personalization.displayName}
       />
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">

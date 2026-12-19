@@ -103,13 +103,13 @@ export default function PersonalizationNotice({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {!hideProfileLink && (
             <Link
               href="/profile"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0B0C10]/70 hover:bg-[#0B0C10] border border-white/15 text-[11px] font-semibold text-white transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl bg-[#0B0C10]/70 hover:bg-[#0B0C10] border border-white/15 text-xs font-semibold text-white transition-colors"
             >
-              <SlidersHorizontal size={11} className="text-[#F59E0B]" />
+              <SlidersHorizontal size={12} className="text-[#F59E0B]" />
               조건 변경
             </Link>
           )}
@@ -117,9 +117,9 @@ export default function PersonalizationNotice({
             <button
               type="button"
               onClick={onResetToDefault}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/8 hover:bg-white/14 text-[11px] font-semibold text-[#CBD5E1] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl bg-white/8 hover:bg-white/14 text-xs font-semibold text-[#CBD5E1] transition-colors cursor-pointer"
             >
-              <RotateCcw size={11} />
+              <RotateCcw size={12} />
               {RESET_LABELS[mode]}
             </button>
           )}

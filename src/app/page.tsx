@@ -177,6 +177,7 @@ export default async function LandingPage() {
       <DashboardHeader
         initialLoggedIn={headerAuth.isLoggedIn}
         initialAvatarUrl={headerAuth.avatarUrl}
+        initialDisplayName={headerAuth.displayName}
       />
 
       {/* 히어로 (스톡 배경 비중 축소 + 실제 공정위 데이터 미리보기 카드 배치) */}
@@ -253,18 +254,18 @@ export default async function LandingPage() {
                 <div className="bg-[#0B0C10]/90 border border-white/12 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-xl">
                   <div className="flex items-start justify-between gap-2 pb-3 border-b border-white/10">
                     <div className="min-w-0">
-                      <span className="text-[11px] font-bold text-[#F59E0B] block">
+                      <span className="text-xs font-bold text-[#F59E0B] block">
                         실데이터 미리보기 · 공정위 {defaultBrand.year}년 공시
                       </span>
-                      <p className="text-base sm:text-lg font-extrabold text-white truncate mt-0.5">
+                      <p className="text-base sm:text-lg font-extrabold text-white line-clamp-2 break-keep mt-0.5">
                         {defaultBrand.brandName}
                       </p>
-                      <p className="text-xs text-[#9CA3AF] truncate">
+                      <p className="text-xs text-[#A8B0BE] mt-0.5">
                         {defaultBrand.hqName} · 전국 {defaultBrand.storeCount.toLocaleString()}개점
                       </p>
                     </div>
                     <span
-                      className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full border shrink-0 ${
+                      className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full border shrink-0 ${
                         defaultBrand.closureRatePct >= 12
                           ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
                           : defaultBrand.closureRatePct >= 6
@@ -287,7 +288,7 @@ export default async function LandingPage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     <MetricCard
                       size="compact"
                       label="월평균 매출"
@@ -327,13 +328,13 @@ export default async function LandingPage() {
                         label: '상세',
                         href: buildBrandDetailHref(defaultBrand.brandName),
                       }}
-                      className="bg-[#13151C] border-white/8"
+                      className="bg-[#13151C] border-white/8 col-span-2 sm:col-span-1"
                     />
                   </div>
 
                   {/* 폐점률 시각 게이지 */}
                   <div className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[#9CA3AF] tabular-nums">
+                    <div className="flex justify-between text-xs text-[#A8B0BE] tabular-nums">
                       <span>업종 평균 대비 폐점 위험</span>
                       <span>
                         {defaultBrand.industryBenchmark

@@ -11,6 +11,7 @@ import {
 export interface ServerPersonalizationResult {
   isLoggedIn: boolean
   avatarUrl: string | null
+  displayName: string | null
   hasCustomProfileOrSession: boolean
   matchContext: PersonalizedMatchContext | null
   savedCalculator: ToolCalculatorPrefs | null
@@ -22,6 +23,7 @@ export interface ServerPersonalizationResult {
 const EMPTY_PERSONALIZATION: ServerPersonalizationResult = {
   isLoggedIn: false,
   avatarUrl: null,
+  displayName: null,
   hasCustomProfileOrSession: false,
   matchContext: null,
   savedCalculator: null,
@@ -30,12 +32,26 @@ const EMPTY_PERSONALIZATION: ServerPersonalizationResult = {
   ownCapitalMan: null,
 }
 
+export function extractAccountDisplayName(user: {
+  email?: string | null
+  user_metadata?: Record<string, unknown> | null
+}): string | null {
+  const metaName =
+    (typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim()) ||
+    (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()) ||
+    ''
+  if (metaName) return metaName
+  const emailPrefix = user.email?.split('@')[0]?.trim()
+  return emailPrefix || null
+}
+
 /**
  * user.id 기반 개인화 컨텍스트 조회 (SSR 및 /api/profile?full=1 공용 헬퍼)
  */
 export async function fetchUserPersonalizationByUserId(
   userId: string,
-  avatarUrl: string | null = null
+  avatarUrl: string | null = null,
+  displayName: string | null = null
 ): Promise<ServerPersonalizationResult> {
   try {
     const admin = createSupabaseAdminClient()
@@ -120,6 +136,7 @@ export async function fetchUserPersonalizationByUserId(
     return {
       isLoggedIn: true,
       avatarUrl,
+      displayName,
       hasCustomProfileOrSession,
       matchContext,
       savedCalculator,
@@ -157,7 +174,8 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
       (user.user_metadata?.avatar_url as string | undefined) ||
       (user.user_metadata?.picture as string | undefined) ||
       null
-    return await fetchUserPersonalizationByUserId(user.id, avatarUrl)
+    const displayName = extractAccountDisplayName(user)
+    return await fetchUserPersonalizationByUserId(user.id, avatarUrl, displayName)
   } catch {
     return { ...EMPTY_PERSONALIZATION }
   }
@@ -166,11 +184,12 @@ export async function getServerPersonalization(): Promise<ServerPersonalizationR
 export async function getServerHeaderAuth(): Promise<{
   isLoggedIn: boolean
   avatarUrl: string | null
+  displayName: string | null
 }> {
   const cookieStore = await cookies()
   const hasAuthCookie = cookieStore.getAll().some((c) => c.name.startsWith('sb-'))
   if (!hasAuthCookie) {
-    return { isLoggedIn: false, avatarUrl: null }
+    return { isLoggedIn: false, avatarUrl: null, displayName: null }
   }
 
   try {
@@ -178,13 +197,14 @@ export async function getServerHeaderAuth(): Promise<{
     const {
       data: { user },
     } = await supabase.auth.getUser()
-    if (!user) return { isLoggedIn: false, avatarUrl: null }
+    if (!user) return { isLoggedIn: false, avatarUrl: null, displayName: null }
     const avatarUrl =
       (user.user_metadata?.avatar_url as string | undefined) ||
       (user.user_metadata?.picture as string | undefined) ||
       null
-    return { isLoggedIn: true, avatarUrl }
+    const displayName = extractAccountDisplayName(user)
+    return { isLoggedIn: true, avatarUrl, displayName }
   } catch {
-    return { isLoggedIn: false, avatarUrl: null }
+    return { isLoggedIn: false, avatarUrl: null, displayName: null }
   }
 }

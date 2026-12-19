@@ -24,6 +24,7 @@ export default async function TermsPage() {
       <DashboardHeader
         initialLoggedIn={headerAuth.isLoggedIn}
         initialAvatarUrl={headerAuth.avatarUrl}
+        initialDisplayName={headerAuth.displayName}
       />
 
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6">

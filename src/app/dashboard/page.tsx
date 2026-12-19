@@ -14,6 +14,7 @@ import DashboardSessionList, { type DashboardSessionItem } from '@/components/da
 import { cn } from '@/lib/utils'
 import type { BrandSession, Brand, ReportData } from '@/types'
 import { isAdminUser } from '@/lib/security'
+import { extractAccountDisplayName } from '@/lib/server-personalization'
 import { getPublishedPromoEndDate, PROMO_INFO } from '@/lib/operator-info'
 import WorkspaceSidebar from '@/components/dashboard/WorkspaceSidebar'
 import {
@@ -111,6 +112,7 @@ export default async function DashboardPage() {
   const isAdmin = isAdminUser(user.email)
   const profileComplete = isAdmin || isFounderProfileComplete(rawPrefs)
   const avatarUrl = (user.user_metadata?.avatar_url || user.user_metadata?.picture || null) as string | null
+  const displayName = extractAccountDisplayName(user)
   const promoEndDate = getPublishedPromoEndDate()
 
   return (
@@ -120,6 +122,7 @@ export default async function DashboardPage() {
         isPremium={typedSessions.some((s) => s.is_premium)}
         initialLoggedIn
         initialAvatarUrl={avatarUrl}
+        initialDisplayName={displayName}
       />
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-10">

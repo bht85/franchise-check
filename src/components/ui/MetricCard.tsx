@@ -102,15 +102,15 @@ export default function MetricCard({
       )}
     >
       <div>
-        <div className="flex items-start justify-between gap-1.5 mb-1">
-          <p className="text-[11px] sm:text-xs text-[#9CA3AF] flex items-center gap-1 min-w-0 break-keep">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1.5">
+          <p className="text-xs text-[#A8B0BE] flex items-center gap-1 break-keep">
             {icon}
             <span>{label}</span>
           </p>
           {statusBadge && (
             <span
               className={cn(
-                'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap',
+                'inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap',
                 STATUS_BADGE_CLASS[statusBadge.level]
               )}
             >
@@ -126,14 +126,14 @@ export default function MetricCard({
         </p>
 
         {subtext && (
-          <p className="text-[11px] sm:text-xs text-[#9CA3AF] mt-1 tabular-nums break-keep leading-snug">
+          <p className="text-xs text-[#A8B0BE] mt-1 tabular-nums break-keep leading-snug">
             {subtext}
           </p>
         )}
       </div>
 
       {(source || criteriaLink) && (
-        <div className="pt-1.5 border-t border-white/8 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] text-[#717784]">
+        <div className="pt-1.5 border-t border-white/8 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-[#9CA3AF]">
           {source && <span className="truncate">{source}</span>}
           {criteriaLink && (
             <Link

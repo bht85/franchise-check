@@ -411,8 +411,8 @@ export default function AreaCheckerClient({
 
       {/* 컨트롤 카드: 인기 상권 1탭 + 시/도·구·동 선택 + 업종 칩 */}
       <div className="bg-[#13151C] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-5">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          <span className="text-xs font-bold text-[#717784] shrink-0 mr-1">인기 상권 빠른 보기:</span>
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <span className="text-xs font-bold text-[#A8B0BE] shrink-0 mr-1">인기 상권 빠른 보기:</span>
           {POPULAR_AREAS.map((p) => {
             const active = selectedDong === p.adongCd && selectedCategory === p.categoryId
             return (
@@ -420,10 +420,10 @@ export default function AreaCheckerClient({
                 key={p.label}
                 type="button"
                 onClick={() => handleSelectPreset(p)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all cursor-pointer ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap border transition-all cursor-pointer ${
                   active
                     ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B]'
-                    : 'bg-[#0B0C10] text-[#CBD5E1] border-white/10 hover:border-[#F59E0B]/40 hover:text-white'
+                    : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40 hover:text-white'
                 }`}
               >
                 {p.label}
@@ -515,8 +515,8 @@ export default function AreaCheckerClient({
 
         {/* 업종 선택 칩 */}
         <div>
-          <p className="text-xs font-semibold text-[#9CA3AF] mb-2">4. 창업 검토 업종 선택</p>
-          <div className="flex flex-wrap gap-1.5">
+          <p className="text-xs font-semibold text-[#A8B0BE] mb-2">4. 창업 검토 업종 선택</p>
+          <div className="flex flex-wrap gap-2">
             {SDSC_CATEGORIES.map((c) => {
               const active = selectedCategory === c.id
               return (
@@ -527,10 +527,10 @@ export default function AreaCheckerClient({
                     setIsLoading(true)
                     setSelectedCategory(c.id)
                   }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                     active
                       ? 'bg-[#F59E0B] text-[#0B0C10] border-[#F59E0B]'
-                      : 'bg-[#0B0C10] text-[#CBD5E1] border-white/10 hover:border-[#F59E0B]/40 hover:text-white'
+                      : 'bg-[#0B0C10] text-[#CBD5E1] border-white/12 hover:border-[#F59E0B]/40 hover:text-white'
                   }`}
                 >
                   {c.label}

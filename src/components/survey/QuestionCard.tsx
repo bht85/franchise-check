@@ -474,16 +474,16 @@ export default function QuestionCard({
               {/* 카드뉴스형 인덱스 번호 + 카테고리 라벨 (한 줄 컴팩트) */}
               <div className="flex items-baseline justify-between gap-2 mb-2.5 sm:mb-5">
                 <div className="flex items-baseline shrink-0">
-                  <span className="text-2xl sm:text-3xl font-black text-[#F59E0B] tabular-nums tracking-tight leading-none">
-                    {String(progress.current).padStart(2, '0')}
-                  </span>
-                  <span className="text-xs font-medium text-[#717784] tabular-nums ml-1">
-                    / {String(progress.total).padStart(2, '0')}
-                  </span>
-                </div>
-                <p className="text-[11px] sm:text-xs font-medium text-[#9CA3AF] truncate">
-                  {progress.stepLabel} · {visual.focusLabel}
-                </p>
+                    <span className="text-2xl sm:text-3xl font-black text-[#F59E0B] tabular-nums tracking-tight leading-none">
+                      {String(progress.current).padStart(2, '0')}
+                    </span>
+                    <span className="text-xs font-medium text-[#A8B0BE] tabular-nums ml-1">
+                      / {String(progress.total).padStart(2, '0')}
+                    </span>
+                  </div>
+                  <p className="text-xs font-medium text-[#CBD5E1] truncate">
+                    {progress.stepLabel} · {visual.focusLabel}
+                  </p>
               </div>
 
               {/* 키워드 강조 헤드라인 */}
@@ -634,23 +634,23 @@ export default function QuestionCard({
               )}
 
               {currentAnswer?.source_type === 'disclosure_doc' && !hasInteracted ? (
-                <p className="text-[11px] sm:text-xs font-medium text-[#FBBF24] bg-[#F59E0B]/10 border border-[#F59E0B]/25 rounded-lg px-2.5 py-1.5">
+                <p className="text-xs font-medium text-[#FBBF24] bg-[#F59E0B]/10 border border-[#F59E0B]/25 rounded-lg px-3 py-2">
                   공정위 2025 공식 정보공개서 수치가 자동 반영되었습니다. 계약서 조건이 다르면 직접 수정하세요.
                 </p>
               ) : (
-                <p className="text-[11px] sm:text-xs text-[#8E95A2]">
+                <p className="text-xs text-[#A8B0BE]">
                   모르시면 비워두고 다음으로 넘기시면 미확인 목록에 자동 정리됩니다.
                 </p>
               )}
             </div>
 
-            {/* 하단 고정 영역: 안내 카드 + 페이지네이션 점 + 스와이프 힌트 */}
+            {/* 하단 고정 영역: 안내 카드 + 페이지네이션 점 */}
             <div className="mt-auto shrink-0">
               {/* 핵심 안내 + 접이식 상세 설명 */}
               <div className="bg-[#14161D]/88 backdrop-blur-md border border-white/10 rounded-xl overflow-hidden">
                 <div className="p-3 sm:p-4">
                   <div className="border-l-2 border-[#F59E0B] pl-3">
-                    <p className="text-[11px] font-bold text-[#F59E0B] mb-0.5">이 답변이 결정하는 것</p>
+                    <p className="text-xs font-bold text-[#F59E0B] mb-0.5">이 답변이 결정하는 것</p>
                     <p className="text-xs sm:text-sm text-[#F1F5F9] leading-relaxed break-keep">
                       {visual.meaningHint}
                     </p>
@@ -705,17 +705,6 @@ export default function QuestionCard({
                 )}
               </div>
 
-              {!hasNext && (
-                <button
-                  type="button"
-                  onClick={handleNextClick}
-                  className="mt-3 w-full bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-extrabold py-3 rounded-xl flex items-center justify-center gap-1.5 text-sm transition-all active:scale-[0.98] cursor-pointer"
-                >
-                  점검 완료하고 결과 보기
-                  <ArrowRight size={16} />
-                </button>
-              )}
-
               {/* 하단 슬라이드 페이지네이션 인디케이터 */}
               {progress.total <= 18 && (
                 <div className="flex items-center justify-center gap-1.5 mt-3 sm:mt-3.5" aria-hidden="true">
@@ -734,12 +723,36 @@ export default function QuestionCard({
                 </div>
               )}
 
-              <p className="text-center text-[11px] text-[#717784] mt-2 pb-0.5 select-none">
+              <p className="hidden sm:block text-center text-xs text-[#9CA3AF] mt-2 pb-0.5 select-none">
                 좌우 스와이프 · 화살표 버튼으로 카드를 넘기세요
               </p>
             </div>
           </div>
           </div>
+        </div>
+      </div>
+
+      {/* 하단 고정 엄지 접근 이전/다음 액션 바 */}
+      <div className="shrink-0 z-30 bg-[#0B0C10]/96 backdrop-blur-md border-t border-white/12 px-4 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]">
+        <div className="max-w-2xl mx-auto flex items-center gap-2.5">
+          {hasPrevious ? (
+            <button
+              type="button"
+              onClick={handlePrevClick}
+              className="min-h-[48px] px-4 rounded-xl bg-white/8 hover:bg-white/14 border border-white/12 text-sm font-bold text-[#CBD5E1] inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+            >
+              <ChevronLeft size={16} />
+              이전
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={handleNextClick}
+            className="flex-1 min-h-[48px] px-5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0C10] font-extrabold text-sm sm:text-base inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.99]"
+          >
+            <span>{hasNext ? '다음 문항으로' : '점검 완료하고 결과 보기'}</span>
+            <ArrowRight size={17} />
+          </button>
         </div>
       </div>
     </div>

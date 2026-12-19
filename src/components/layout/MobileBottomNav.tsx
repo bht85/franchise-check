@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, LayoutDashboard, Scale, Calculator, Landmark, MapPin } from 'lucide-react'
+import { Home, LayoutDashboard, Scale, Calculator, Landmark, PlusCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export default function MobileBottomNav({ isLoggedIn }: { isLoggedIn: boolean }) {
@@ -13,9 +13,9 @@ export default function MobileBottomNav({ isLoggedIn }: { isLoggedIn: boolean })
       ? { href: '/dashboard', label: '대시보드', icon: LayoutDashboard }
       : { href: '/', label: '홈', icon: Home },
     { href: '/compare', label: '비교표', icon: Scale },
+    { href: '/session/new', label: '새 검증', icon: PlusCircle, cta: true },
     { href: '/tools', label: '계산기', icon: Calculator },
     { href: '/grants', label: '지원금', icon: Landmark },
-    { href: '/area', label: '상권', icon: MapPin },
   ]
 
   return (
@@ -35,11 +35,15 @@ export default function MobileBottomNav({ isLoggedIn }: { isLoggedIn: boolean })
               key={tab.href}
               href={tab.href}
               className={cn(
-                'flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-semibold transition-colors',
-                active ? 'text-[#F59E0B]' : 'text-[#9CA3AF] hover:text-white'
+                'flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-xs font-semibold transition-colors',
+                tab.cta
+                  ? 'text-[#F59E0B] font-extrabold'
+                  : active
+                  ? 'text-[#F59E0B]'
+                  : 'text-[#A8B0BE] hover:text-white'
               )}
             >
-              <Icon size={17} strokeWidth={active ? 2.4 : 2} />
+              <Icon size={18} strokeWidth={active || tab.cta ? 2.4 : 2} />
               <span>{tab.label}</span>
             </Link>
           )
